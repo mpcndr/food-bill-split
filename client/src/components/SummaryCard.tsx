@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { formatMoney, type Bill, type SplitResult } from '@bill/shared';
 import { Card, IssueList } from './ui.tsx';
 
-export function SummaryCard({ bill, split }: { bill: Bill; split: SplitResult }) {
+export function SummaryCard({ bill, split, onCopied }: { bill: Bill; split: SplitResult; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
   const name = (id: string) => bill.people.find((p) => p.id === id)?.name ?? '?';
   const sum = split.people.reduce((s, p) => s + p.total, 0);
@@ -17,6 +17,7 @@ export function SummaryCard({ bill, split }: { bill: Bill; split: SplitResult })
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+      onCopied?.();
     } catch {
       prompt('คัดลอกข้อความนี้', lines.join('\n'));
     }
