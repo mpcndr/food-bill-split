@@ -1,4 +1,4 @@
-/** ขอทานรวย ๆ (ตัวละครออริจินัล) — วาดด้วย SVG, เปลี่ยนสีหน้าตาม mood */
+/** น้องขอทานสาวรวย ๆ (ตัวละครออริจินัล) — วาดด้วย SVG, เปลี่ยนสีหน้าตาม mood */
 export type Mood = 'ask' | 'cry' | 'sob' | 'giveup' | 'happy';
 
 const SKIN = '#f1c27d';
@@ -16,6 +16,7 @@ function Eyes({ mood }: { mood: Mood }) {
               <circle cx={x} cy={80} r={6.5} fill={INK} />
               <circle cx={x + 2.5} cy={76.5} r={2.6} fill="#fff" />
               <circle cx={x - 2} cy={83} r={1.2} fill="#fff" />
+              <path d={x < 100 ? `M${x - 8} ${71} l-5 -4 M${x - 4} ${68} l-3 -5` : `M${x + 8} ${71} l5 -4 M${x + 4} ${68} l3 -5`} stroke={INK} strokeWidth={2} strokeLinecap="round" />
             </g>
           ))}
           <path d="M72 64 q10 -6 18 -1 M110 63 q8 -5 18 1" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
@@ -53,6 +54,7 @@ function Eyes({ mood }: { mood: Mood }) {
       return (
         <g>
           <path d="M73 82 q9 -12 18 0 M109 82 q9 -12 18 0" stroke={INK} strokeWidth={3.2} fill="none" strokeLinecap="round" />
+          <path d="M72 80 l-5 -3 M128 80 l5 -3" stroke={INK} strokeWidth={2} strokeLinecap="round" />
           <path d="M72 62 q10 -6 18 -1 M110 61 q8 -5 18 1" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
         </g>
       );
@@ -62,7 +64,7 @@ function Eyes({ mood }: { mood: Mood }) {
 function Mouth({ mood }: { mood: Mood }) {
   switch (mood) {
     case 'ask':
-      return <path d="M92 104 q8 7 16 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />;
+      return <path d="M92 104 q8 8 16 0 q-8 3 -16 0z" fill="#e57399" stroke="#c2185b" strokeWidth={2} strokeLinejoin="round" />;
     case 'cry':
       return (
         <g>
@@ -79,7 +81,7 @@ function Mouth({ mood }: { mood: Mood }) {
         </g>
       );
     case 'giveup':
-      return <path d="M91 108 q9 -5 18 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />;
+      return <path d="M91 108 q9 -5 18 0" stroke="#c2185b" strokeWidth={2.5} fill="none" strokeLinecap="round" />;
     case 'happy':
       return (
         <g>
@@ -96,7 +98,7 @@ export function Beggar({ mood }: { mood: Mood }) {
       <ellipse cx={100} cy={218} rx={78} ry={9} fill="#000" opacity={0.08} />
       <g className="body">
         {/* ตัว + เสื้อปะ */}
-        <path d="M52 205 q-4 -62 22 -78 h52 q26 16 22 78z" fill="#8d6e63" stroke={INK} strokeWidth={2.5} />
+        <path d="M52 205 q-4 -62 22 -78 h52 q26 16 22 78z" fill="#b07a8c" stroke={INK} strokeWidth={2.5} />
         <rect x={64} y={160} width={18} height={16} fill="#bcaaa4" stroke={INK} strokeWidth={1.5} transform="rotate(-8 73 168)" />
         <path d="M66 162 l14 12 M80 162 l-14 12" stroke={INK} strokeWidth={1} opacity={0.5} transform="rotate(-8 73 168)" />
         <rect x={122} y={176} width={16} height={14} fill="#a5d6a7" stroke={INK} strokeWidth={1.5} transform="rotate(10 130 183)" />
@@ -106,7 +108,7 @@ export function Beggar({ mood }: { mood: Mood }) {
         <text x={100} y={156.5} textAnchor="middle" fontSize={12} fontWeight={700} fill="#8a6a00">฿</text>
 
         {/* แขนถือชาม */}
-        <path d="M62 150 q-6 34 22 44 M138 150 q6 34 -22 44" stroke={INK} strokeWidth={2.5} fill="#8d6e63" />
+        <path d="M62 150 q-6 34 22 44 M138 150 q6 34 -22 44" stroke={INK} strokeWidth={2.5} fill="#b07a8c" />
         <circle cx={84} cy={194} r={7} fill={SKIN} stroke={INK} strokeWidth={2} />
         <circle cx={116} cy={194} r={7} fill={SKIN} stroke={INK} strokeWidth={2} />
         {/* นาฬิกาทอง */}
@@ -126,9 +128,19 @@ export function Beggar({ mood }: { mood: Mood }) {
 
         {/* หัว */}
         <g className="head">
+          {/* ผมยาวด้านหลัง */}
+          <path d="M56 80 q-6 -52 44 -52 q50 0 44 52 q4 30 -4 46 q-10 4 -16 -2 l-48 0 q-6 6 -16 2 q-8 -16 -4 -46z" fill="#4e342e" stroke={INK} strokeWidth={2} strokeLinejoin="round" />
           <circle cx={100} cy={82} r={44} fill={SKIN} stroke={INK} strokeWidth={2.5} />
-          {/* ผมยุ่ง ๆ */}
-          <path d="M58 72 q-2 -30 22 -38 q-2 -10 14 -8 q6 -10 18 -2 q14 -4 16 10 q18 4 16 36 q-8 -14 -18 -16 q-6 8 -16 4 q-10 8 -20 2 q-10 6 -20 -2 q-8 6 -12 14z" fill="#4e342e" stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+          {/* หน้าม้า */}
+          <path d="M57 78 q-2 -46 43 -46 q45 0 43 46 q-8 -18 -20 -22 q-6 10 -22 8 q-12 8 -24 -2 q-12 2 -20 16z" fill="#4e342e" stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+          {/* โบว์ชมพู */}
+          <g transform="translate(130 42) rotate(20)">
+            <path d="M0 0 l-14 -9 v18z M0 0 l14 -9 v18z" fill="#f06292" stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
+            <circle r={4} fill="#ec407a" stroke={INK} strokeWidth={1.5} />
+          </g>
+          {/* ต่างหูห่วงทอง — จนแต่รวย */}
+          <circle cx={57} cy={98} r={6} fill="none" stroke="#f5c400" strokeWidth={3} />
+          <circle cx={143} cy={98} r={6} fill="none" stroke="#f5c400" strokeWidth={3} />
           <circle cx={70} cy={96} r={7} fill="#ff8a80" opacity={mood === 'giveup' ? 0.25 : 0.55} />
           <circle cx={130} cy={96} r={7} fill="#ff8a80" opacity={mood === 'giveup' ? 0.25 : 0.55} />
           <Eyes mood={mood} />
