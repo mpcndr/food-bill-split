@@ -6,7 +6,7 @@ const argb = (hex: string) => `FF${hex.toUpperCase()}`;
 /** Write the template-shaped sheet to an .xlsx buffer (formulas + cached values + template colours). */
 export async function sheetToXlsx(spec: SheetSpec, title: string): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Food Bill Split';
+  wb.creator = 'ขอทาน';
   wb.title = title;
   const ws = wb.addWorksheet(spec.name, {
     views: [{ state: 'frozen', ySplit: spec.frozenRows, xSplit: 0 }],
