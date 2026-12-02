@@ -1,0 +1,27 @@
+{
+  "name": "food-bill-split",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "หารค่าอาหาร: OCR ใบเสร็จ, แบ่งรายการ, import/export ตาม Google Sheets template",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @bill/server\" \"npm run dev -w @bill/client\"",
+    "build": "npm run build -w @bill/client",
+    "start": "npm run start -w @bill/server",
+    "test": "npm test -w @bill/shared",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.2.0",
+    "typescript": "^6.0.2"
+  }
+}

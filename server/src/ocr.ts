@@ -1,0 +1,82 @@
+/**
+ * Built-in OCR using Tesseract (tesseract.js, runs inside this Node process — no external OCR site).
+ * Languages default to Thai + English; set OCR_LANGS=tha+eng+jpn to also read Japanese menus.
+ * The first run downloads the trained language data once and caches it in OCR_CACHE_DIR.
+ */
+import path from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { createWorker, PSM, type Worker } from 'tesseract.js';
+import type { OcrLine } from '@bill/shared';
+
+const LANGS = process.env.OCR_LANGS || 'tha+eng';
+const CACHE = process.env.OCR_CACHE_DIR || path.resolve(process.cwd(), '.ocr-cache');
+
+let workerPromise: Promise<Worker> | null = null;
+let queue: Promise<unknown> = Promise.resolve();
+
+async function getWorker(): Promise<Worker> {
+  if (!workerPromise) {
+    mkdirSync(CACHE, { recursive: true });
+    workerPromise = (async () => {
+      const worker = await createWorker(LANGS, 1, { cachePath: CACHE });
+      await worker.setParameters({
+        tessedit_pageseg_mode: PSM.SINGLE_COLUMN,
+        preserve_interword_spaces: '1',
+      });
+      return worker;
+    })().catch((err) => {
+      workerPromise = null;
+      throw err;
+    });
+  }
+  return workerPromise;
+}
+
+export interface OcrResult {
+  text: string;
+  lines: OcrLine[];
+  confidence: number | null;
+  langs: string;
+}
+
+interface TLine {
+  text: string;
+  confidence: number;
+}
+interface TBlock {
+  paragraphs?: { lines?: TLine[] }[];
+}
+
+/** One image at a time: a single Tesseract worker is not safe for parallel jobs. */
+export function recognize(image: Buffer): Promise<OcrResult> {
+  const job = queue.then(async () => {
+    const worker = await getWorker();
+    const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
+    const blocks = (data as unknown as { blocks?: TBlock[] | null }).blocks ?? [];
+    let lines: OcrLine[] = blocks.flatMap((b) =>
+      (b.paragraphs ?? []).flatMap((p) =>
+        (p.lines ?? []).map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence) })),
+      ),
+    );
+    if (!lines.length) {
+      lines = (data.text ?? '').split(/\r?\n/).map((text) => ({ text }));
+    }
+    lines = lines.filter((l) => l.text.trim() !== '');
+    return {
+      text: data.text ?? '',
+      lines,
+      confidence: typeof data.confidence === 'number' ? Math.round(data.confidence) : null,
+      langs: LANGS,
+    };
+  });
+  queue = job.catch(() => undefined);
+  return job;
+}
+
+export async function shutdownOcr() {
+  if (workerPromise) {
+    const w = await workerPromise.catch(() => null);
+    await w?.terminate();
+    workerPromise = null;
+  }
+}

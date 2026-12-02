@@ -1,0 +1,186 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  allocateCents,
+  buildTemplateSheet,
+  computeSplit,
+  emptyBill,
+  importTemplateGrid,
+  newItem,
+  parseCsv,
+  parseNumber,
+  parseReceiptText,
+  sheetToGrid,
+  standardCharges,
+  toCsv,
+} from '../src/index.ts';
+
+const fixture = readFileSync(fileURLToPath(new URL('./fixtures/template.csv', import.meta.url)), 'utf8');
+
+test('parseNumber', () => {
+  assert.equal(parseNumber('1,576.00'), 1576);
+  assert.equal(parseNumber('฿ 128'), 128);
+  assert.equal(parseNumber('(30.00)'), -30);
+  assert.equal(parseNumber('1,234,567.5'), 1234567.5);
+  assert.equal(parseNumber('abc'), null);
+  assert.equal(parseNumber(''), null);
+});
+
+test('allocateCents keeps the exact total', () => {
+  const out = allocateCents([10 / 3, 10 / 3, 10 / 3], 1000);
+  assert.deepEqual(out, [3.34, 3.33, 3.33]);
+  assert.equal(Math.round(out.reduce((a, b) => a + b, 0) * 100), 1000);
+});
+
+test('imports the reference Google Sheet (CSV download)', () => {
+  const { bill, issues, fileTotals } = importTemplateGrid(parseCsv(fixture));
+  assert.deepEqual(bill.people.map((p) => p.name), ['ฝ้าย', 'ปราง', 'พอใจ', 'เน็ก', 'บีม', 'เวฟ']);
+  assert.equal(bill.restaurant, 'SUPER');
+  assert.equal(bill.date, '07/11/26');
+  assert.equal(bill.receipts.length, 2);
+  assert.deepEqual(
+    bill.receipts.map((r) => [r.no, r.table, r.staff, r.statedTotal]),
+    [
+      [1, 'B1', 'Orawan', 8307],
+      [2, '81', 'ขวัญเรือน', 357],
+    ],
+  );
+  assert.equal(bill.items.length, 32);
+  assert.equal(bill.items.filter((i) => i.receiptId === bill.receipts[1].id).length, 3);
+  const sc = bill.charges.find((c) => c.kind === 'service')!;
+  const vat = bill.charges.find((c) => c.kind === 'vat')!;
+  assert.equal(sc.amount, 736.2);
+  assert.equal(vat.amount, 566.88);
+  assert.equal(vat.rate, 7);
+  assert.equal(sc.split, 'equal');
+  assert.ok(fileTotals);
+  assert.deepEqual(issues.filter((i) => i.level !== 'info'), []);
+
+  const split = computeSplit(bill);
+  assert.equal(split.itemsSubtotal, 7362);
+  assert.equal(split.computedTotal, 8665.08);
+  // printed receipts total 8,664 → -1.08 rounding spread over 6 people
+  assert.equal(split.statedTotal, 8664);
+  assert.equal(split.adjustment, -1.08);
+  const sum = split.people.reduce((s, p) => s + p.total, 0);
+  assert.equal(Math.round(sum * 100), 866400);
+  // matches the sheet's own numbers (before the rounding adjustment)
+  const byName = Object.fromEntries(
+    split.people.map((p) => [bill.people.find((x) => x.id === p.personId)!.name, Math.round((p.items + p.charges) * 100) / 100]),
+  );
+  assert.deepEqual(byName, { ฝ้าย: 948.65, ปราง: 908.48, พอใจ: 1543.81, เน็ก: 1320.85, บีม: 1704.81, เวฟ: 2238.48 });
+});
+
+test('export → CSV → import round trip keeps the data', () => {
+  const { bill } = importTemplateGrid(parseCsv(fixture));
+  const spec = buildTemplateSheet(bill);
+  const grid = sheetToGrid(spec);
+  // layout checks against the template
+  assert.equal(grid[3][8], 'ฝ้าย');
+  assert.equal(grid[3][20], 'เช็ค');
+  assert.equal(grid[5][0], 'ใบ');
+  assert.equal(grid[7][0], '#1');
+  assert.equal(grid[7][2], 'Corn Bata');
+  assert.ok(String(grid[36][0]).startsWith('── ใบเสร็จที่ 2  (โต๊ะ 81)'));
+  const g8 = spec.rows[7][6]!;
+  assert.equal(g8.f, 'IF(SUM(I8:N8)=0,"",H8/SUM(I8:N8))');
+  assert.equal(spec.rows[7][14]!.f, 'IF(I8=0,"",I8*G8)');
+  assert.equal(spec.rows[41][14]!.f, 'SUM(O8:O40)');
+
+  const again = importTemplateGrid(parseCsv(toCsv(grid)));
+  assert.equal(again.bill.items.length, bill.items.length);
+  assert.deepEqual(again.bill.people.map((p) => p.name), bill.people.map((p) => p.name));
+  assert.deepEqual(
+    again.bill.charges.map((c) => [c.kind, c.amount, c.split]),
+    bill.charges.map((c) => [c.kind, c.amount, c.split]),
+  );
+  const a = computeSplit(again.bill).people.map((p) => p.total);
+  const b = computeSplit(bill).people.map((p) => p.total);
+  assert.deepEqual(a, b);
+});
+
+test('equal split and proportional charges', () => {
+  const bill = emptyBill();
+  const [p1, p2] = bill.people;
+  const r = bill.receipts[0].id;
+  bill.items.push(newItem(r, { name: 'A', qty: 1, lineTotal: 300, shares: { [p1.id]: 1 } }));
+  bill.items.push(newItem(r, { name: 'B', qty: 1, lineTotal: 100, shares: { [p2.id]: 1 } }));
+  bill.charges.push({ id: 'c', kind: 'service', label: 'SC', amount: 40, rate: 10, split: 'proportional', receiptId: null });
+  bill.charges.push({ id: 'd', kind: 'discount', label: 'ส่วนลด', amount: 20, rate: null, split: 'equal', receiptId: null });
+  let s = computeSplit(bill);
+  assert.deepEqual(s.people.map((p) => p.total), [320, 100]);
+  bill.splitMode = 'equal';
+  s = computeSplit(bill);
+  assert.deepEqual(s.people.map((p) => p.total), [210, 210]);
+});
+
+test('unassigned items are reported, not hidden', () => {
+  const bill = emptyBill();
+  bill.items.push(newItem(bill.receipts[0].id, { name: 'X', lineTotal: 50 }));
+  const s = computeSplit(bill);
+  assert.ok(s.issues.some((i) => i.message.includes('ยังไม่ได้ระบุว่าใครกิน')));
+  assert.equal(s.grandTotal, 0);
+});
+
+test('standard SC + VAT like the template', () => {
+  assert.deepEqual(standardCharges(7058, 10, 7), { service: 705.8, vat: 543.47 });
+  assert.deepEqual(standardCharges(304, 10, 7), { service: 30.4, vat: 23.41 });
+});
+
+test('receipt OCR text parser', () => {
+  const text = `SUPER IZAKAYA
+Table: B1      Staff: Orawan
+07/11/26 20:15
+1041 Corn Bata 1 128.00
+A88 Asahi Draft 3L Tower 2 1,576.00
+2002 Tori Kawa 2 36.00
+- Teri
+Edamame 68.00
+Sub Total 1,808.00
+Service Charge 10% 180.80
+VAT 7% 139.22
+Total 2,128.02
+Cash 2,200.00
+Change 71.98`;
+  const r = parseReceiptText(text);
+  assert.equal(r.table, 'B1');
+  assert.equal(r.staff, 'Orawan');
+  assert.equal(r.date, '07/11/26');
+  assert.equal(r.restaurant, 'SUPER IZAKAYA');
+  assert.equal(r.items.length, 4);
+  assert.deepEqual(
+    r.items.map((i) => [i.code, i.name, i.qty, i.lineTotal, i.note]),
+    [
+      ['1041', 'Corn Bata', 1, 128, ''],
+      ['A88', 'Asahi Draft 3L Tower', 2, 1576, ''],
+      ['2002', 'Tori Kawa', 2, 36, 'Teri'],
+      ['', 'Edamame', null, 68, ''],
+    ],
+  );
+  // quantity not printed → left empty and flagged, not assumed
+  assert.deepEqual(r.items[3].uncertain, ['qty']);
+  assert.equal(r.subtotal.value, 1808);
+  assert.equal(r.serviceCharge.value, 180.8);
+  assert.equal(r.serviceCharge.rate, 10);
+  assert.equal(r.vat.value, 139.22);
+  assert.equal(r.total.value, 2128.02);
+  assert.deepEqual(r.warnings, []);
+});
+
+test('Thai receipt lines and OCR digit fixes', () => {
+  const r = parseReceiptText(`ร้านข้าวมันไก่
+โต๊ะ 5
+ข้าวมันไก่ 2 x 50.00 100.00
+น้ำเปล่า 1O.00
+ส่วนลด 10.00
+รวมทั้งสิ้น 100.00`);
+  assert.equal(r.table, '5');
+  assert.deepEqual(r.items.map((i) => [i.name, i.qty, i.unitPrice, i.lineTotal]), [
+    ['ข้าวมันไก่', 2, 50, 100],
+    ['น้ำเปล่า', null, null, 10],
+  ]);
+  assert.equal(r.discount.value, 10);
+  assert.equal(r.total.value, 100);
+});
