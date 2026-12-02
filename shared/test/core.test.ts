@@ -12,6 +12,7 @@ import {
   parseCsv,
   parseNumber,
   parseReceiptText,
+  roundUpForTip,
   sheetToGrid,
   standardCharges,
   toCsv,
@@ -183,4 +184,18 @@ test('Thai receipt lines and OCR digit fixes', () => {
   ]);
   assert.equal(r.discount.value, 10);
   assert.equal(r.total.value, 100);
+});
+
+test('round up for น้องขอทาน', () => {
+  const bill = emptyBill();
+  const [p1, p2] = bill.people;
+  bill.items.push(newItem(bill.receipts[0].id, { name: 'A', lineTotal: 2998.7, shares: { [p1.id]: 1 } }));
+  bill.items.push(newItem(bill.receipts[0].id, { name: 'B', lineTotal: 500, shares: { [p2.id]: 1 } }));
+  const split = computeSplit(bill);
+  const t10 = roundUpForTip(split, 10);
+  assert.deepEqual(t10.rows.map((r) => [r.pay, r.tip]), [[3000, 1.3], [500, 0]]);
+  assert.equal(t10.totalTip, 1.3);
+  assert.deepEqual(roundUpForTip(split, 1).rows.map((r) => r.pay), [2999, 500]);
+  assert.deepEqual(roundUpForTip(split, 5).rows.map((r) => r.pay), [3000, 500]);
+  assert.equal(roundUpForTip(split, 0).totalTip, 0);
 });

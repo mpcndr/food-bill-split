@@ -70,6 +70,8 @@ export interface Bill {
   splitMode: SplitMode;
   /** Spread the small gap between the calculated total and the printed receipt total. */
   matchStatedTotal: boolean;
+  /** ปัดเศษให้น้องขอทาน: ปัดยอดแต่ละคนขึ้นทีละ 1/5/10 บาท. 0 = ปิด, undefined = ค่าเริ่มต้น (10). */
+  tipStep?: number;
   createdAt: string;
   updatedAt: string;
 }

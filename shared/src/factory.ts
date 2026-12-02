@@ -62,6 +62,7 @@ export function emptyBill(): Bill {
     charges: [],
     splitMode: 'by-item',
     matchStatedTotal: true,
+    tipStep: 10,
     createdAt: now,
     updatedAt: now,
   };

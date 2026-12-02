@@ -6,3 +6,4 @@ export * from './csv.ts';
 export * from './template.ts';
 export * from './receiptParser.ts';
 export * from './ocrToBill.ts';
+export * from './tip.ts';
