@@ -8,7 +8,22 @@ Google Sheets ต้นแบบ **“หารค่าข้าว” → ช�
 - **Backend:** Node.js + TypeScript + Express (`server/`) — OCR ด้วย Tesseract (tesseract.js), Excel ด้วย ExcelJS
 - **Shared:** โมเดลข้อมูล, การคำนวณ, ตัวแยกข้อความใบเสร็จ, layout ของ template (`shared/`) ใช้ร่วมกันทั้งสองฝั่ง
 
-## เริ่มใช้งาน
+## แอปมือถือ (React Native + Expo) — `mobile/`
+
+แอปหลักสำหรับผู้ใช้ ทำตาม wireframe v1 (3 สี, ไอคอน Lucide, น้องขอทาน companion) ใช้โค้ดคำนวณชุดเดียวกับเว็บผ่าน `../shared`
+
+```bash
+cd mobile
+npm install
+npx expo install --fix   # จัดเวอร์ชันแพ็กเกจให้ตรงกับ Expo SDK 58
+cp .env.example .env      # ใส่ EXPO_PUBLIC_API_URL = ที่อยู่ server สำหรับ OCR
+npx expo start            # สแกน QR ด้วย Expo Go หรือรันบน simulator
+```
+
+หน้าที่มีแล้ว: หน้าแรก (ครั้งแรก + บิลล่าสุด), บิล, เพิ่มคน, เพิ่ม/แก้รายการ, ใครกินรายการนี้, ค่าบริการ/ภาษี, สรุปยอด (ปัดเศษให้น้องรายคน + น้องขอโดเนทในบับเบิล), สแกนใบเสร็จ (OCR ผ่าน server)
+ข้อมูลเก็บในเครื่องด้วย AsyncStorage · ยังไม่มี: ห้องหารบิลออนไลน์, จ่ายเงิน/ตรวจสลิป, ใบรับเงิน, Login, export ไฟล์จากมือถือ
+
+## เริ่มใช้งาน (เว็บ + เซิร์ฟเวอร์)
 
 ต้องใช้ Node.js 22.18 ขึ้นไป
 

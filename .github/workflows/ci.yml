@@ -3,7 +3,7 @@ on:
   push:
   pull_request:
 jobs:
-  build:
+  web-and-server:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,3 +14,20 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Align packages with the Expo SDK
+        run: npx expo install --fix
+      - run: npx tsc --noEmit -p .
+      - name: Bundle the app (checks that ../shared resolves)
+        run: npx expo export --platform android --output-dir /tmp/expo-export

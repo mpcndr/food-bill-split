@@ -1,0 +1,143 @@
+import { useState } from 'react';
+import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
+import { addParsedReceipt, parseNumber, type ParsedItem, type ParsedReceipt } from '@bill/shared';
+import { useBill } from '../../../src/store';
+import { ocrReceipt } from '../../../src/api';
+import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
+import { Companion } from '../../../src/components/Companion';
+import { C, fmt, R, shadow } from '../../../src/theme';
+
+type Step = 'pick' | 'reading' | 'review';
+
+export default function ScanScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { bill, update } = useBill(id);
+  const [step, setStep] = useState<Step>('pick');
+  const [uri, setUri] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<ParsedReceipt | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!bill) return null;
+
+  const pick = async (from: 'camera' | 'library') => {
+    setError(null);
+    const perm = from === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return setError(from === 'camera' ? 'ต้องอนุญาตให้ใช้กล้องก่อนน้า' : 'ต้องอนุญาตให้เข้าคลังรูปก่อนน้า');
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.85 };
+    const res = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    if (res.canceled || !res.assets?.length) return;
+    const asset = res.assets[0];
+    setUri(asset.uri);
+    setStep('reading');
+    try {
+      setParsed(await ocrReceipt(asset.uri, asset.mimeType ?? 'image/jpeg'));
+      setStep('review');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setStep('pick');
+    }
+  };
+
+  const patchItem = (idx: number, p: Partial<ParsedItem>, field?: ParsedItem['uncertain'][number]) =>
+    setParsed((r) => r && { ...r, items: r.items.map((it, i) => (i === idx ? { ...it, ...p, uncertain: field ? it.uncertain.filter((f) => f !== field) : it.uncertain } : it)) });
+
+  const confirm = () => {
+    if (!parsed) return;
+    update((b) => addParsedReceipt(b, parsed));
+    router.back();
+  };
+
+  const missing = parsed ? parsed.items.filter((i) => i.uncertain.length || i.lineTotal === null).length : 0;
+  const say =
+    step === 'reading'
+      ? 'แป๊บนะ หนูกำลังอ่านใบเสร็จ~'
+      : step === 'review'
+        ? missing
+          ? `มี ${missing} รายการที่หนูอ่านไม่ชัด (สีชมพู) ช่วยดูหน่อยน้า`
+          : 'อ่านครบแล้ว! ดูอีกทีแล้วกดใช้ได้เลย'
+        : error
+          ? `อ่านไม่ได้: ${error}`
+          : 'วางใบเสร็จบนพื้นเรียบ แสงพอ ไม่เอียงนะคะ';
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <Header title={step === 'review' && parsed ? `อ่านได้ ${parsed.items.length} รายการ` : 'สแกนใบเสร็จ'} />
+      {step !== 'review' ? (
+        <View style={{ flex: 1, padding: 16, gap: 14 }}>
+          <View style={{ flex: 1, borderRadius: R.xl, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            {uri ? <Image source={{ uri }} style={{ width: '100%', height: '100%', opacity: step === 'reading' ? 0.5 : 1 }} resizeMode="contain" /> : <Camera size={56} color={C.dim} />}
+            {step === 'reading' && <ActivityIndicator size="large" color={C.accent} style={{ position: 'absolute' }} />}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, paddingBottom: 90 }}>
+            <Button style={{ flex: 1 }} label="ถ่ายรูป" icon={<Camera size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => pick('camera')} />
+            <Button kind="secondary" style={{ flex: 1 }} label="คลังรูป" icon={<ImageIcon size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => pick('library')} />
+          </View>
+        </View>
+      ) : parsed ? (
+        <>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 10 }} keyboardShouldPersistTaps="handled">
+            {parsed.warnings.map((w) => (
+              <View key={w} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
+                <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
+              </View>
+            ))}
+            {parsed.items.map((it, idx) => {
+              const u = new Set(it.uncertain);
+              return (
+                <View key={idx} style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
+                  <TextInput
+                    value={it.name}
+                    onChangeText={(t) => patchItem(idx, { name: t }, 'name')}
+                    accessibilityLabel="ชื่อรายการ"
+                    style={{ flex: 1, color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
+                  />
+                  <TextInput
+                    defaultValue={it.lineTotal === null ? '' : String(it.lineTotal)}
+                    placeholder="?"
+                    keyboardType="decimal-pad"
+                    onEndEditing={(e) => patchItem(idx, { lineTotal: parseNumber(e.nativeEvent.text) }, 'lineTotal')}
+                    accessibilityLabel="ราคารวม"
+                    style={{ width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
+                  />
+                  <IconButton label="ลบรายการ" size={36} bg={C.soft} onPress={() => setParsed({ ...parsed, items: parsed.items.filter((_, i) => i !== idx) })}>
+                    <Trash2 size={16} color={C.accentInk} />
+                  </IconButton>
+                </View>
+              );
+            })}
+            <Button
+              kind="dashed"
+              label="เพิ่มรายการที่อ่านไม่เจอ"
+              icon={<Plus size={18} color={C.ink} />}
+              onPress={() =>
+                setParsed({ ...parsed, items: [...parsed.items, { code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' }] })
+              }
+            />
+            <Card tone="soft" style={{ gap: 6 }}>
+              {[
+                ['Subtotal', parsed.subtotal.value],
+                [`Service Charge${parsed.serviceCharge.rate ? ` ${parsed.serviceCharge.rate}%` : ''}`, parsed.serviceCharge.value],
+                [`VAT${parsed.vat.rate ? ` ${parsed.vat.rate}%` : ''}`, parsed.vat.value],
+                ['ส่วนลด', parsed.discount.value],
+                ['ยอดสุทธิ', parsed.total.value],
+              ].map(([k, v]) => (
+                <View key={String(k)} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T style={{ color: C.muted }}>{String(k)}</T>
+                  <T style={{ color: v === null ? C.accentInk : C.ink }}>{v === null ? 'ไม่พบ' : fmt(v as number)}</T>
+                </View>
+              ))}
+            </Card>
+          </ScrollView>
+          <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
+            <Button kind="secondary" style={{ width: 110 }} label="สแกนใหม่" onPress={() => setStep('pick')} />
+            <Button style={{ flex: 1 }} label="ใช้รายการนี้" onPress={confirm} />
+          </View>
+        </>
+      ) : null}
+      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error || missing ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={say} />
+    </SafeAreaView>
+  );
+}

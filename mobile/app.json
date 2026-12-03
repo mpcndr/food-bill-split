@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "ขอทาน",
+    "slug": "khotan",
+    "scheme": "khotan",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F5F2",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.mpcndr.khotan",
+      "infoPlist": {
+        "NSCameraUsageDescription": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
+        "NSPhotoLibraryUsageDescription": "เลือกรูปใบเสร็จจากคลังรูป"
+      }
+    },
+    "android": {
+      "package": "com.mpcndr.khotan",
+      "permissions": ["CAMERA"]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
+          "photosPermission": "เลือกรูปใบเสร็จจากคลังรูป"
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
