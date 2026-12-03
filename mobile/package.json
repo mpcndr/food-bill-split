@@ -12,22 +12,23 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@react-native-async-storage/async-storage": "*",
-    "expo": "~58.0.0",
-    "expo-constants": "*",
-    "expo-image-picker": "*",
-    "expo-linking": "*",
-    "expo-router": "*",
-    "expo-status-bar": "*",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.1",
+    "expo-constants": "~58.0.0",
+    "expo-image-picker": "~58.0.0",
+    "expo-linking": "~58.0.0",
+    "expo-router": "~58.0.0",
+    "expo-status-bar": "~58.0.0",
     "lucide-react-native": "*",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "~0.88.0",
     "react-native-safe-area-context": "*",
     "react-native-screens": "*",
-    "react-native-svg": "*"
+    "react-native-svg": "15.16.0"
   },
   "devDependencies": {
-    "@types/react": "~19.2.0",
+    "@types/react": "~19.3.0",
     "typescript": "~6.0.2"
   }
 }
