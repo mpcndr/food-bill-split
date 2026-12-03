@@ -249,3 +249,4 @@ a.button.big { padding: 14px 20px; font-size: 1.05rem; }
 .segmented button.active { background: #ff8fb1; font-weight: 600; }
 .tip-donate { align-self: stretch; background: #3a2e39; border-color: #3a2e39; }
 .tip-mini { font-size: 0.72rem; color: #c2306e; font-weight: 500; }
+.tip-select { font-size: 0.8rem; padding: 2px 4px; }

@@ -198,4 +198,8 @@ test('round up for น้องขอทาน', () => {
   assert.deepEqual(roundUpForTip(split, 1).rows.map((r) => r.pay), [2999, 500]);
   assert.deepEqual(roundUpForTip(split, 5).rows.map((r) => r.pay), [3000, 500]);
   assert.equal(roundUpForTip(split, 0).totalTip, 0);
+  // each person decides for themselves
+  const own = roundUpForTip(split, { [p1.id]: 10 });
+  assert.deepEqual(own.rows.map((r) => [r.pay, r.tip, r.step]), [[3000, 1.3, 10], [500, 0, 0]]);
+  assert.equal(roundUpForTip(split, {}).totalTip, 0);
 });
