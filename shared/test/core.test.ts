@@ -367,3 +367,41 @@ test('real noisy OCR of the same receipts: money still adds up where it was read
   assert.ok(sp.items.find((i) => i.name === 'Special menu')?.uncertain.includes('qty'));
   assert.ok(sp.items.every((i) => (i.lineTotal ?? 0) < 2000), 'totals with lost labels are not dishes');
 });
+
+test('not a receipt: code, config and prose give no items', () => {
+  const samples = [
+    `import { useState } from 'react';
+export function Price({ value }: { value: number }) {
+  const [qty, setQty] = useState(1);
+  const total = value * qty;
+  return <Text style={{ fontSize: 16, padding: 12 }}>{total.toFixed(2)}</Text>;
+}
+const TAX = 0.07;
+const prices = [120.00, 89.50, 45.25];`,
+    `def split(total, people):
+    share = total / len(people)  # 1200.00
+    for p in people:
+        print(p, round(share, 2))
+    return share
+items = 3
+price = 99.00`,
+    `.card {
+  padding: 16px;
+  margin-top: 24;
+  border-radius: 12;
+  z-index: 100;
+}`,
+    `บทที่ 2 การแบ่งค่าอาหาร 12
+หน้า 45
+ผู้เข้าร่วม 30 คน ใช้เวลา 2 ชั่วโมง`,
+  ];
+  for (const text of samples) {
+    const r = parseReceiptText(text);
+    assert.equal(r.notReceipt, true, text.slice(0, 30));
+    assert.equal(r.items.length, 0);
+    assert.equal(r.total.value, null);
+    assert.ok(r.unparsed.length > 0, 'the text is still shown, nothing is lost');
+  }
+  // a real receipt with code-looking bits (prices with satang + total) is still a receipt
+  assert.equal(parseReceiptText('ข้าวผัด 1 60.00 60.00\nน้ำ 1 15.00 15.00\nรวม 75.00').notReceipt, false);
+});

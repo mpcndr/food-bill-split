@@ -92,7 +92,9 @@ export default function ScanScreen() {
     step === 'reading'
       ? 'แป๊บนะ หนูกำลังอ่านใบเสร็จ~'
       : step === 'review'
-        ? missing
+        ? parsed?.notReceipt
+          ? 'อันนี้ไม่ใช่ใบเสร็จนะ หนูไม่เอาเข้ารายการ ถ่ายใบเสร็จมาใหม่น้า'
+          : missing
           ? `มี ${missing} รายการที่หนูอ่านไม่ชัด (สีชมพู) ช่วยดูหน่อยน้า`
           : 'อ่านครบแล้ว! ดูอีกทีแล้วกดใช้ได้เลย'
         : error
@@ -108,7 +110,7 @@ export default function ScanScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header title={step === 'review' && parsed ? `อ่านได้ ${parsed.items.length} รายการ` : 'สแกนใบเสร็จ'} />
+      <Header title={step === 'review' && parsed ? (parsed.notReceipt ? 'ไม่ใช่ใบเสร็จ' : `อ่านได้ ${parsed.items.length} รายการ`) : 'สแกนใบเสร็จ'} />
       {step !== 'review' ? (
         <View style={{ flex: 1, padding: 16, gap: 14 }}>
           <View style={{ flex: 1, borderRadius: R.xl, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
@@ -176,7 +178,7 @@ export default function ScanScreen() {
                 </T>
               </View>
             )}
-            {parsed.unparsed.length > 0 && (
+            {!parsed.notReceipt && parsed.unparsed.length > 0 && (
               <Card tone="soft" style={{ gap: 6 }}>
                 <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก — แตะ + ถ้าเป็นรายการอาหาร</T>
                 {parsed.unparsed.map((line) => (
@@ -205,12 +207,18 @@ export default function ScanScreen() {
             </Card>
           </ScrollView>
           <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
-            <Button kind="secondary" style={{ width: 110 }} label="สแกนใหม่" onPress={() => setStep('pick')} />
-            <Button style={{ flex: 1 }} label="ใช้รายการนี้" onPress={confirm} />
+            {parsed.notReceipt ? (
+              <Button style={{ flex: 1 }} label="ถ่ายใบเสร็จใหม่" icon={<Camera size={20} color={C.ink} />} onPress={() => { setError(null); setStep('camera'); }} />
+            ) : (
+              <>
+                <Button kind="secondary" style={{ width: 110 }} label="สแกนใหม่" onPress={() => setStep('pick')} />
+                <Button style={{ flex: 1 }} label="ใช้รายการนี้" onPress={confirm} disabled={!parsed.items.length} />
+              </>
+            )}
           </View>
         </>
       ) : null}
-      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error || missing ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={say} />
+      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error || missing || parsed?.notReceipt ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={say} />
     </SafeAreaView>
   );
 }

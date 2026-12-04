@@ -56,6 +56,8 @@ export interface ParsedReceipt {
   /** Lines that were not understood (shown to the user, nothing is silently dropped). */
   unparsed: string[];
   warnings: string[];
+  /** The photo does not look like a receipt (code, a document, a menu…): no items are taken from it. */
+  notReceipt: boolean;
 }
 
 /** Confidence under this marks a field as uncertain. */
@@ -138,24 +140,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
   const lines: OcrLine[] =
     typeof input === 'string' ? input.split(/\r?\n/).map((text) => ({ text })) : input;
 
-  const out: ParsedReceipt = {
-    restaurant: null,
-    date: null,
-    time: null,
-    table: null,
-    staff: null,
-    guests: null,
-    itemCount: null,
-    items: [],
-    subtotal: emptyField(),
-    serviceCharge: { ...emptyField(), rate: null },
-    vat: { ...emptyField(), rate: null },
-    discount: emptyField(),
-    rounding: emptyField(),
-    total: emptyField(),
-    unparsed: [],
-    warnings: [],
-  };
+  const out = emptyReceipt();
 
   let seenItem = false;
   let reachedTotals = false;
@@ -351,6 +336,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
   });
   recoverTotal(out);
   fillFromTotal(out);
+  if (!looksLikeReceipt(out, lines)) return notAReceipt(out, lines);
   validate(out);
   return out;
 }
@@ -576,6 +562,58 @@ function recoverTotal(r: ParsedReceipt) {
     r.items.pop();
     r.total = { value: last.lineTotal, raw: last.raw, confidence: last.confidence };
   }
+}
+
+/** Source code, markup, config: braces, semicolons, keywords, operators. */
+const CODE_LINE =
+  /[{};]\s*$|^\s*(import|export|const|let|var|function|def|class|return|if|else|for|while|public|private|static|async|await|from|package|interface|type|#include|#define)\b|=>|===?|!==?|&&|\|\||\+=|<\/?[a-z][\w-]*[ >]|^\s*(\/\/|\/\*|\*|#)\s|\w\(.*\)\s*;?\s*$|\w+\.\w+\(/;
+
+/**
+ * Is this a receipt at all? It must carry money: a total, a subtotal, or several prices with satang.
+ * Text that reads like code is never a receipt, whatever numbers it holds.
+ */
+function looksLikeReceipt(r: ParsedReceipt, lines: OcrLine[]): boolean {
+  const texts = lines.map((l) => (l.text ?? '').trim()).filter(Boolean);
+  if (!texts.length) return false;
+  const code = texts.filter((t) => CODE_LINE.test(t)).length;
+  if (code >= 3 && code / texts.length >= 0.2) return false;
+  const decimals = texts.filter((t) => /\d[.,]\d{2}(?:\s|$)/.test(clean(t))).length;
+  const hasTotal = (r.total.value ?? 0) > 0 || (r.subtotal.value ?? 0) > 0;
+  if (hasTotal && r.items.length > 0) return true;
+  return decimals >= 3 && r.items.length >= 2;
+}
+
+function emptyReceipt(): ParsedReceipt {
+  return {
+    notReceipt: false,
+    restaurant: null,
+    date: null,
+    time: null,
+    table: null,
+    staff: null,
+    guests: null,
+    itemCount: null,
+    items: [],
+    subtotal: emptyField(),
+    serviceCharge: { ...emptyField(), rate: null },
+    vat: { ...emptyField(), rate: null },
+    discount: emptyField(),
+    rounding: emptyField(),
+    total: emptyField(),
+    unparsed: [],
+    warnings: [],
+  };
+}
+
+function notAReceipt(r: ParsedReceipt, lines: OcrLine[]): ParsedReceipt {
+  const empty = emptyReceipt();
+  return {
+    ...empty,
+    notReceipt: true,
+    items: [],
+    unparsed: lines.map((l) => (l.text ?? '').trim()).filter(Boolean),
+    warnings: ['รูปนี้ไม่เหมือนใบเสร็จ — ไม่พบราคาหรือยอดรวม หนูเลยไม่เพิ่มรายการให้ ลองถ่ายใบเสร็จใหม่อีกครั้ง'],
+  };
 }
 
 export interface ReceiptCheck {
