@@ -1,18 +1,32 @@
-import { ScrollView, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
+import { Pencil, Trash2 } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useBill } from '../../../src/store';
-import { Avatar, Button, Stepper, T } from '../../../src/components/ui';
+import { notAllowed, useBill } from '../../../src/store';
+import { Avatar, Button, IconButton, Stepper, T } from '../../../src/components/ui';
 import { CompanionBody } from '../../../src/components/Companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function ShareSheet() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms } = useBill(id);
   const item = bill?.items.find((i) => i.id === itemId);
   if (!bill || !item) return null;
 
+  const p = perms?.items[item.id];
+  const remove = () =>
+    Alert.alert('ลบรายการนี้?', item.name || item.nameTh, [
+      { text: 'ยกเลิก', style: 'cancel' },
+      {
+        text: 'ลบ',
+        style: 'destructive',
+        onPress: () => {
+          update((b) => ({ ...b, items: b.items.filter((i) => i.id !== item.id) }));
+          router.back();
+        },
+      },
+    ]);
   const setShares = (shares: Record<string, number>) =>
-    update((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? { ...i, shares } : i)) }));
+    !p?.share ? notAllowed(perms, 'แก้ว่าใครกินอะไร') : update((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? { ...i, shares } : i)) }));
   const total = bill.people.reduce((s, p) => s + (item.shares[p.id] ?? 0), 0);
   const ppp = total && item.lineTotal !== null ? item.lineTotal / total : 0;
   const over = item.qty !== null && total > item.qty;
@@ -31,6 +45,18 @@ export default function ShareSheet() {
             {item.name || item.nameTh}
           </T>
           <T style={{ color: C.muted, fontSize: 13 }}>{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `${item.qty} ชิ้น` : ''].filter(Boolean).join(' · ')}</T>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6, marginRight: 8 }}>
+          {p?.edit && (
+            <IconButton label="แก้รายการ" size={36} bg={C.line} onPress={() => router.replace({ pathname: '/bill/[id]/item', params: { id: bill.id, itemId: item.id } })}>
+              <Pencil size={16} color={C.ink} />
+            </IconButton>
+          )}
+          {p?.delete && (
+            <IconButton label="ลบรายการ" size={36} bg={C.line} onPress={remove}>
+              <Trash2 size={16} color={C.accentInk} />
+            </IconButton>
+          )}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T style={{ fontSize: 22 }}>{item.lineTotal === null ? '?' : `${fmt(item.lineTotal)} ฿`}</T>

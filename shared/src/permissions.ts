@@ -1,0 +1,278 @@
+/**
+ * Object permission matrix (roles × objects × actions).
+ *
+ * The server is the only place that decides permissions: it computes `permissionsFor()` for the
+ * signed-in user, sends the result with every bill, and checks every change with `authorizeChange()`.
+ * Clients only use the permissions they receive to show or hide buttons — they never compute them,
+ * and anything a client sends (createdBy, ownerId, members, userId of others) is overwritten.
+ *
+ * Rule values:
+ *   'any'  — allowed on every object of that type
+ *   'own'  — only on objects the user created (createdBy === user)
+ *   'self' — only on the person the user has claimed as themselves (Person.userId === user)
+ *   false  — not allowed
+ *
+ * Delete is always 'own': only the creator of an object can delete it.
+ */
+import type { Bill, BillItem, Charge, MemberRole, Person, Receipt } from './types.ts';
+
+export type Role = 'owner' | MemberRole;
+export type Rule = 'any' | 'own' | 'self' | false;
+
+export type PermObject = 'bill' | 'member' | 'person' | 'receipt' | 'item' | 'share' | 'charge' | 'tip';
+export type PermAction = 'view' | 'create' | 'edit' | 'delete' | 'claim';
+
+export const ROLES: Role[] = ['owner', 'editor', 'viewer'];
+
+export const ROLE_LABEL: Record<Role, string> = {
+  owner: 'เจ้าของบิล (คนสร้าง)',
+  editor: 'สมาชิกที่ได้รับอนุญาต',
+  viewer: 'ผู้ชม (ยังไม่อนุญาต / ดูอย่างเดียว)',
+};
+
+export const OBJECT_LABEL: Record<PermObject, string> = {
+  bill: 'บิล (ชื่อ ร้าน วันที่ วิธีหาร)',
+  member: 'สมาชิกในห้องบิล',
+  person: 'คนหาร',
+  receipt: 'ใบเสร็จ',
+  item: 'รายการอาหาร',
+  share: 'ใครกินอะไร (สัดส่วน)',
+  charge: 'ค่าบริการ / VAT / ส่วนลด',
+  tip: 'ปัดเศษให้น้องขอทาน',
+};
+
+/** The matrix. Missing cells mean "not allowed". */
+export const MATRIX: Record<PermObject, Partial<Record<PermAction, Record<Role, Rule>>>> = {
+  bill: {
+    view: { owner: 'any', editor: 'any', viewer: 'any' },
+    edit: { owner: 'any', editor: false, viewer: false },
+    delete: { owner: 'own', editor: false, viewer: false },
+  },
+  member: {
+    view: { owner: 'any', editor: 'any', viewer: 'any' },
+    edit: { owner: 'any', editor: false, viewer: false },
+  },
+  person: {
+    create: { owner: 'any', editor: 'any', viewer: false },
+    edit: { owner: 'any', editor: 'own', viewer: false },
+    delete: { owner: 'own', editor: 'own', viewer: false },
+    claim: { owner: 'any', editor: 'any', viewer: 'any' },
+  },
+  receipt: {
+    create: { owner: 'any', editor: 'any', viewer: false },
+    edit: { owner: 'any', editor: 'own', viewer: false },
+    delete: { owner: 'own', editor: 'own', viewer: false },
+  },
+  item: {
+    create: { owner: 'any', editor: 'any', viewer: false },
+    edit: { owner: 'any', editor: 'own', viewer: false },
+    delete: { owner: 'own', editor: 'own', viewer: false },
+  },
+  share: {
+    edit: { owner: 'any', editor: 'any', viewer: false },
+  },
+  charge: {
+    create: { owner: 'any', editor: false, viewer: false },
+    edit: { owner: 'any', editor: false, viewer: false },
+    delete: { owner: 'own', editor: false, viewer: false },
+  },
+  tip: {
+    edit: { owner: 'self', editor: 'self', viewer: 'self' },
+  },
+};
+
+export function roleOf(bill: Bill, userId: string): Role | null {
+  if (bill.ownerId === userId) return 'owner';
+  return bill.members?.[userId] ?? null;
+}
+
+export function rule(role: Role | null, object: PermObject, action: PermAction): Rule {
+  if (!role) return false;
+  return MATRIX[object][action]?.[role] ?? false;
+}
+
+function allows(r: Rule, userId: string, target?: { createdBy?: string; userId?: string }): boolean {
+  if (r === 'any') return true;
+  if (r === 'own') return !!target && target.createdBy === userId;
+  if (r === 'self') return !!target && target.userId === userId;
+  return false;
+}
+
+/** Can `userId` do `action` on `object` (optionally a specific target) in this bill? */
+export function can(bill: Bill, userId: string, object: PermObject, action: PermAction, target?: { createdBy?: string; userId?: string }): boolean {
+  return allows(rule(roleOf(bill, userId), object, action), userId, target);
+}
+
+export interface ObjPerms {
+  edit: boolean;
+  delete: boolean;
+}
+
+/** What the server sends to a client together with a bill. Clients render from this only. */
+export interface BillPermissions {
+  userId: string;
+  role: Role | null;
+  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean };
+  create: { person: boolean; receipt: boolean; item: boolean; charge: boolean };
+  people: Record<string, ObjPerms & { claim: boolean; tip: boolean }>;
+  receipts: Record<string, ObjPerms>;
+  items: Record<string, ObjPerms & { share: boolean }>;
+  charges: Record<string, ObjPerms>;
+}
+
+export function permissionsFor(bill: Bill, userId: string): BillPermissions {
+  const role = roleOf(bill, userId);
+  const c = (o: PermObject, a: PermAction, t?: { createdBy?: string; userId?: string }) => allows(rule(role, o, a), userId, t);
+  const claimedByMe = bill.people.some((p) => p.userId === userId);
+  const map = <T extends { id: string }, R>(list: T[], fn: (x: T) => R) => Object.fromEntries(list.map((x) => [x.id, fn(x)]));
+  return {
+    userId,
+    role,
+    bill: {
+      view: c('bill', 'view'),
+      edit: c('bill', 'edit'),
+      delete: c('bill', 'delete', { createdBy: bill.ownerId }),
+      manageMembers: c('member', 'edit'),
+    },
+    create: { person: c('person', 'create'), receipt: c('receipt', 'create'), item: c('item', 'create'), charge: c('charge', 'create') },
+    people: map(bill.people, (p) => ({
+      edit: c('person', 'edit', p),
+      delete: c('person', 'delete', p),
+      claim: c('person', 'claim') && !p.userId && !claimedByMe,
+      tip: c('tip', 'edit', p),
+    })),
+    receipts: map(bill.receipts, (r) => ({ edit: c('receipt', 'edit', r), delete: c('receipt', 'delete', r) })),
+    items: map(bill.items, (i) => ({ edit: c('item', 'edit', i), delete: c('item', 'delete', i), share: c('share', 'edit') })),
+    charges: map(bill.charges, (x) => ({ edit: c('charge', 'edit', x), delete: c('charge', 'delete', x) })),
+  };
+}
+
+export interface Violation {
+  object: PermObject;
+  action: PermAction;
+  id?: string;
+  message: string;
+}
+
+export interface ChangeResult {
+  /** The bill to store: server-owned fields restored, new objects stamped with createdBy. */
+  bill: Bill;
+  violations: Violation[];
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const strip = <T extends object>(o: T, keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+
+/**
+ * Check a full-bill update sent by a client against the matrix.
+ * `prev` is the stored bill (null when the client creates it — the user becomes the owner).
+ */
+export function authorizeChange(prev: Bill | null, next: Bill, userId: string): ChangeResult {
+  const violations: Violation[] = [];
+  if (!prev) {
+    const stamp = <T extends { createdBy?: string }>(x: T): T => ({ ...x, createdBy: userId });
+    const bill: Bill = {
+      ...next,
+      ownerId: userId,
+      members: {},
+      people: next.people.map((p) => ({ ...stamp(p), userId: p.userId === userId ? userId : undefined })),
+      receipts: next.receipts.map(stamp),
+      items: next.items.map(stamp),
+      charges: next.charges.map(stamp),
+    };
+    // A brand-new bill may only claim the creator, and only once.
+    let claimed = false;
+    bill.people = bill.people.map((p) => {
+      if (p.userId && claimed) return { ...p, userId: undefined };
+      if (p.userId) claimed = true;
+      return p;
+    });
+    return { bill, violations };
+  }
+
+  const role = roleOf(prev, userId);
+  const deny = (object: PermObject, action: PermAction, message: string, id?: string) => violations.push({ object, action, id, message });
+  if (!role) {
+    deny('bill', 'edit', 'คุณไม่ได้อยู่ในบิลนี้');
+    return { bill: prev, violations };
+  }
+  const ok = (o: PermObject, a: PermAction, t?: { createdBy?: string; userId?: string }) => allows(rule(role, o, a), userId, t);
+
+  // Bill-level fields
+  const billKeys = ['title', 'restaurant', 'date', 'splitMode', 'matchStatedTotal'] as const;
+  if (billKeys.some((k) => !same(prev[k], next[k])) && !ok('bill', 'edit')) deny('bill', 'edit', 'แก้ข้อมูลบิลได้เฉพาะเจ้าของบิล');
+
+  // Collections: create / edit / delete per object, keeping createdBy from the stored copy.
+  function diff<T extends { id: string; createdBy?: string }>(
+    object: PermObject,
+    before: T[],
+    after: T[],
+    ignore: string[],
+    extra?: (old: T, now: T) => void,
+  ): T[] {
+    const old = new Map(before.map((x) => [x.id, x]));
+    const now = new Map(after.map((x) => [x.id, x]));
+    for (const x of before) if (!now.has(x.id) && !ok(object, 'delete', x)) deny(object, 'delete', `ลบ${OBJECT_LABEL[object]}ได้เฉพาะคนที่สร้าง`, x.id);
+    const out: T[] = [];
+    for (const x of after) {
+      const o = old.get(x.id);
+      if (!o) {
+        if (!ok(object, 'create')) deny(object, 'create', `คุณเพิ่ม${OBJECT_LABEL[object]}ไม่ได้`, x.id);
+        out.push({ ...x, createdBy: userId });
+        continue;
+      }
+      const merged = { ...x, createdBy: o.createdBy };
+      if (!same(strip(o, ['createdBy', ...ignore]), strip(merged, ['createdBy', ...ignore])) && !ok(object, 'edit', o)) {
+        deny(object, 'edit', `แก้${OBJECT_LABEL[object]}นี้ไม่ได้`, x.id);
+      }
+      extra?.(o, merged);
+      out.push(merged);
+    }
+    return out;
+  }
+
+  const items = diff<BillItem>('item', prev.items, next.items, ['shares', 'uncertain'], (o, n) => {
+    if (!same(o.shares, n.shares) && !ok('share', 'edit')) deny('share', 'edit', 'คุณแก้ว่าใครกินอะไรไม่ได้', n.id);
+  });
+  const receipts = diff<Receipt>('receipt', prev.receipts, next.receipts, []);
+  const charges = diff<Charge>('charge', prev.charges, next.charges, []);
+
+  // People: userId may only be set to yourself (claim) on an unclaimed person, and never removed from someone else.
+  const claimedBefore = prev.people.find((p) => p.userId === userId);
+  const people = diff<Person>('person', prev.people, next.people, ['userId'], (o, n) => {
+    if (o.userId === n.userId) return;
+    if (o.userId && o.userId !== userId) {
+      deny('person', 'claim', 'คนนี้ถูกจับคู่กับผู้ใช้อื่นแล้ว', n.id);
+      n.userId = o.userId;
+    } else if (!o.userId && n.userId) {
+      if (n.userId !== userId || claimedBefore || !ok('person', 'claim')) {
+        deny('person', 'claim', 'เลือก "นี่คือฉัน" ได้แค่ตัวเองคนเดียว', n.id);
+        n.userId = undefined;
+      }
+    } // un-claiming yourself is allowed
+  }).map((p) => (prev.people.some((o) => o.id === p.id) ? p : { ...p, userId: undefined }));
+
+  // Tip: each person decides their own round-up.
+  const tipIds = new Set([...Object.keys(prev.tipBy ?? {}), ...Object.keys(next.tipBy ?? {})]);
+  for (const pid of tipIds) {
+    if ((prev.tipBy ?? {})[pid] === (next.tipBy ?? {})[pid]) continue;
+    const person = prev.people.find((p) => p.id === pid) ?? people.find((p) => p.id === pid);
+    if (!ok('tip', 'edit', person)) deny('tip', 'edit', 'การปัดเศษให้น้องขอทาน เจ้าตัวต้องกดเอง', pid);
+  }
+
+  if (violations.length) return { bill: prev, violations };
+  return {
+    bill: { ...next, ownerId: prev.ownerId, members: prev.members ?? {}, createdAt: prev.createdAt, people, receipts, items, charges },
+    violations,
+  };
+}
+
+/** Owner-only: set or remove a member's role. */
+export function setMemberRole(bill: Bill, actor: string, member: string, role: MemberRole | null): ChangeResult {
+  if (!can(bill, actor, 'member', 'edit')) return { bill, violations: [{ object: 'member', action: 'edit', message: 'จัดการสมาชิกได้เฉพาะเจ้าของบิล' }] };
+  if (member === bill.ownerId) return { bill, violations: [{ object: 'member', action: 'edit', message: 'เปลี่ยนสิทธิ์เจ้าของบิลไม่ได้' }] };
+  const members = { ...(bill.members ?? {}) };
+  if (role) members[member] = role;
+  else delete members[member];
+  return { bill: { ...bill, members }, violations: [] };
+}

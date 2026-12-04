@@ -12,7 +12,7 @@ import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function BillScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms, syncError } = useBill(id);
   const store = useStore();
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
   if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
@@ -45,6 +45,19 @@ export default function BillScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title={bill.title || 'บิลใหม่'} subtitle={[bill.restaurant, bill.date, bill.people.length ? `${bill.people.length} คน` : ''].filter(Boolean).join(' · ')} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 14 }} keyboardShouldPersistTaps="handled">
+        {(syncError || perms?.role !== 'owner') && (
+          <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>
+            <T style={{ fontSize: 13, color: syncError ? C.accentInk : C.muted }}>
+              {syncError
+                ? `ยังซิงก์ไม่ได้: ${syncError} — ปุ่มลบจะใช้ได้เมื่อเซิร์ฟเวอร์ยืนยันสิทธิ์`
+                : perms
+                  ? perms.role === 'editor'
+                    ? 'คุณเป็นสมาชิก: เพิ่มรายการได้ แก้/ลบได้เฉพาะที่คุณเพิ่ม'
+                    : 'คุณดูได้อย่างเดียว รอเจ้าของบิลอนุญาต'
+                  : 'กำลังเช็กสิทธิ์กับเซิร์ฟเวอร์…'}
+            </T>
+          </View>
+        )}
         <Card style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pencil size={16} color={C.muted} />

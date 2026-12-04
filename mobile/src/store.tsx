@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { emptyBill, type Bill } from '@bill/shared';
+import { Alert } from 'react-native';
+import { emptyBill, type Bill, type BillPermissions } from '@bill/shared';
+import { ApiError, billsApi } from './api';
 
 const KEY = 'khotan:v1';
 
@@ -18,9 +20,15 @@ const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, onboarded: false 
 
 interface Store extends Persisted {
   ready: boolean;
+  /** Permissions sent by the server for each bill. Never computed on the phone — missing = not allowed yet. */
+  perms: Record<string, BillPermissions | undefined>;
+  /** Last sync problem per bill (offline, forbidden…) */
+  syncError: Record<string, string | undefined>;
+  syncBill: (id: string) => void;
   createBill: () => Bill;
   updateBill: (id: string, fn: (b: Bill) => Bill) => void;
-  deleteBill: (id: string) => void;
+  /** Asks the server; removes the bill only when the server allows it. */
+  deleteBill: (id: string) => Promise<boolean>;
   addWealth: (amount: number) => void;
   markBeg: () => void;
   setOnboarded: () => void;
@@ -32,6 +40,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Persisted>(initial);
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
+  const [perms, setPerms] = useState<Store['perms']>({});
+  const [syncError, setSyncError] = useState<Store['syncError']>({});
+  const billsRef = useRef<Record<string, Bill>>({});
+  billsRef.current = state.bills;
+  /** Local edit counter per bill: a server reply only replaces the bill if nothing changed since it was sent. */
+  const version = useRef<Record<string, number>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const syncNow = useCallback(async (id: string) => {
+    const local = billsRef.current[id];
+    if (!local) return;
+    const sent = version.current[id] ?? 0;
+    try {
+      const res = await billsApi.put(local);
+      setPerms((p) => ({ ...p, [id]: res.permissions }));
+      setSyncError((e) => ({ ...e, [id]: undefined }));
+      if ((version.current[id] ?? 0) === sent) setState((s) => (s.bills[id] ? { ...s, bills: { ...s.bills, [id]: res.bill } } : s));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setSyncError((e) => ({ ...e, [id]: msg }));
+      if (err instanceof ApiError && err.status === 403) {
+        // Not allowed: go back to the server's copy and its permissions.
+        Alert.alert('ทำไม่ได้นะ', msg);
+        const fresh = await billsApi.get(id).catch(() => null);
+        if (fresh) {
+          version.current[id] = (version.current[id] ?? 0) + 1;
+          setState((s) => ({ ...s, bills: { ...s.bills, [id]: fresh.bill } }));
+          setPerms((p) => ({ ...p, [id]: fresh.permissions }));
+        }
+      }
+    }
+  }, []);
+
+  const scheduleSync = useCallback(
+    (id: string, delay = 500) => {
+      clearTimeout(timers.current[id]);
+      timers.current[id] = setTimeout(() => void syncNow(id), delay);
+    },
+    [syncNow],
+  );
+
+  // After loading, ask the server for every bill's permissions.
+  useEffect(() => {
+    if (!ready) return;
+    Object.keys(billsRef.current).forEach((id, i) => scheduleSync(id, 50 * i));
+  }, [ready, scheduleSync]);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -53,28 +107,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const createBill = useCallback(() => {
     const b: Bill = { ...emptyBill(), people: [], title: '' };
     setState((s) => ({ ...s, bills: { ...s.bills, [b.id]: b } }));
+    billsRef.current = { ...billsRef.current, [b.id]: b };
+    scheduleSync(b.id, 0);
     return b;
-  }, []);
+  }, [scheduleSync]);
 
   const updateBill = useCallback((id: string, fn: (b: Bill) => Bill) => {
     setState((s) => {
       const cur = s.bills[id];
       if (!cur) return s;
-      return { ...s, bills: { ...s.bills, [id]: { ...fn(cur), updatedAt: new Date().toISOString() } } };
+      const next = { ...fn(cur), updatedAt: new Date().toISOString() };
+      billsRef.current = { ...billsRef.current, [id]: next };
+      return { ...s, bills: { ...s.bills, [id]: next } };
     });
-  }, []);
+    version.current[id] = (version.current[id] ?? 0) + 1;
+    scheduleSync(id);
+  }, [scheduleSync]);
 
-  const deleteBill = useCallback((id: string) => {
+  const deleteBill = useCallback(async (id: string) => {
+    try {
+      await billsApi.remove(id);
+    } catch (err) {
+      // 404 = the server never had it (made offline) → only this phone has it.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        Alert.alert('ลบไม่ได้', err instanceof Error ? err.message : String(err));
+        return false;
+      }
+    }
+    clearTimeout(timers.current[id]);
     setState((s) => {
       const { [id]: _gone, ...rest } = s.bills;
       return { ...s, bills: rest };
     });
+    return true;
   }, []);
 
   const value = useMemo<Store>(
     () => ({
       ...state,
       ready,
+      perms,
+      syncError,
+      syncBill: (id) => void syncNow(id),
       createBill,
       updateBill,
       deleteBill,
@@ -82,7 +156,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
     }),
-    [state, ready, createBill, updateBill, deleteBill],
+    [state, ready, perms, syncError, syncNow, createBill, updateBill, deleteBill],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -99,9 +173,15 @@ export function useBill(id: string | undefined) {
   const store = useStore();
   const bill = id ? store.bills[id] : undefined;
   const update = useCallback((fn: (b: Bill) => Bill) => id && store.updateBill(id, fn), [id, store]);
-  return { bill, update };
+  const perms = id ? store.perms[id] : undefined;
+  return { bill, update, perms, syncError: id ? store.syncError[id] : undefined };
 }
 
 export function sortedBills(bills: Record<string, Bill>): Bill[] {
   return Object.values(bills).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Shown when the server has not (yet) granted an action. */
+export function notAllowed(perms: BillPermissions | undefined, what: string) {
+  Alert.alert('ทำไม่ได้นะ', perms ? `คุณไม่มีสิทธิ์${what}` : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — สิทธิ์มาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง');
 }

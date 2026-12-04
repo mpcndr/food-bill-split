@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { newPerson, type Bill } from '@bill/shared';
-import { sortedBills, useBill, useStore } from '../../../src/store';
+import { notAllowed, sortedBills, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, T } from '../../../src/components/ui';
 import { CompanionBody } from '../../../src/components/Companion';
 import { C, R, shadow } from '../../../src/theme';
@@ -26,12 +26,13 @@ function pastGangs(bills: Bill[], currentId: string) {
 
 export default function PeopleSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms } = useBill(id);
   const store = useStore();
   const [draft, setDraft] = useState('');
   if (!bill) return null;
 
   const addNames = (names: string[]) => {
+    if (!perms?.create.person) return notAllowed(perms, 'เพิ่มคนในบิลนี้');
     const clean = names.map((n) => n.trim()).filter(Boolean);
     update((b) => {
       const have = new Set(b.people.map((p) => p.name));
@@ -89,9 +90,9 @@ export default function PeopleSheet() {
           <View key={p.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: R.pill, padding: 4 }, shadow]}>
             <Avatar name={p.name} size={30} />
             <T>{p.name}</T>
-            <Pressable accessibilityRole="button" accessibilityLabel={`เอา ${p.name} ออก`} onPress={() => remove(p.id, p.name)} hitSlop={8} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+            {perms?.people[p.id]?.delete && <Pressable accessibilityRole="button" accessibilityLabel={`เอา ${p.name} ออก`} onPress={() => remove(p.id, p.name)} hitSlop={8} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
               <X size={16} color={C.muted} />
-            </Pressable>
+            </Pressable>}
           </View>
         ))}
       </View>

@@ -3,14 +3,14 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { newItem, type BillItem } from '@bill/shared';
-import { useBill } from '../../../src/store';
+import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, Field, IconButton, MoneyField, Stepper, T } from '../../../src/components/ui';
 import { CompanionBody, type Mood } from '../../../src/components/Companion';
 import { C, R } from '../../../src/theme';
 
 export default function ItemSheet() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId?: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms } = useBill(id);
   const existing = bill?.items.find((i) => i.id === itemId);
   const [name, setName] = useState(existing?.name ?? '');
   const [nameTh, setNameTh] = useState(existing?.nameTh ?? '');
@@ -27,6 +27,7 @@ export default function ItemSheet() {
 
   const save = (more: boolean) => {
     if (!valid) return setTried(true);
+    if (existing ? !perms?.items[existing.id]?.edit : !perms?.create.item) return notAllowed(perms, existing ? 'แก้รายการนี้ (แก้ได้เฉพาะคนที่เพิ่ม)' : 'เพิ่มรายการในบิลนี้');
     const shares = Object.fromEntries(
       who.map((pid) => [pid, existing && (existing.shares[pid] ?? 0) > 0 ? existing.shares[pid] : 1]),
     );
@@ -83,7 +84,7 @@ export default function ItemSheet() {
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 12 }} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
-        {existing ? (
+        {existing && perms?.items[existing.id]?.delete ? (
           <IconButton label="ลบรายการ" onPress={remove} bg={C.line}>
             <Trash2 size={20} color={C.accentInk} />
           </IconButton>

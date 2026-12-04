@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { computeSplit, newCharge, parseNumber, receiptSubtotal, standardCharges, type Charge, type ChargeSplit } from '@bill/shared';
-import { useBill } from '../../../src/store';
+import { notAllowed, useBill } from '../../../src/store';
 import { Button, Card, Header, IconButton, Segmented, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { C, fmt, R } from '../../../src/theme';
@@ -23,7 +23,7 @@ function RateBox({ label, value, onChange }: { label: string; value: string; onC
 
 export default function ChargesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms } = useBill(id);
   const [sc, setSc] = useState('10');
   const [vat, setVat] = useState('7');
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
@@ -84,9 +84,9 @@ export default function ChargesScreen() {
                 accessibilityLabel={`จำนวนเงิน ${label(c)}`}
                 style={{ fontSize: 18, color: C.ink, textAlign: 'right', minWidth: 90, backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}
               />
-              <IconButton label={`ลบ ${label(c)}`} bg={C.soft} size={40} onPress={() => update((b) => ({ ...b, charges: b.charges.filter((x) => x.id !== c.id) }))}>
+              {perms?.charges[c.id]?.delete && <IconButton label={`ลบ ${label(c)}`} bg={C.soft} size={40} onPress={() => update((b) => ({ ...b, charges: b.charges.filter((x) => x.id !== c.id) }))}>
                 <Trash2 size={18} color={C.accentInk} />
-              </IconButton>
+              </IconButton>}
             </View>
             {c.kind === 'discount' && <T style={{ color: C.muted, fontSize: 12 }}>หักออกจากยอด</T>}
             <Segmented<ChargeSplit>
@@ -102,8 +102,8 @@ export default function ChargesScreen() {
         ))}
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button kind="dashed" style={{ flex: 1 }} label="ส่วนลด" icon={<Plus size={18} color={C.ink} />} onPress={() => update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'discount' })] }))} />
-          <Button kind="dashed" style={{ flex: 1 }} label="ค่าอื่น ๆ" icon={<Plus size={18} color={C.ink} />} onPress={() => update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'other' })] }))} />
+          <Button kind="dashed" style={{ flex: 1 }} label="ส่วนลด" icon={<Plus size={18} color={C.ink} />} onPress={() => (perms?.create.charge ? update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'discount' })] })) : notAllowed(perms, 'เพิ่มค่าใช้จ่าย (เฉพาะเจ้าของบิล)'))} />
+          <Button kind="dashed" style={{ flex: 1 }} label="ค่าอื่น ๆ" icon={<Plus size={18} color={C.ink} />} onPress={() => (perms?.create.charge ? update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'other' })] })) : notAllowed(perms, 'เพิ่มค่าใช้จ่าย (เฉพาะเจ้าของบิล)'))} />
         </View>
 
         <View style={{ backgroundColor: C.line, borderRadius: R.lg, padding: 16, gap: 6 }}>

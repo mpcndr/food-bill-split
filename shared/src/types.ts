@@ -1,12 +1,22 @@
 // Core data model shared by the client and the server.
 // Money is stored in baht as plain numbers; all rounding happens in money.ts.
 
-export interface Person {
-  id: string;
-  name: string;
+/**
+ * Who created an object. Set by the server only — values sent by a client are ignored.
+ * Deleting an object is allowed only for its creator (see permissions.ts).
+ */
+export interface Owned {
+  createdBy?: string;
 }
 
-export interface Receipt {
+export interface Person extends Owned {
+  id: string;
+  name: string;
+  /** The app user this person is ("นี่คือฉัน"). Set through the claim action, checked by the server. */
+  userId?: string;
+}
+
+export interface Receipt extends Owned {
   id: string;
   /** Receipt number as shown in the sheet column "ใบ" (#1, #2, ...). */
   no: number;
@@ -19,7 +29,7 @@ export interface Receipt {
 /** Fields that OCR/import could not read with confidence. Shown highlighted in the UI. */
 export type ItemField = 'code' | 'name' | 'qty' | 'lineTotal';
 
-export interface BillItem {
+export interface BillItem extends Owned {
   id: string;
   receiptId: string;
   /** Column B "รหัส" */
@@ -43,7 +53,7 @@ export interface BillItem {
 export type ChargeKind = 'service' | 'vat' | 'discount' | 'other';
 export type ChargeSplit = 'equal' | 'proportional';
 
-export interface Charge {
+export interface Charge extends Owned {
   id: string;
   kind: ChargeKind;
   label: string;
@@ -72,6 +82,10 @@ export interface Bill {
   matchStatedTotal: boolean;
   /** ปัดเศษให้น้องขอทาน — แต่ละคนเลือกเอง: personId -> ปัดขึ้นทีละกี่บาท (1/5/10). ไม่มี = ไม่ปัด. */
   tipBy?: Record<string, number>;
+  /** Creator of the bill. Set by the server. */
+  ownerId?: string;
+  /** Other users in the bill room and their role. Changed by the owner only. */
+  members?: Record<string, MemberRole>;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,3 +97,5 @@ export interface Issue {
   row?: number;
   itemId?: string;
 }
+
+export type MemberRole = 'editor' | 'viewer';

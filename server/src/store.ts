@@ -30,9 +30,11 @@ function persist(data: Record<string, Bill>): Promise<void> {
   return writing;
 }
 
-export async function listBills() {
+/** Bills this user can see (owner or member). Legacy bills without an owner are listed for everyone until adopted. */
+export async function listBills(userId: string) {
   const data = await load();
   return Object.values(data)
+    .filter((b) => !b.ownerId || b.ownerId === userId || !!b.members?.[userId])
     .map((b) => ({
       id: b.id,
       title: b.title,

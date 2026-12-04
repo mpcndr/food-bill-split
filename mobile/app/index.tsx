@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, ChevronRight, Plus } from 'lucide-react-native';
@@ -95,7 +95,14 @@ export default function Home() {
               key={b.id}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/bill/[id]', params: { id: b.id } })}
-              onLongPress={() => store.deleteBill(b.id)}
+              onLongPress={() =>
+                store.perms[b.id]?.bill.delete
+                  ? Alert.alert('ลบบิลนี้?', b.title || 'บิลไม่มีชื่อ', [
+                      { text: 'ยกเลิก', style: 'cancel' },
+                      { text: 'ลบ', style: 'destructive', onPress: () => void store.deleteBill(b.id) },
+                    ])
+                  : Alert.alert('ลบไม่ได้', store.perms[b.id] ? 'ลบบิลได้เฉพาะคนที่สร้างบิล' : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ลองใหม่อีกครั้ง')
+              }
               style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, shadow]}
             >
               <View style={{ flex: 1 }}>

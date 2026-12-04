@@ -7,3 +7,4 @@ export * from './template.ts';
 export * from './receiptParser.ts';
 export * from './ocrToBill.ts';
 export * from './tip.ts';
+export * from './permissions.ts';

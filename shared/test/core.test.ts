@@ -237,3 +237,51 @@ LEO 1 69.00 69.00
   // 60 baht is missing — reported, not invented
   assert.ok(r.warnings.some((w) => w.includes('ไม่ตรง')));
 });
+
+test('permission matrix: only the creator can delete, server stamps createdBy', async () => {
+  const { authorizeChange, permissionsFor, setMemberRole, emptyBill } = await import('../src/index.ts');
+  const A = 'user-a';
+  const B = 'user-b';
+  const draft = { ...emptyBill(), people: [{ id: 'p1', name: 'เอ', userId: A }, { id: 'p2', name: 'บี', userId: B }] };
+  draft.items = [{ id: 'i1', receiptId: draft.receipts[0].id, code: '', name: 'ข้าว', nameTh: '', note: '', qty: 1, lineTotal: 50, shares: { p1: 1 }, createdBy: B }];
+  // create: owner = A, createdBy from the client is ignored, claiming someone else is dropped
+  let { bill, violations } = authorizeChange(null, draft, A);
+  assert.equal(violations.length, 0);
+  assert.equal(bill.ownerId, A);
+  assert.equal(bill.items[0].createdBy, A);
+  assert.equal(bill.people[1].userId, undefined);
+
+  // B is not a member yet → cannot change anything
+  assert.ok(authorizeChange(bill, { ...bill, title: 'x' }, B).violations.length);
+  bill = setMemberRole(bill, A, B, 'editor').bill;
+  assert.ok(setMemberRole(bill, B, A, 'viewer').violations.length, 'only the owner manages members');
+
+  // B adds an item → stamped as B's
+  const r1 = authorizeChange(bill, { ...bill, items: [...bill.items, { ...bill.items[0], id: 'i2', name: 'น้ำ', createdBy: A }] }, B);
+  assert.equal(r1.violations.length, 0);
+  bill = r1.bill;
+  assert.equal(bill.items[1].createdBy, B);
+
+  // B cannot delete or edit A's item; A cannot delete B's item; each can delete their own
+  assert.ok(authorizeChange(bill, { ...bill, items: [bill.items[1]] }, B).violations.some((v) => v.action === 'delete'));
+  assert.ok(authorizeChange(bill, { ...bill, items: [{ ...bill.items[0], lineTotal: 1 }, bill.items[1]] }, B).violations.length);
+  assert.ok(authorizeChange(bill, { ...bill, items: [bill.items[0]] }, A).violations.some((v) => v.action === 'delete'));
+  assert.equal(authorizeChange(bill, { ...bill, items: [bill.items[0]] }, B).violations.length, 0);
+  assert.equal(authorizeChange(bill, { ...bill, items: [bill.items[1]] }, A).violations.length, 0);
+
+  // bill delete / edit: owner only
+  assert.equal(permissionsFor(bill, A).bill.delete, true);
+  assert.equal(permissionsFor(bill, B).bill.delete, false);
+  assert.equal(permissionsFor(bill, B).items.i1.delete, false);
+  assert.equal(permissionsFor(bill, B).items.i2.delete, true);
+  assert.equal(permissionsFor(bill, 'stranger').role, null);
+
+  // tip: only the person themselves; B claims p2 then sets own tip, cannot set A's
+  bill = authorizeChange(bill, { ...bill, people: bill.people.map((p) => (p.id === 'p2' ? { ...p, userId: B } : p)) }, B).bill;
+  assert.equal(bill.people[1].userId, B);
+  assert.equal(authorizeChange(bill, { ...bill, tipBy: { p2: 10 } }, B).violations.length, 0);
+  assert.ok(authorizeChange(bill, { ...bill, tipBy: { p1: 10 } }, B).violations.length);
+  assert.ok(authorizeChange(bill, { ...bill, tipBy: { p2: 10 } }, A).violations.length);
+  // nobody can take over someone else's person
+  assert.ok(authorizeChange(bill, { ...bill, people: bill.people.map((p) => ({ ...p, userId: A })) }, A).violations.length);
+});

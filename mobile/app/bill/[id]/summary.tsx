@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Send } from 'lucide-react-native';
 import { computeSplit, roundUpForTip } from '@bill/shared';
-import { useBill, useStore } from '../../../src/store';
+import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, Pill, T } from '../../../src/components/ui';
 import { Companion, type BubbleAction, type Mood } from '../../../src/components/Companion';
 import { canBeg, DONATE_AMOUNTS, DONATE_PROMPTPAY, levelFor } from '../../../src/companion';
@@ -17,7 +17,7 @@ type Phase = 'cheer' | 'idle' | 'beg' | 'cry' | 'sob' | 'giveup' | 'pick' | 'tha
 
 export default function SummaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms } = useBill(id);
   const store = useStore();
   const [phase, setPhase] = useState<Phase>('cheer');
   const [amount, setAmount] = useState<number>(25);
@@ -32,8 +32,12 @@ export default function SummaryScreen() {
   const level = levelFor(store.wealth);
   const clean = split.issues.every((i) => i.level === 'info');
 
+  /** "นี่คือฉัน" — the server checks it is really you and that you haven't picked someone else. */
+  const claim = (pid: string) =>
+    perms?.people[pid]?.claim ? update((b) => ({ ...b, people: b.people.map((p) => (p.id === pid ? { ...p, userId: perms.userId } : p)) })) : notAllowed(perms, 'เลือกคนนี้');
+
   const toggleTip = (pid: string) =>
-    update((b) => {
+    !perms?.people[pid]?.tip ? notAllowed(perms, 'ปัดเศษแทนคนอื่น — เจ้าตัวต้องกดเอง') : update((b) => {
       const next = { ...(b.tipBy ?? {}) };
       if (next[pid]) delete next[pid];
       else next[pid] = TIP_STEP;
@@ -155,6 +159,15 @@ export default function SummaryScreen() {
                 </View>
                 <T style={{ fontSize: 22, fontWeight: '600' }}>{on ? fmtShort(t.pay) : fmt(p.total)} ฿</T>
                 <T style={{ color: C.muted, fontSize: 11 }}>{on ? (t.tip > 0 ? `ยอดจริง ${fmt(p.total)} · ให้น้อง ${fmt(t.tip)}` : 'ลงตัวพอดี น้องอด') : 'ยอดจริง'}</T>
+                {!perms?.people[p.personId]?.tip ? (
+                  perms?.people[p.personId]?.claim ? (
+                    <Pressable accessibilityRole="button" onPress={() => claim(p.personId)} style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                      <T style={{ fontSize: 12 }}>นี่คือฉัน</T>
+                    </Pressable>
+                  ) : (
+                    <T style={{ marginTop: 4, fontSize: 11, color: C.muted, textAlign: 'center' }}>{on ? 'ปัดให้น้องแล้ว' : 'เจ้าตัวเลือกปัดเอง'}</T>
+                  )
+                ) : (
                 <Pressable
                   accessibilityRole="switch"
                   accessibilityState={{ checked: on }}
@@ -165,6 +178,7 @@ export default function SummaryScreen() {
                   {on ? <Check size={14} color={C.ink} /> : null}
                   <T style={{ fontSize: 12 }}>{on ? 'ปัดให้น้องแล้ว' : `ปัดเป็น ${fmtShort(rounded)}`}</T>
                 </Pressable>
+                )}
               </View>
             );
           })}

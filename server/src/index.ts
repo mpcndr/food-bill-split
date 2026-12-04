@@ -12,8 +12,15 @@ import {
   parseReceiptText,
   sheetToGrid,
   toCsv,
+  authorizeChange,
+  can,
+  permissionsFor,
+  roleOf,
+  setMemberRole,
   type Bill,
+  type Violation,
 } from '@bill/shared';
+import { issueSession, requireUser } from './auth.ts';
 import { recognize, shutdownOcr } from './ocr.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
 import { deleteBill, getBill, listBills, saveBill } from './store.ts';
@@ -117,10 +124,23 @@ app.post('/api/export', async (req, res, next) => {
   }
 });
 
-// ── Saved bills ──────────────────────────────────────────────────────
-app.get('/api/bills', async (_req, res, next) => {
+// ── Session ──────────────────────────────────────────────────────────
+app.post('/api/session', (_req, res) => {
+  res.json(issueSession());
+});
+
+// ── Saved bills (permissions are decided here only — see shared/src/permissions.ts) ──
+/** Bills saved before permissions existed have no owner: the first user to open one becomes its owner. */
+const adopt = (bill: Bill, userId: string): Bill => (bill.ownerId ? bill : authorizeChange(null, bill, userId).bill);
+const withPerms = (bill: Bill, userId: string) => ({ bill, permissions: permissionsFor(bill, userId) });
+const forbidden = (res: Response, violations: Violation[]) =>
+  void res.status(403).json({ error: violations[0]?.message ?? 'ไม่มีสิทธิ์', violations });
+
+app.use('/api/bills', requireUser);
+
+app.get('/api/bills', async (req, res, next) => {
   try {
-    res.json(await listBills());
+    res.json(await listBills(req.userId!));
   } catch (err) {
     next(err);
   }
@@ -128,21 +148,29 @@ app.get('/api/bills', async (_req, res, next) => {
 
 app.get('/api/bills/:id', async (req, res, next) => {
   try {
-    const bill = await getBill(req.params.id);
-    if (!bill) return void res.status(404).json({ error: 'ไม่พบบิล' });
-    res.json(bill);
+    const stored = await getBill(req.params.id);
+    if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
+    const bill = adopt(stored, req.userId!);
+    if (bill !== stored) await saveBill(bill);
+    if (!roleOf(bill, req.userId!)) return void res.status(403).json({ error: 'คุณไม่ได้อยู่ในบิลนี้ — ขอเข้าร่วมก่อน' });
+    res.json(withPerms(bill, req.userId!));
   } catch (err) {
     next(err);
   }
 });
 
+/** Create or update. The client sends the whole bill; the server checks every change against the matrix. */
 app.put('/api/bills/:id', async (req, res, next) => {
   try {
-    const bill = req.body as Bill;
-    const errors = validateBill(bill);
+    const next_ = req.body as Bill;
+    const errors = validateBill(next_);
     if (errors.length) return void res.status(400).json({ error: 'ข้อมูลบิลไม่ถูกต้อง', details: errors });
-    if (bill.id !== req.params.id) return void res.status(400).json({ error: 'id ไม่ตรงกัน' });
-    res.json(await saveBill(bill));
+    if (next_.id !== req.params.id) return void res.status(400).json({ error: 'id ไม่ตรงกัน' });
+    const stored = await getBill(next_.id);
+    const prev = stored ? adopt(stored, req.userId!) : null;
+    const { bill, violations } = authorizeChange(prev, next_, req.userId!);
+    if (violations.length) return forbidden(res, violations);
+    res.json(withPerms(await saveBill(bill), req.userId!));
   } catch (err) {
     next(err);
   }
@@ -150,8 +178,57 @@ app.put('/api/bills/:id', async (req, res, next) => {
 
 app.delete('/api/bills/:id', async (req, res, next) => {
   try {
-    const ok = await deleteBill(req.params.id);
-    res.status(ok ? 204 : 404).end();
+    const stored = await getBill(req.params.id);
+    if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
+    const bill = adopt(stored, req.userId!);
+    if (!can(bill, req.userId!, 'bill', 'delete', { createdBy: bill.ownerId })) {
+      return forbidden(res, [{ object: 'bill', action: 'delete', message: 'ลบบิลได้เฉพาะคนที่สร้างบิล' }]);
+    }
+    await deleteBill(bill.id);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Delete one item (same rule as a full update: creator only). */
+app.delete('/api/bills/:id/items/:itemId', async (req, res, next) => {
+  try {
+    const stored = await getBill(req.params.id);
+    if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
+    const prev = adopt(stored, req.userId!);
+    const { bill, violations } = authorizeChange(prev, { ...prev, items: prev.items.filter((i) => i.id !== req.params.itemId) }, req.userId!);
+    if (violations.length) return forbidden(res, violations);
+    res.json(withPerms(await saveBill(bill), req.userId!));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Ask to join a bill room: you start as a viewer until the owner approves you. */
+app.post('/api/bills/:id/join', async (req, res, next) => {
+  try {
+    const stored = await getBill(req.params.id);
+    if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
+    const bill = adopt(stored, req.userId!);
+    if (roleOf(bill, req.userId!)) return void res.json(withPerms(bill, req.userId!));
+    const joined = { ...bill, members: { ...(bill.members ?? {}), [req.userId!]: 'viewer' as const } };
+    res.json(withPerms(await saveBill(joined), req.userId!));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Owner only: { role: 'editor' | 'viewer' | null } */
+app.put('/api/bills/:id/members/:userId', async (req, res, next) => {
+  try {
+    const stored = await getBill(req.params.id);
+    if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
+    const role = (req.body as { role?: unknown })?.role;
+    if (role !== 'editor' && role !== 'viewer' && role !== null) return void res.status(400).json({ error: 'role ต้องเป็น editor, viewer หรือ null' });
+    const { bill, violations } = setMemberRole(adopt(stored, req.userId!), req.userId!, req.params.userId, role);
+    if (violations.length) return forbidden(res, violations);
+    res.json(withPerms(await saveBill(bill), req.userId!));
   } catch (err) {
     next(err);
   }

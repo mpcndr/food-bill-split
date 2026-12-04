@@ -5,20 +5,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
 import { addParsedReceipt, parseNumber, parseReceiptText, type ParsedItem, type ParsedReceipt } from '@bill/shared';
-import { useBill } from '../../../src/store';
+import { notAllowed, useBill } from '../../../src/store';
 import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 type Step = 'pick' | 'reading' | 'review';
+/** Each row gets a stable key so deleting one row never shifts another row's inputs. */
+type Row = ParsedItem & { key: string; priceText: string };
+type Review = Omit<ParsedReceipt, 'items'> & { items: Row[] };
+let rowSeq = 0;
+const toRow = (it: ParsedItem): Row => ({ ...it, key: `r${++rowSeq}`, priceText: it.lineTotal === null ? '' : String(it.lineTotal) });
 
 export default function ScanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { bill, update } = useBill(id);
+  const { bill, update, perms } = useBill(id);
   const [step, setStep] = useState<Step>('pick');
   const [uri, setUri] = useState<string | null>(null);
-  const [parsed, setParsed] = useState<ParsedReceipt | null>(null);
+  const [parsed, setParsed] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!bill) return null;
 
@@ -34,7 +39,8 @@ export default function ScanScreen() {
     setStep('reading');
     try {
       if (!asset.base64) throw new Error('อ่านไฟล์รูปไม่ได้ ลองถ่ายใหม่อีกครั้ง');
-      setParsed(await ocrReceipt(asset.base64, asset.mimeType ?? 'image/jpeg'));
+      const r = await ocrReceipt(asset.base64, asset.mimeType ?? 'image/jpeg');
+      setParsed({ ...r, items: r.items.map(toRow) });
       setStep('review');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -42,12 +48,15 @@ export default function ScanScreen() {
     }
   };
 
-  const patchItem = (idx: number, p: Partial<ParsedItem>, field?: ParsedItem['uncertain'][number]) =>
-    setParsed((r) => r && { ...r, items: r.items.map((it, i) => (i === idx ? { ...it, ...p, uncertain: field ? it.uncertain.filter((f) => f !== field) : it.uncertain } : it)) });
+  const patchItem = (key: string, p: Partial<Row>, field?: ParsedItem['uncertain'][number]) =>
+    setParsed((r) => r && { ...r, items: r.items.map((it) => (it.key === key ? { ...it, ...p, uncertain: field ? it.uncertain.filter((f) => f !== field) : it.uncertain } : it)) });
+  const removeItem = (key: string) => setParsed((r) => r && { ...r, items: r.items.filter((it) => it.key !== key) });
 
   const confirm = () => {
     if (!parsed) return;
-    update((b) => addParsedReceipt(b, parsed));
+    if (!perms?.create.item || !perms.create.receipt) return notAllowed(perms, 'เพิ่มรายการในบิลนี้');
+    const items: ParsedItem[] = parsed.items.map(({ key: _k, priceText: _p, ...it }) => it);
+    update((b) => addParsedReceipt(b, { ...parsed, items }));
     router.back();
   };
 
@@ -60,7 +69,7 @@ export default function ScanScreen() {
       const item: ParsedItem = one
         ? { ...one, uncertain: [...new Set([...one.uncertain, 'name' as const])] }
         : { code: '', name, note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'lineTotal'], raw: line };
-      return { ...r, items: [...r.items, item], unparsed: r.unparsed.filter((l) => l !== line) };
+      return { ...r, items: [...r.items, toRow(item)], unparsed: r.unparsed.filter((l) => l !== line) };
     });
 
   const itemsSum = parsed ? Math.round(parsed.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0) * 100) / 100 : 0;
@@ -104,25 +113,25 @@ export default function ScanScreen() {
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
               </View>
             ))}
-            {parsed.items.map((it, idx) => {
+            {parsed.items.map((it) => {
               const u = new Set(it.uncertain);
               return (
-                <View key={idx} style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
+                <View key={it.key} style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
                   <TextInput
                     value={it.name}
-                    onChangeText={(t) => patchItem(idx, { name: t }, 'name')}
+                    onChangeText={(t) => patchItem(it.key, { name: t }, 'name')}
                     accessibilityLabel="ชื่อรายการ"
                     style={{ flex: 1, color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
                   />
                   <TextInput
-                    defaultValue={it.lineTotal === null ? '' : String(it.lineTotal)}
+                    value={it.priceText}
                     placeholder="?"
                     keyboardType="decimal-pad"
-                    onEndEditing={(e) => patchItem(idx, { lineTotal: parseNumber(e.nativeEvent.text) }, 'lineTotal')}
+                    onChangeText={(t) => patchItem(it.key, { priceText: t, lineTotal: parseNumber(t) }, 'lineTotal')}
                     accessibilityLabel="ราคารวม"
                     style={{ width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
                   />
-                  <IconButton label="ลบรายการ" size={36} bg={C.soft} onPress={() => setParsed({ ...parsed, items: parsed.items.filter((_, i) => i !== idx) })}>
+                  <IconButton label="ลบรายการ" size={36} bg={C.soft} onPress={() => removeItem(it.key)}>
                     <Trash2 size={16} color={C.accentInk} />
                   </IconButton>
                 </View>
@@ -133,7 +142,7 @@ export default function ScanScreen() {
               label="เพิ่มรายการที่อ่านไม่เจอ"
               icon={<Plus size={18} color={C.ink} />}
               onPress={() =>
-                setParsed({ ...parsed, items: [...parsed.items, { code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' }] })
+                setParsed({ ...parsed, items: [...parsed.items, toRow({ code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' })] })
               }
             />
             {gap !== null && (

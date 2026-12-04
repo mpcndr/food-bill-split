@@ -10,6 +10,11 @@ export function validateBill(input: unknown): string[] {
   const b = input as Partial<Bill>;
   if (!isStr(b.id) || !b.id) errors.push('id is required');
   if (!isStr(b.title)) errors.push('title must be a string');
+  // Duplicate ids would let one object hide another during the permission check.
+  for (const key of ['people', 'receipts', 'items', 'charges'] as const) {
+    const list = b[key];
+    if (Array.isArray(list) && new Set(list.map((x) => x?.id)).size !== list.length) errors.push(`${key}[] ids must be unique`);
+  }
   if (!Array.isArray(b.people)) errors.push('people must be an array');
   else if (b.people.some((p) => !p || !isStr(p.id) || !isStr(p.name))) errors.push('people[] needs id and name');
   if (!Array.isArray(b.receipts)) errors.push('receipts must be an array');

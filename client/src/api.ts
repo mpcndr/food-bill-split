@@ -70,17 +70,46 @@ export async function exportBill(bill: Bill, format: 'xlsx' | 'csv'): Promise<vo
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export const listBills = async () => json<BillSummary[]>(await fetch('/api/bills'));
-export const getBill = async (id: string) => json<Bill>(await fetch(`/api/bills/${encodeURIComponent(id)}`));
+/** Anonymous session from the server; the server signs it and decides all permissions. */
+let sessionPromise: Promise<string> | null = null;
+function session(): Promise<string> {
+  if (!sessionPromise) {
+    const saved = localStorage.getItem('khotan:token');
+    sessionPromise = saved
+      ? Promise.resolve(saved)
+      : fetch('/api/session', { method: 'POST' })
+          .then((r) => json<{ token: string }>(r))
+          .then(({ token }) => {
+            localStorage.setItem('khotan:token', token);
+            return token;
+          });
+    sessionPromise.catch(() => (sessionPromise = null));
+  }
+  return sessionPromise;
+}
+async function authed(url: string, init: RequestInit = {}): Promise<Response> {
+  const token = await session();
+  const res = await fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    localStorage.removeItem('khotan:token');
+    sessionPromise = null;
+  }
+  return res;
+}
+
+export const listBills = async () => json<BillSummary[]>(await authed('/api/bills'));
+export const getBill = async (id: string) => (await json<{ bill: Bill }>(await authed(`/api/bills/${encodeURIComponent(id)}`))).bill;
 export const saveBill = async (bill: Bill) =>
-  json<Bill>(
-    await fetch(`/api/bills/${encodeURIComponent(bill.id)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(bill),
-    }),
-  );
+  (
+    await json<{ bill: Bill }>(
+      await authed(`/api/bills/${encodeURIComponent(bill.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bill),
+      }),
+    )
+  ).bill;
 export const deleteBill = async (id: string) => {
-  const res = await fetch(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  const res = await authed(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!res.ok && res.status !== 404) await json(res);
 };
