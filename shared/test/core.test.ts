@@ -152,7 +152,7 @@ Change 71.98`;
   assert.equal(r.restaurant, 'SUPER IZAKAYA');
   assert.equal(r.items.length, 4);
   assert.deepEqual(
-    r.items.map((i) => [i.code, i.name, i.qty, i.lineTotal, i.note]),
+    r.items.map((i) => [i.code, i.name, i.qty, i.lineTotal, i.options.join(', ')]),
     [
       ['1041', 'Corn Bata', 1, 128, ''],
       ['A88', 'Asahi Draft 3L Tower', 2, 1576, ''],
@@ -315,4 +315,55 @@ test('receipt photographed on a screen: drink names lost, prices kept for the us
   assert.ok(r.items.some((i) => i.name === 'แซลมอนซาซิมิ'));
   assert.ok(r.unparsed.includes('cht 0 03 3 31 1'));
   assert.deepEqual(r.warnings, []);
+});
+
+test('AV Izakaya: qty first, menu codes, per-item discounts, wrapped names, rounding', async () => {
+  const { receiptCheck, addParsedReceipt, emptyBill, computeSplit } = await import('../src/index.ts');
+  const r = parseReceiptText(readFileSync(new URL('./fixtures/receipt-av-izakaya.txt', import.meta.url), 'utf8'));
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.items.length, 24);
+  assert.equal(r.itemCount, 31);
+  assert.equal(r.items.reduce((s, i) => s + (i.qty ?? 0), 0), 31);
+  assert.deepEqual([r.table, r.date, r.time, r.guests], ['D4', '12/09/2026', '23:21', 7]);
+  assert.deepEqual([r.subtotal.value, r.discount.value, r.serviceCharge.value, r.serviceCharge.rate, r.rounding.value, r.total.value], [3215, 364.6, 228.03, 8, 0.57, 3079]);
+  const first = r.items[0];
+  assert.deepEqual([first.qty, first.code, first.name, first.lineTotal, first.discount], [1, 'A20', 'แตงกวารสเผ็ด', 89, 17.8]);
+  assert.equal(r.items[1].name, 'ข้าวโพดเบคอน ผัดเนย');
+  assert.equal(r.items.find((i) => i.name === 'เอ็นไก่เอวี')?.lineTotal, 119);
+  assert.ok(r.items.some((i) => i.name === 'Promotion : อูนางิทามา โกะดง' && i.discount === null));
+  assert.deepEqual(r.items[11].options, ['แก้วน้ำแข็ง']);
+  const c = receiptCheck(r);
+  assert.deepEqual([c.itemDiscounts, c.extraDiscount, c.gap], [364.6, 0, 0]);
+  // into a bill: discounts sit on the items, nothing counted twice, total matches the receipt
+  let bill = addParsedReceipt({ ...emptyBill(), people: [{ id: 'p1', name: 'เอ' }] }, r);
+  bill = { ...bill, items: bill.items.map((i) => ({ ...i, shares: { p1: 1 } })) };
+  assert.ok(!bill.charges.some((x) => x.kind === 'discount'));
+  assert.equal(computeSplit(bill).grandTotal, 3079);
+});
+
+test('Super Izakaya: set items priced on the option line, notes, taxable lines, last total wins', async () => {
+  const { receiptCheck } = await import('../src/index.ts');
+  const r = parseReceiptText(readFileSync(new URL('./fixtures/receipt-super.txt', import.meta.url), 'utf8'));
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.items.length, 29);
+  assert.deepEqual([r.subtotal.value, r.serviceCharge.value, r.serviceCharge.rate, r.vat.value, r.vat.rate, r.rounding.value, r.total.value], [7058, 705.8, 10, 543.47, 7, -0.27, 8307]);
+  assert.deepEqual([r.table, r.staff, r.date, r.time], ['B1', 'Orawan', '07/11/26', '23:06']);
+  const corn = r.items[0];
+  assert.deepEqual([corn.qty, corn.code, corn.name, corn.lineTotal], [1, '1041', 'Corn Bata', 128]);
+  const tower = r.items[1];
+  assert.deepEqual([tower.qty, tower.code, tower.lineTotal, tower.options], [2, 'A88', 1576, ['3L (Tower) Asahi']]);
+  assert.equal(r.items[8].note, 'kyoho');
+  const special = r.items.find((i) => i.name === 'Special menu');
+  assert.ok(special?.uncertain.includes('qty'), 'qty 398 is printed in the wrong column: flagged, not trusted');
+  assert.equal(receiptCheck(r).gap, 0);
+});
+
+test('real noisy OCR of the same receipts: money still adds up where it was read', () => {
+  const av = parseReceiptText(readFileSync(new URL('./fixtures/receipt-av-izakaya.ocr.txt', import.meta.url), 'utf8'));
+  assert.equal(av.subtotal.value, 3215);
+  assert.equal(Math.round(av.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0) * 100) / 100, 3215);
+  assert.equal(Math.round(av.items.reduce((s, i) => s + (i.discount ?? 0), 0) * 100) / 100, 364.6);
+  const sp = parseReceiptText(readFileSync(new URL('./fixtures/receipt-super.ocr.txt', import.meta.url), 'utf8'));
+  assert.ok(sp.items.find((i) => i.name === 'Special menu')?.uncertain.includes('qty'));
+  assert.ok(sp.items.every((i) => (i.lineTotal ?? 0) < 2000), 'totals with lost labels are not dishes');
 });

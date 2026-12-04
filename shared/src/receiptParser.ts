@@ -24,7 +24,12 @@ export interface ParsedItem {
   note: string;
   qty: number | null;
   unitPrice: number | null;
+  /** Price as printed for the line, before the item's own discount. */
   lineTotal: number | null;
+  /** Discount printed under this item ("#Pro DISCOUNT 20% -17.80"), as a positive amount. */
+  discount: number | null;
+  /** Options / modifiers printed under the item ("1x แก้วน้ำแข็ง", "- Teri"). */
+  options: string[];
   confidence: number | null;
   uncertain: ItemField[];
   raw: string;
@@ -33,13 +38,20 @@ export interface ParsedItem {
 export interface ParsedReceipt {
   restaurant: string | null;
   date: string | null;
+  time: string | null;
   table: string | null;
   staff: string | null;
+  guests: number | null;
+  /** "Items: 31" as printed — checked against the sum of quantities. */
+  itemCount: number | null;
   items: ParsedItem[];
   subtotal: ParsedField;
   serviceCharge: ParsedField & { rate: number | null };
   vat: ParsedField & { rate: number | null };
+  /** Bill-level discount line ("Discount: -364.60"). Often just the sum of the item discounts. */
   discount: ParsedField;
+  /** Rounding as printed, signed ("Rounding 0.57", "ยอดปัดเศษ -0.27"). */
+  rounding: ParsedField;
   total: ParsedField;
   /** Lines that were not understood (shown to the user, nothing is silently dropped). */
   unparsed: string[];
@@ -56,11 +68,22 @@ const KW = {
   subtotal: /\b(sub\s*-?\s*total|subtotal|sub\s*ttl)\b|ยอดรวม(ก่อน|สินค้า)?|รวมเงิน|รวมค่าอาหาร|มูลค่าสินค้า/i,
   service: /\b(service(\s*charge)?|svc|s\/c)\b|ค่าบริการ|เซอร์วิส/i,
   vat: /\b(vat|tax)\b|ภาษี/i,
-  discount: /\b(discount|disc\.?|promotion|coupon)\b|ส่วนลด/i,
+  discount: /\b(discount|disc\.?|coupon)\b|ส่วนลด/i,
   // OCR often garbles ชำระ (ช่าระ, ซำระ…), so match loosely and also on สุทธิ alone.
   total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
   skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?)\b|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
 };
+
+/** Header / footer lines that hold no money: branch, tax id, address, guests, invoice no. */
+const INFO = /tax\s*id|เลขประจำตัวผู้เสียภาษี|\bbranch\b|สาขา|\bguests?\b|ลูกค้า|ท่าน\b|\binvoice\b|ใบเสร็จ|ใบกำกับ|ซอย|ถนน|แขวง|ตำบล|อำเภอ|จังหวัด|กรุงเทพ|\b\d{5}\s*$/i;
+/** Amounts the tax is worked out on — informational, not charges. */
+const TAXABLE = /ที่มีภาษี|ก่อนภาษี|ที่คำนวณภาษี|ไม่มีภาษี|ยกเว้นภาษี|taxable|before\s*(tax|vat)|excl(uding)?\s*(tax|vat)/i;
+const ROUNDING = /\bround(ing)?\b|ปัดเศษ/i;
+const AFTER_ROUNDING = /หลังปัดเศษ|after\s*round/i;
+const ITEM_COUNT = /^(?:items?|qty|จำนวนรายการ|จำนวน)\s*[:：]?\s*(\d+)\s*$/i;
+const NOTE_LINE = /^(?:โน้ต|โน๊ต|โนต|note|หมายเหตุ|remark)\s*[:：]\s*(.*)$/i;
+const OPTION_LINE = /^(?:[-+*>•~]\s*|(?:\d{1,2}|[Il|d])\s*[xX×]\s+)/;
+const CATEGORY = /^(เครื่องดื่ม|อาหาร|ของหวาน|ของทานเล่น|drinks?|beverages?|foods?|desserts?)$/i;
 
 const PRICE_AT_END = /(-?\(?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?\)?|-?\(?\d+(?:\.\d{1,2})?\)?)\s*(?:฿|บาท|thb|\.-)?\s*$/i;
 const DATE = /\b(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/;
@@ -82,6 +105,19 @@ function trailingNumber(text: string): { value: number; raw: string; rest: strin
   return { value, raw: m[1], rest: text.slice(0, m.index).trim() };
 }
 
+/** A line that reads like words, not OCR noise: a Thai run, a Latin word of 4+ letters, or "(…)". */
+function looksLikeWords(text: string): boolean {
+  if (text.length > 40) return false;
+  const thai = (text.match(/[\u0E01-\u0E2E\u0E30-\u0E33\u0E40-\u0E44]/g) ?? []).length;
+  return thai >= 3 || /[A-Za-z]{4,}/.test(text) || /^\(.+\)$/.test(text);
+}
+
+/** Short junk the photo's edge leaves before a quantity, an option dash or a note ("SS 2 (1032) …", "ถา 1 …"). */
+function stripEdgeJunk(text: string): string {
+  const m = /^((?:[^\s\d]{1,2}\s+|[^\s\d]*[^\p{L}\p{M}\s\d][^\s\d]*\s+){1,3})(?=\d{1,3}\s+\S|[-~•]\s|\((?:\d|[A-Z])|(?:โน้ต|โน๊ต|โนต|note)\s*[:：])/iu.exec(text);
+  return m ? text.slice(m[1].length) : text;
+}
+
 const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙';
 
 function clean(text: string): string {
@@ -91,7 +127,11 @@ function clean(text: string): string {
     .replace(/[.…·]{3,}/g, ' ')
     // "179,00" — OCR read the decimal point as a comma (thousands groups have 3 digits, so they are safe)
     .replace(/(\d),(\d{2})(?=\s|$)/g, '$1.$2')
-    .trim();
+    .trim()
+    // junk from the photo's edge after the price ("89.00 j", "-9.80 bral")
+    .replace(/(\d[.,]\d{2})(?:\s+(?!-?\d+[.,]\d{2}$)[^\s\d]{1,4}){1,3}$/u, '$1')
+    // decimal point read as a space at the end of the line ("256 00", "-19 80")
+    .replace(/(\d{2,}) (\d{2})$/, '$1.$2');
 }
 
 export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
@@ -101,13 +141,17 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
   const out: ParsedReceipt = {
     restaurant: null,
     date: null,
+    time: null,
     table: null,
     staff: null,
+    guests: null,
+    itemCount: null,
     items: [],
     subtotal: emptyField(),
     serviceCharge: { ...emptyField(), rate: null },
     vat: { ...emptyField(), rate: null },
     discount: emptyField(),
+    rounding: emptyField(),
     total: emptyField(),
     unparsed: [],
     warnings: [],
@@ -119,7 +163,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
   const receiptHasDecimals = decimalPrices >= 3;
 
   for (const line of lines) {
-    const text = clean(fixDigits(line.text ?? ''));
+    const text = stripEdgeJunk(clean(fixDigits(line.text ?? '')));
     if (!text) continue;
     const conf = typeof line.confidence === 'number' ? line.confidence : null;
 
@@ -130,9 +174,80 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
     if (staff && !out.staff) out.staff = staff[1].replace(/\s{2,}.*/, '').trim();
     const date = DATE.exec(text);
     if (date && !out.date) out.date = date[1];
+    const time = /(?:time|เวลา)\s*[:：]?\s*(\d{1,2}[:.]\d{2})/i.exec(text);
+    if (time && !out.time) out.time = time[1].replace('.', ':');
+    const guests = /(?:guests?|ลูกค้า.*?)\s*[:：]?\s*(\d{1,3})\s*(?:ท่าน|$)/i.exec(text);
+    if (guests && out.guests === null && /guest|ท่าน/i.test(text)) out.guests = Number(guests[1]) || null;
     if (table || staff || (date && !trailingNumberLooksLikePrice(text))) continue;
+    const count = ITEM_COUNT.exec(text);
+    if (count && seenItem) {
+      out.itemCount = Number(count[1]);
+      continue;
+    }
+    if (INFO.test(text) && !(seenItem && !reachedTotals && /\d\.\d{2}\s*$/.test(text))) {
+      out.unparsed.push(line.text.trim());
+      continue;
+    }
 
     const num = trailingNumber(text);
+    const prev = out.items[out.items.length - 1];
+
+    // ── Lines that belong to the item above them ──────────────────
+    const totalsWord = TAXABLE.test(text) || ROUNDING.test(text) || KW.subtotal.test(text) || KW.service.test(text) || KW.vat.test(text) || KW.total.test(text);
+    if (totalsWord && !num && seenItem) {
+      reachedTotals = true;
+      out.unparsed.push(line.text.trim());
+      continue;
+    }
+    if (prev && !reachedTotals) {
+      // "#Pro DISCOUNT 20% -17.80": the item's own discount
+      if (num && KW.discount.test(text)) {
+        const amount = Math.abs(num.value);
+        const rate = RATE.exec(text);
+        const base = prev.lineTotal ?? 0;
+        const byRate = rate ? round2((base * Number(rate[1])) / 100) : null;
+        if (prev.discount === null && base > 0) {
+          if (byRate !== null && Math.abs(byRate - amount) <= 0.05) prev.discount = amount;
+          else if (byRate === null && (num.value < 0 || /^[#*-]/.test(text)) && amount <= base) prev.discount = amount;
+          else if (byRate !== null) {
+            // amount misread: the printed rate still tells us the discount, flagged for review
+            prev.discount = byRate;
+            if (!prev.uncertain.includes('lineTotal')) prev.uncertain.push('lineTotal');
+            out.warnings.push(`ส่วนลดของ "${prev.name}" อ่านไม่ชัด — คิดจาก ${rate![1]}% = ${byRate.toFixed(2)} กรุณาตรวจสอบ`);
+          }
+          if (prev.discount !== null) continue;
+        }
+      }
+      const note = NOTE_LINE.exec(text);
+      if (note) {
+        prev.note = prev.note ? `${prev.note}, ${note[1].trim()}` : note[1].trim();
+        continue;
+      }
+      // "1x แก้วน้ำแข็ง 0.00", "- Teri", "- 3L (Tower) Asahi 1,576.00"
+      if (OPTION_LINE.test(text)) {
+        const label = text.replace(OPTION_LINE, '').replace(PRICE_AT_END, '').trim();
+        if (label) prev.options.push(label);
+        if (num && num.value > 0) {
+          // A set item prints 0.00 on its own line and the price on the option line.
+          prev.lineTotal = round2((prev.lineTotal ?? 0) + num.value);
+          prev.uncertain = prev.uncertain.filter((f) => f !== 'lineTotal');
+          if (prev.qty) prev.unitPrice = round2(prev.lineTotal / prev.qty);
+        }
+        continue;
+      }
+      // A price alone on the next line ("119.00" under "1 เอ็นไก่เอวี")
+      if (num && prev.lineTotal === null && !/\p{L}/u.test(text.replace(PRICE_AT_END, '')) && num.value > 0) {
+        prev.lineTotal = num.value;
+        prev.uncertain = prev.uncertain.filter((f) => f !== 'lineTotal');
+        if (prev.qty && prev.qty <= 99) prev.unitPrice = round2(num.value / prev.qty);
+        continue;
+      }
+      // A long name wrapped onto the next line ("ผัดเนย", "(355 ml)", "Karaage")
+      if (!num && looksLikeWords(text) && !CATEGORY.test(text) && !KW.skip.test(text) && !/^\d{1,3}\s+\S/.test(text) && !/\d/.test(text.replace(/\([^)]*\)/g, ''))) {
+        prev.name = prev.name ? `${prev.name} ${text}` : text;
+        continue;
+      }
+    }
 
     const setField = (f: ParsedField) => {
       if (f.value !== null) return; // keep the first one found
@@ -140,7 +255,26 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
       f.raw = text;
       f.confidence = conf;
     };
+    // The last total line is what is paid ("มูลค่าสุทธิ 8,307.27" … "รวมทั้งสิ้น 8,307.00").
+    const setTotal = () => {
+      if (!num) return;
+      out.total = { value: Math.abs(num.value), raw: text, confidence: conf };
+      reachedTotals = true;
+    };
 
+    if (TAXABLE.test(text)) {
+      reachedTotals = true;
+      continue;
+    }
+    if (AFTER_ROUNDING.test(text) && num) {
+      setTotal();
+      continue;
+    }
+    if (ROUNDING.test(text) && num) {
+      if (out.rounding.value === null) out.rounding = { value: num.value, raw: text, confidence: conf };
+      reachedTotals = true;
+      continue;
+    }
     if (KW.subtotal.test(text)) {
       setField(out.subtotal);
       reachedTotals = true;
@@ -167,24 +301,33 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
       continue;
     }
     if (KW.total.test(text) && num) {
-      // The last "total" wins only if none found yet (grand total is usually first after subtotal).
-      setField(out.total);
-      reachedTotals = true;
+      setTotal();
       continue;
     }
     if (KW.skip.test(text)) continue;
 
-    // Option / modifier lines ("- Teri", "+ เพิ่มชีส") without a price belong to the previous item.
-    if (/^[-+*>•]/.test(text) && seenItem && (!num || num.value === 0)) {
-      const prev = out.items[out.items.length - 1];
-      const note = text.replace(/^[-+*>•]\s*/, '').replace(PRICE_AT_END, '').trim();
-      prev.note = prev.note ? `${prev.note}, ${note}` : note;
-      continue;
-    }
 
     if (num && !reachedTotals) {
       const item = parseItemLine(text, conf, line.text, receiptHasDecimals);
+      const grossSoFar = out.items.reduce((sum, i) => sum + (i.lineTotal ?? 0), 0);
+      if (item && !item.name && item.lineTotal !== null && out.items.length >= 5 && item.lineTotal >= grossSoFar * 0.5) {
+        // a bare amount this large is a total whose label was lost, not a dish
+        out.unparsed.push(line.text.trim());
+        continue;
+      }
       if (item) {
+        out.items.push(item);
+        seenItem = true;
+        continue;
+      }
+    }
+
+    // "1 (1041) Corn Bata" with its price on the next line
+    const pending = !num && !reachedTotals ? /^(\d{1,2})\s+(?=.*\p{L})(.+)$/u.exec(text) : null;
+    if (pending && !/[|;]|\s\d+\s/.test(pending[2])) {
+      const item = parseItemLine(`${text} 0.00`, conf, line.text, receiptHasDecimals);
+      if (item) {
+        item.raw = line.text.trim();
         out.items.push(item);
         seenItem = true;
         continue;
@@ -273,7 +416,7 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
       continue;
     }
     // a stray single letter left by the qty column ("แซลมอนซาซิมิ L", "สลัดกุ้งทอด/ลวก ก")
-    if (/^[\p{L}]$/u.test(last) && nameTokens.slice(0, -1).join('').length >= 2) {
+    if (/^[\p{L}]$/u.test(last) && /[\u0E00-\u0E7F]/.test(nameTokens.slice(0, -1).join(''))) {
       nameTokens.pop();
       continue;
     }
@@ -354,10 +497,26 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     qty = Number(lead[1]);
     body = body.slice(lead[0].length);
   }
-  const codeM = /^([A-Za-z]{1,2}\d{1,4}|\d{3,6})\s+(?=\S)/.exec(body);
+  // Quantity printed first: "1 A20 : แตงกวารสเผ็ด", "7 88 Pro Salmon", "398 (55)Special menu"
+  const leadQty = !lead ? /^(\d{1,2}|\d{3}(?=\s*\())\s+(?=\S)/.exec(body) : null;
+  if (leadQty && /\p{L}/u.test(body.slice(leadQty[0].length))) {
+    const q = Number(leadQty[1]);
+    if (qty === null) qty = q;
+    else if (qty !== q) uncertain.add('qty');
+    body = body.slice(leadQty[0].length);
+  }
+  // Menu codes: "A20 :", "AG10 :", "(1041)", "(55)Special", "1041 Corn Bata"
+  const codeM = /^(?:\((\d{1,6}|[A-Za-z]{1,2}\d{1,4})\)\s*|([A-Za-z]{1,2}\d{1,4}|\d{3,6})\s*[:：]?\s+)(?=\S)/.exec(body);
   if (codeM) {
-    code = codeM[1];
+    code = codeM[1] ?? codeM[2];
     body = body.slice(codeM[0].length);
+  }
+  if (qty !== null && qty > 99) {
+    // e.g. "398 (55)Special menu 398.00": the POS printed the price in the quantity column
+    uncertain.add('qty');
+    unitPrice = null;
+  } else if (qty && unitPrice === null && lineTotal !== null) {
+    unitPrice = round2(lineTotal / qty);
   }
   const qtyAt = /\s(\d+)\s*[xX×@]\s*$/.exec(body);
   if (qtyAt) {
@@ -365,12 +524,12 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     else if (qty !== Number(qtyAt[1])) uncertain.add('qty');
     body = body.slice(0, qtyAt.index);
   }
-  const name = body.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N})]+$/gu, '').trim();
+  const name = body.replace(/^[^\p{L}\p{N}(]+|[^\p{L}\p{M}\p{N})]+$/gu, '').trim();
   if (!name || !/\p{L}/u.test(name)) {
     // The name was lost but real prices were read ("69.00 69.00"): keep the line, the user names it.
     if (!receiptHasDecimals || !nums.some((n) => n.hasDecimals) || !lineTotal) return null;
     uncertain.add('name');
-    return { code, name: '', note: '', qty, unitPrice, lineTotal, confidence: conf, uncertain: [...uncertain], raw: raw.trim() };
+    return { code, name: '', note: '', qty, unitPrice, lineTotal, discount: null, options: [], confidence: conf, uncertain: [...uncertain], raw: raw.trim() };
   }
 
   if (qty === null) uncertain.add('qty');
@@ -384,7 +543,7 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     uncertain.add('lineTotal');
   }
 
-  return { code, name, note: '', qty, unitPrice, lineTotal, confidence: conf, uncertain: [...uncertain], raw: raw.trim() };
+  return { code, name, note: '', qty, unitPrice, lineTotal, discount: null, options: [], confidence: conf, uncertain: [...uncertain], raw: raw.trim() };
 }
 
 /** No total keyword found? If the last "item" equals the sum of the others, it is the total line. */
@@ -419,22 +578,57 @@ function recoverTotal(r: ParsedReceipt) {
   }
 }
 
+export interface ReceiptCheck {
+  /** Sum of item lines as printed */
+  itemsGross: number;
+  /** Sum of item lines after their own discounts */
+  itemsNet: number;
+  itemDiscounts: number;
+  /** Bill-level discount that is not just the item discounts added up */
+  extraDiscount: number;
+  /** What the items should add up to (net), worked back from the printed total; null without a total */
+  expectedNet: number | null;
+  /** expectedNet − itemsNet: positive = something is missing */
+  gap: number | null;
+}
+
+/** One place for the arithmetic of a receipt, used by the parser's warnings and by the review screen. */
+export function receiptCheck(r: ParsedReceipt): ReceiptCheck {
+  const itemsGross = round2(r.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0));
+  const itemDiscounts = round2(r.items.reduce((s, i) => s + (i.discount ?? 0), 0));
+  const itemsNet = round2(itemsGross - itemDiscounts);
+  const billDiscount = r.discount.value ?? 0;
+  // "Discount: -364.60" under the subtotal is usually the item discounts added up: count it once.
+  const extraDiscount = itemDiscounts > 0 && Math.abs(billDiscount - itemDiscounts) <= 0.05 ? 0 : billDiscount;
+  let expectedNet: number | null = null;
+  if (r.total.value !== null) {
+    expectedNet = round2(
+      r.total.value - (r.serviceCharge.value ?? 0) - (r.vat.value ?? 0) - (r.rounding.value ?? 0) + extraDiscount,
+    );
+    // VAT already included in the prices: the total does not add it on top.
+    if (r.vat.value !== null && Math.abs(expectedNet - itemsNet) > 1.5 && Math.abs(expectedNet + r.vat.value - itemsNet) <= 1.5) {
+      expectedNet = round2(expectedNet + r.vat.value);
+    }
+  }
+  return { itemsGross, itemsNet, itemDiscounts, extraDiscount, expectedNet, gap: expectedNet === null ? null : round2(expectedNet - itemsNet) };
+}
+
 function validate(r: ParsedReceipt) {
-  const itemsSum = round2(r.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0));
+  const c = receiptCheck(r);
   if (!r.items.length) r.warnings.push('อ่านรายการอาหารไม่พบ — กรุณาเพิ่มรายการเอง');
-  if (r.subtotal.value !== null && Math.abs(itemsSum - r.subtotal.value) > 0.01) {
+  if (r.subtotal.value !== null && Math.abs(c.itemsGross - r.subtotal.value) > 0.01 && Math.abs(c.itemsNet - r.subtotal.value) > 0.01) {
     r.warnings.push(
-      `ผลรวมรายการที่อ่านได้ (${itemsSum.toFixed(2)}) ไม่ตรงกับยอดรวมในใบเสร็จ (${r.subtotal.value.toFixed(2)}) — อาจมีรายการที่อ่านผิดหรือตกหล่น`,
+      `ผลรวมรายการที่อ่านได้ (${c.itemsGross.toFixed(2)}) ไม่ตรงกับยอดรวมในใบเสร็จ (${r.subtotal.value.toFixed(2)}) — อาจมีรายการที่อ่านผิดหรือตกหล่น`,
     );
   }
+  if (r.itemCount !== null && r.items.every((i) => i.qty !== null && !i.uncertain.includes('qty'))) {
+    const qtySum = r.items.reduce((s, i) => s + (i.qty ?? 0), 0);
+    if (qtySum !== r.itemCount) r.warnings.push(`ใบเสร็จบอก ${r.itemCount} ชิ้น แต่อ่านได้ ${qtySum} ชิ้น — อาจมีรายการตกหล่น`);
+  }
   if (r.total.value === null) r.warnings.push('ไม่พบยอดสุทธิ (Total) — กรุณาตรวจสอบหรือกรอกเอง');
-  else {
-    const base = r.subtotal.value ?? itemsSum;
-    const expect = round2(base + (r.serviceCharge.value ?? 0) + (r.vat.value ?? 0) - (r.discount.value ?? 0));
-    if (Math.abs(expect - r.total.value) > 1.5 && !(r.vat.value !== null && Math.abs(expect - r.vat.value - r.total.value) <= 1.5)) {
-      r.warnings.push(
-        `ยอดสุทธิ ${r.total.value.toFixed(2)} ไม่ตรงกับ รายการ + ค่าบริการ + ภาษี - ส่วนลด (${expect.toFixed(2)}) — ตรวจสอบตัวเลขที่ไฮไลต์`,
-      );
-    }
+  else if (c.gap !== null && Math.abs(c.gap) > 1.5) {
+    r.warnings.push(
+      `ยอดสุทธิ ${r.total.value.toFixed(2)} ไม่ตรงกับ รายการ + ค่าบริการ + ภาษี - ส่วนลด (${round2(r.total.value - c.gap).toFixed(2)}) — ตรวจสอบตัวเลขที่ไฮไลต์`,
+    );
   }
 }

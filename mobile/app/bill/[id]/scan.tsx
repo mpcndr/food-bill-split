@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
-import { addParsedReceipt, parseNumber, parseReceiptText, type ParsedItem, type ParsedReceipt } from '@bill/shared';
+import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
 import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
@@ -68,16 +68,14 @@ export default function ScanScreen() {
       const name = line.replace(/[\d.,\s|]+$/, '').trim() || line.trim();
       const item: ParsedItem = one
         ? { ...one, uncertain: [...new Set([...one.uncertain, 'name' as const])] }
-        : { code: '', name, note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'lineTotal'], raw: line };
+        : { code: '', name, note: '', qty: null, unitPrice: null, lineTotal: null, discount: null, options: [], confidence: null, uncertain: ['name', 'lineTotal'], raw: line };
       return { ...r, items: [...r.items, toRow(item)], unparsed: r.unparsed.filter((l) => l !== line) };
     });
 
-  const itemsSum = parsed ? Math.round(parsed.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0) * 100) / 100 : 0;
-  const expected =
-    parsed && parsed.total.value !== null
-      ? Math.round((parsed.total.value - (parsed.serviceCharge.value ?? 0) - (parsed.vat.value ?? 0) + (parsed.discount.value ?? 0)) * 100) / 100
-      : null;
-  const gap = expected === null ? null : Math.round((expected - itemsSum) * 100) / 100;
+  // Same arithmetic as the parser: item discounts, service, VAT and rounding all accounted for.
+  const check = parsed ? receiptCheck(parsed) : null;
+  const itemsSum = check?.itemsNet ?? 0;
+  const gap = check?.gap ?? null;
 
   const missing = parsed ? parsed.items.filter((i) => i.uncertain.length || i.lineTotal === null).length : 0;
   const say =
@@ -133,6 +131,9 @@ export default function ScanScreen() {
                     accessibilityLabel="ราคารวม"
                     style={{ width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
                   />
+                  {it.discount ? (
+                    <T style={{ position: 'absolute', right: 56, bottom: 0, fontSize: 11, color: C.muted }}>ลด {fmt(it.discount)}</T>
+                  ) : null}
                   <IconButton label="ลบรายการ" size={36} bg={C.soft} onPress={() => removeItem(it.key)}>
                     <Trash2 size={16} color={C.accentInk} />
                   </IconButton>
@@ -144,7 +145,7 @@ export default function ScanScreen() {
               label="เพิ่มรายการที่อ่านไม่เจอ"
               icon={<Plus size={18} color={C.ink} />}
               onPress={() =>
-                setParsed({ ...parsed, items: [...parsed.items, toRow({ code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' })] })
+                setParsed({ ...parsed, items: [...parsed.items, toRow({ code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, discount: null, options: [], confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' })] })
               }
             />
             {gap !== null && (

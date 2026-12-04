@@ -215,7 +215,7 @@ export function OcrDialog({ onClose, onConfirm }: Props) {
               onClick={() =>
                 setParsed({
                   ...parsed,
-                  items: [...parsed.items, { code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' }],
+                  items: [...parsed.items, { code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, discount: null, options: [], confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' }],
                 })
               }
             >
