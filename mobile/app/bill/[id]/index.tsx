@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, ChevronRight, Pencil, Plus } from 'lucide-react-native';
@@ -7,6 +7,7 @@ import { computeSplit, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
+import { SwipeRow } from '../../../src/components/SwipeRow';
 import { levelFor } from '../../../src/companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
@@ -163,10 +164,16 @@ export default function BillScreen() {
                     : who.length
                       ? who.join(' · ')
                       : 'ยังไม่มีใครกิน แตะเพื่อเลือก';
+              const removeItem = () =>
+                Alert.alert('ลบรายการนี้?', it.name || it.nameTh || 'ไม่มีชื่อ', [
+                  { text: 'ยกเลิก', style: 'cancel' },
+                  { text: 'ลบ', style: 'destructive', onPress: () => update((b) => ({ ...b, items: b.items.filter((x) => x.id !== it.id) })) },
+                ]);
               return (
+                <SwipeRow key={it.id} enabled={!!perms?.items[it.id]?.delete} onDelete={removeItem} label="ลบรายการ">
                 <Pressable
-                  key={it.id}
                   accessibilityRole="button"
+                  accessibilityHint={perms?.items[it.id]?.delete ? 'ปัดไปทางซ้ายเพื่อลบ' : undefined}
                   onPress={() => (it.lineTotal === null || bill.splitMode === 'equal' ? go('item', { itemId: it.id }) : go('share', { itemId: it.id }))}
                   onLongPress={() => go('item', { itemId: it.id })}
                   style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
@@ -181,8 +188,12 @@ export default function BillScreen() {
                   </View>
                   <T style={{ fontSize: 17 }}>{it.lineTotal === null ? '?' : fmt(it.lineTotal)}</T>
                 </Pressable>
+                </SwipeRow>
               );
             })
+          )}
+          {bill.items.some((it) => perms?.items[it.id]?.delete) && (
+            <T style={{ fontSize: 12, color: C.muted, textAlign: 'center' }}>ปัดรายการไปทางซ้ายเพื่อลบ</T>
           )}
           {bill.items.length > 0 && (
             <View style={{ flexDirection: 'row', gap: 10 }}>

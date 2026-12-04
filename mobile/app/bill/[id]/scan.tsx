@@ -3,13 +3,14 @@ import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-nat
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, Plus } from 'lucide-react-native';
 import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
 import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
+import { SwipeRow } from '../../../src/components/SwipeRow';
 import { ReceiptCropper, type Picked } from '../../../src/components/ReceiptCropper';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
@@ -130,10 +131,14 @@ export default function ScanScreen() {
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
               </View>
             ))}
+            {parsed.items.length > 0 && (
+              <T style={{ fontSize: 12, color: C.muted, textAlign: 'center' }}>แตะเพื่อแก้ · ปัดไปทางซ้ายเพื่อลบ</T>
+            )}
             {parsed.items.map((it) => {
               const u = new Set(it.uncertain);
               return (
-                <View key={it.key} style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
+                <SwipeRow key={it.key} onDelete={() => removeItem(it.key)} label="ลบรายการ" radius={R.md}>
+                <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
                   <TextInput
                     value={it.name}
                     placeholder="อ่านชื่อไม่ออก — ใส่ชื่อ"
@@ -151,12 +156,10 @@ export default function ScanScreen() {
                     style={{ width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
                   />
                   {it.discount ? (
-                    <T style={{ position: 'absolute', right: 56, bottom: 0, fontSize: 11, color: C.muted }}>ลด {fmt(it.discount)}</T>
+                    <T style={{ position: 'absolute', right: 12, bottom: 0, fontSize: 11, color: C.muted }}>ลด {fmt(it.discount)}</T>
                   ) : null}
-                  <IconButton label="ลบรายการ" size={36} bg={C.soft} onPress={() => removeItem(it.key)}>
-                    <Trash2 size={16} color={C.accentInk} />
-                  </IconButton>
                 </View>
+                </SwipeRow>
               );
             })}
             <Button
