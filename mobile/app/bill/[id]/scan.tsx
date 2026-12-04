@@ -26,14 +26,15 @@ export default function ScanScreen() {
     setError(null);
     const perm = from === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return setError(from === 'camera' ? 'ต้องอนุญาตให้ใช้กล้องก่อนน้า' : 'ต้องอนุญาตให้เข้าคลังรูปก่อนน้า');
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.85 };
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, base64: true };
     const res = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (res.canceled || !res.assets?.length) return;
     const asset = res.assets[0];
     setUri(asset.uri);
     setStep('reading');
     try {
-      setParsed(await ocrReceipt(asset.uri, asset.mimeType ?? 'image/jpeg'));
+      if (!asset.base64) throw new Error('อ่านไฟล์รูปไม่ได้ ลองถ่ายใหม่อีกครั้ง');
+      setParsed(await ocrReceipt(asset.base64, asset.mimeType ?? 'image/jpeg'));
       setStep('review');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

@@ -116,6 +116,7 @@ N = จำนวนคน (ตัวอย่างด้านล่างค�
 | Method | Path | ใช้ทำอะไร |
 | --- | --- | --- |
 | `POST` | `/api/ocr` | multipart `image` → `{ ocr, parsed }` |
+| `POST` | `/api/ocr/base64` | `{ image: base64, mimeType }` → เหมือน `/api/ocr` (ใช้กับแอปมือถือ) |
 | `POST` | `/api/ocr/parse` | `{ text }` → แยกข้อความที่แก้ด้วยมือใหม่ |
 | `POST` | `/api/import` | multipart `file` (.xlsx/.csv) → `{ bill, issues, fileTotals }` |
 | `POST` | `/api/export?format=xlsx\|csv` | `{ bill }` → ไฟล์ |

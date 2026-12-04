@@ -24,7 +24,10 @@ const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
 app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+const jsonSmall = express.json({ limit: '5mb' });
+const jsonLarge = express.json({ limit: '25mb' });
+// Receipt photos from the mobile app arrive as base64 JSON (bigger than normal requests).
+app.use((req, res, next) => (req.path === '/api/ocr/base64' ? jsonLarge(req, res, next) : jsonSmall(req, res, next)));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
@@ -38,6 +41,25 @@ app.post('/api/ocr', upload.single('image'), async (req, res, next) => {
     const ocr = await recognize(req.file.buffer);
     const parsed = parseReceiptText(ocr.lines);
     res.json({ ocr, parsed });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Same as /api/ocr but the image comes as base64 JSON: { image: "<base64>", mimeType: "image/jpeg" }.
+ * Used by the mobile app, whose fetch cannot send React Native style FormData file parts.
+ */
+app.post('/api/ocr/base64', async (req, res, next) => {
+  try {
+    const b64 = typeof req.body?.image === 'string' ? req.body.image.replace(/^data:[^;]+;base64,/, '') : '';
+    const mime = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'image/jpeg';
+    if (!b64) return void res.status(400).json({ error: 'กรุณาส่งรูปใบเสร็จ (field "image" แบบ base64)' });
+    if (!/^image\//.test(mime)) return void res.status(400).json({ error: 'ไฟล์ต้องเป็นรูปภาพ' });
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length < 100) return void res.status(400).json({ error: 'รูปเสียหรือว่างเปล่า' });
+    const ocr = await recognize(buf);
+    res.json({ ocr, parsed: parseReceiptText(ocr.lines) });
   } catch (err) {
     next(err);
   }
