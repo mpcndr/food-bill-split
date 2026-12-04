@@ -227,13 +227,15 @@ test('screen-photo junk is not filled from the total', () => {
 coke 1 15.00 15.00
 LEO 1 69.00 69.00
 เอ็นไก่ทอด | 99.00 1 59.00 59.00
-ยอดชำระสุทธิ 203.00`);
+ต้มปลาคัง | 200,.00 1 200.00 200.00
+ยอดชำระสุทธิ 403.00`);
   assert.ok(!r.items.some((i) => /Profiles/.test(i.name)));
   assert.ok(r.unparsed.some((l) => /Profiles/.test(l)));
   const chicken = r.items.find((i) => i.name.startsWith('เอ็นไก่ทอด'));
   assert.equal(chicken?.name, 'เอ็นไก่ทอด');
   assert.equal(chicken?.lineTotal, 59);
-  assert.equal(r.total.value, 203);
+  assert.equal(r.total.value, 403);
+  assert.ok(r.items.some((i) => i.name === 'ต้มปลาคัง'));
   // 60 baht is missing — reported, not invented
   assert.ok(r.warnings.some((w) => w.includes('ไม่ตรง')));
 });

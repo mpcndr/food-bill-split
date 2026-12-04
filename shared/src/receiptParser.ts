@@ -261,7 +261,7 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
   while (nameTokens.length > 1) {
     const last = nameTokens[nameTokens.length - 1];
     // stray separators or a price from a neighbouring column ("เอ็นไก่ทอด | 99.00 59.00")
-    if (/^[|¦:;,.\-_=~]+$/.test(last) || /^\d+\.\d{2}$/.test(last)) {
+    if (/^[|¦:;,.\-_=~]+$/.test(last) || /^\d[\d,.]*[.,]\d{2}$/.test(last)) {
       nameTokens.pop();
       uncertain.add('lineTotal');
       continue;
