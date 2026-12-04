@@ -198,6 +198,14 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
     out.unparsed.push(line.text.trim());
   }
 
+  // A line with no quantity and no readable price is not an item (menu bars, headers…): show it as unread text.
+  out.items = out.items.filter((i) => {
+    if (i.qty === null && i.lineTotal === null) {
+      out.unparsed.push(i.raw);
+      return false;
+    }
+    return true;
+  });
   recoverTotal(out);
   fillFromTotal(out);
   validate(out);
@@ -252,6 +260,12 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
   const nameTokens = split.name.split(' ');
   while (nameTokens.length > 1) {
     const last = nameTokens[nameTokens.length - 1];
+    // stray separators or a price from a neighbouring column ("เอ็นไก่ทอด | 99.00 59.00")
+    if (/^[|¦:;,.\-_=~]+$/.test(last) || /^\d+\.\d{2}$/.test(last)) {
+      nameTokens.pop();
+      uncertain.add('lineTotal');
+      continue;
+    }
     if (/\d/.test(last) && /\p{L}/u.test(last) && !/^\d+(ml|g|kg|l|oz|pcs?|ชิ้น|ขวด|แก้ว)$/iu.test(last)) {
       nameTokens.pop();
       uncertain.add('lineTotal');
@@ -362,9 +376,9 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
 function fillFromTotal(r: ParsedReceipt) {
   if (r.total.value === null || r.subtotal.value !== null) return;
   if (r.serviceCharge.value || r.vat.value || r.discount.value) return;
-  const missing = r.items.filter((i) => i.lineTotal === null);
-  const unsure = missing.length ? missing : r.items.filter((i) => i.uncertain.includes('lineTotal'));
-  if (unsure.length !== 1) return;
+  // Only lines that look like an order line (quantity printed) may be filled — never a header or menu text.
+  const unsure = r.items.filter((i) => i.lineTotal === null);
+  if (unsure.length !== 1 || unsure[0].qty === null) return;
   const item = unsure[0];
   const others = r.items.filter((i) => i !== item).reduce((s, i) => s + (i.lineTotal ?? 0), 0);
   const rest = Math.round((r.total.value - others) * 100) / 100;

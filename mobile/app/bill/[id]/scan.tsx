@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
-import { addParsedReceipt, parseNumber, type ParsedItem, type ParsedReceipt } from '@bill/shared';
+import { addParsedReceipt, parseNumber, parseReceiptText, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { useBill } from '../../../src/store';
 import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
@@ -50,6 +50,25 @@ export default function ScanScreen() {
     update((b) => addParsedReceipt(b, parsed));
     router.back();
   };
+
+  /** Turn an unread line into an item: reuse the parser when it has a price, otherwise keep the text for the user to price. */
+  const addFromLine = (line: string) =>
+    setParsed((r) => {
+      if (!r) return r;
+      const one = parseReceiptText(line).items[0];
+      const name = line.replace(/[\d.,\s|]+$/, '').trim() || line.trim();
+      const item: ParsedItem = one
+        ? { ...one, uncertain: [...new Set([...one.uncertain, 'name' as const])] }
+        : { code: '', name, note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'lineTotal'], raw: line };
+      return { ...r, items: [...r.items, item], unparsed: r.unparsed.filter((l) => l !== line) };
+    });
+
+  const itemsSum = parsed ? Math.round(parsed.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0) * 100) / 100 : 0;
+  const expected =
+    parsed && parsed.total.value !== null
+      ? Math.round((parsed.total.value - (parsed.serviceCharge.value ?? 0) - (parsed.vat.value ?? 0) + (parsed.discount.value ?? 0)) * 100) / 100
+      : null;
+  const gap = expected === null ? null : Math.round((expected - itemsSum) * 100) / 100;
 
   const missing = parsed ? parsed.items.filter((i) => i.uncertain.length || i.lineTotal === null).length : 0;
   const say =
@@ -117,6 +136,30 @@ export default function ScanScreen() {
                 setParsed({ ...parsed, items: [...parsed.items, { code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' }] })
               }
             />
+            {gap !== null && (
+              <View style={{ backgroundColor: Math.abs(gap) < 0.01 ? C.soft : C.accentSoft, borderRadius: R.md, padding: 10 }}>
+                <T style={{ color: Math.abs(gap) < 0.01 ? C.ink : C.accentInk, fontSize: 14 }}>
+                  {Math.abs(gap) < 0.01
+                    ? `รวมรายการ ${fmt(itemsSum)} ตรงกับใบเสร็จแล้ว`
+                    : gap > 0
+                      ? `รวมรายการ ${fmt(itemsSum)} — ยังขาดอีก ${fmt(gap)} บาท น่าจะมีรายการที่หนูอ่านไม่เจอ`
+                      : `รวมรายการ ${fmt(itemsSum)} — เกินใบเสร็จ ${fmt(-gap)} บาท เช็กรายการที่ไม่ใช่อาหารหน่อยน้า`}
+                </T>
+              </View>
+            )}
+            {parsed.unparsed.length > 0 && (
+              <Card tone="soft" style={{ gap: 6 }}>
+                <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก — แตะ + ถ้าเป็นรายการอาหาร</T>
+                {parsed.unparsed.map((line) => (
+                  <View key={line} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <T style={{ flex: 1, color: C.ink, fontSize: 13 }} numberOfLines={2}>{line}</T>
+                    <IconButton label="เพิ่มเป็นรายการ" size={32} bg={C.surface} onPress={() => addFromLine(line)}>
+                      <Plus size={16} color={C.ink} />
+                    </IconButton>
+                  </View>
+                ))}
+              </Card>
+            )}
             <Card tone="soft" style={{ gap: 6 }}>
               {[
                 ['Subtotal', parsed.subtotal.value],

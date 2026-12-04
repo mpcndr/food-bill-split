@@ -4,7 +4,7 @@
  * The first run downloads the trained language data once and caches it in OCR_CACHE_DIR.
  */
 import path from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createWorker, PSM, type Worker } from 'tesseract.js';
 import type { OcrLine } from '@bill/shared';
 
@@ -62,6 +62,10 @@ export function recognize(image: Buffer): Promise<OcrResult> {
       lines = (data.text ?? '').split(/\r?\n/).map((text) => ({ text }));
     }
     lines = lines.filter((l) => l.text.trim() !== '');
+    if (process.env.OCR_DEBUG !== '0') {
+      // Last OCR text, for checking what Tesseract actually read (send this file when a receipt parses badly).
+      writeFileSync(path.join(CACHE, 'last-ocr.txt'), lines.map((l) => `${l.confidence ?? ''}\t${l.text}`).join('\n'));
+    }
     return {
       text: data.text ?? '',
       lines,

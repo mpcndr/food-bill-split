@@ -221,3 +221,19 @@ test('real Thai receipt photo (BKRENTGROUP) — OCR text from tesseract tha+eng'
   assert.equal(ice?.lineTotal, 30);
   assert.ok(ice?.uncertain.includes('lineTotal'));
 });
+
+test('screen-photo junk is not filled from the total', () => {
+  const r = parseReceiptText(`Profiles Tab Window Help 0
+coke 1 15.00 15.00
+LEO 1 69.00 69.00
+เอ็นไก่ทอด | 99.00 1 59.00 59.00
+ยอดชำระสุทธิ 203.00`);
+  assert.ok(!r.items.some((i) => /Profiles/.test(i.name)));
+  assert.ok(r.unparsed.some((l) => /Profiles/.test(l)));
+  const chicken = r.items.find((i) => i.name.startsWith('เอ็นไก่ทอด'));
+  assert.equal(chicken?.name, 'เอ็นไก่ทอด');
+  assert.equal(chicken?.lineTotal, 59);
+  assert.equal(r.total.value, 203);
+  // 60 baht is missing — reported, not invented
+  assert.ok(r.warnings.some((w) => w.includes('ไม่ตรง')));
+});
