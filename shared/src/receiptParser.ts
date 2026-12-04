@@ -253,6 +253,12 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
   const split = splitTrailingNumbers(text);
   const nums = split.nums;
   if (!nums.length) return null;
+  // Prices on this receipt carry decimals: a line of bare integers ("cht 0 03 3 31 1") is not an order line.
+  // Unless the name reads like a real word (the numbers may just have lost their decimal point).
+  if (receiptHasDecimals && !nums.some((n) => n.hasDecimals)) {
+    const thai = (split.name.match(/[\u0E01-\u0E2E\u0E30-\u0E33\u0E40-\u0E44]/g) ?? []).length;
+    if (thai < 2 && !/[A-Za-z]{4,}/.test(split.name)) return null;
+  }
   const uncertain = new Set<ItemField>();
 
   // Junk the OCR left between the name and the numbers ("น้าแข็ง 2 ไ1500 30.00"):
@@ -264,6 +270,11 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     if (/^[|¦:;,.\-_=~]+$/.test(last) || /^\d[\d,.]*[.,]\d{2}$/.test(last)) {
       nameTokens.pop();
       uncertain.add('lineTotal');
+      continue;
+    }
+    // a stray single letter left by the qty column ("แซลมอนซาซิมิ L", "สลัดกุ้งทอด/ลวก ก")
+    if (/^[\p{L}]$/u.test(last) && nameTokens.slice(0, -1).join('').length >= 2) {
+      nameTokens.pop();
       continue;
     }
     if (/\d/.test(last) && /\p{L}/u.test(last) && !/^\d+(ml|g|kg|l|oz|pcs?|ชิ้น|ขวด|แก้ว)$/iu.test(last)) {
@@ -322,6 +333,9 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
   } else if (unit && !total.hasDecimals && unit.hasDecimals && anyDecimals && total.value >= 100 && !near(unit.value, total.value)) {
     lineTotal = total.value / 100;
     uncertain.add('lineTotal');
+  } else if (unit && !unit.hasDecimals && anyDecimals && near(unit.value / 100, total.value)) {
+    unitPrice = unit.value / 100; // "1500 15.00" = 15.00 with its decimal point lost
+    qty = 1;
   } else if (unit && unit.value > 0 && !near(unit.value, total.value)) {
     const q = total.value / unit.value;
     if (Number.isInteger(Math.round(q * 1000) / 1000) && q >= 1 && q <= 99) qty = Math.round(q);
@@ -352,7 +366,12 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     body = body.slice(0, qtyAt.index);
   }
   const name = body.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N})]+$/gu, '').trim();
-  if (!name || !/\p{L}/u.test(name)) return null;
+  if (!name || !/\p{L}/u.test(name)) {
+    // The name was lost but real prices were read ("69.00 69.00"): keep the line, the user names it.
+    if (!receiptHasDecimals || !nums.some((n) => n.hasDecimals) || !lineTotal) return null;
+    uncertain.add('name');
+    return { code, name: '', note: '', qty, unitPrice, lineTotal, confidence: conf, uncertain: [...uncertain], raw: raw.trim() };
+  }
 
   if (qty === null) uncertain.add('qty');
   // Stray numbers or junk left in the name usually mean the line was misread.

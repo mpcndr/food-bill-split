@@ -119,6 +119,8 @@ export default function ScanScreen() {
                 <View key={it.key} style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
                   <TextInput
                     value={it.name}
+                    placeholder="อ่านชื่อไม่ออก — ใส่ชื่อ"
+                    placeholderTextColor={C.accentInk}
                     onChangeText={(t) => patchItem(it.key, { name: t }, 'name')}
                     accessibilityLabel="ชื่อรายการ"
                     style={{ flex: 1, color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}

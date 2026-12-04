@@ -296,3 +296,23 @@ test('permission matrix: only the creator can delete, server stamps createdBy', 
   // nobody can take over someone else's person
   assert.ok(authorizeChange(bill, { ...bill, people: bill.people.map((p) => ({ ...p, userId: A })) }, A).violations.length);
 });
+
+test('receipt photographed on a screen: drink names lost, prices kept for the user to name', () => {
+  const lines = readFileSync(new URL('./fixtures/receipt-bkrent-screen.tsv', import.meta.url), 'utf8')
+    .split('\n')
+    .map((l) => {
+      const [c, ...t] = l.split('\t');
+      return { text: t.join('\t'), confidence: c ? Number(c) : undefined };
+    });
+  const r = parseReceiptText(lines);
+  assert.equal(r.total.value, 1300);
+  assert.equal(r.items.length, 15);
+  assert.equal(Math.round(r.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0) * 100) / 100, 1300);
+  const nameless = r.items.filter((i) => !i.name);
+  assert.equal(nameless.length, 5);
+  assert.ok(nameless.every((i) => i.uncertain.includes('name')));
+  assert.equal(nameless[0].unitPrice, 15);
+  assert.ok(r.items.some((i) => i.name === 'แซลมอนซาซิมิ'));
+  assert.ok(r.unparsed.includes('cht 0 03 3 31 1'));
+  assert.deepEqual(r.warnings, []);
+});
