@@ -12,6 +12,8 @@
  *   'self' — only on the person the user has claimed as themselves (Person.userId === user)
  *   false  — not allowed
  *
+ * 'pending' is someone who asked to join a bill room: they see and do nothing until the owner approves them.
+ *
  * Delete is always 'own': only the creator of an object can delete it.
  */
 import type { Bill, BillItem, Charge, MemberRole, Person, Receipt } from './types.ts';
@@ -22,12 +24,12 @@ export type Rule = 'any' | 'own' | 'self' | false;
 export type PermObject = 'bill' | 'member' | 'person' | 'receipt' | 'item' | 'share' | 'charge' | 'tip';
 export type PermAction = 'view' | 'create' | 'edit' | 'delete' | 'claim';
 
-export const ROLES: Role[] = ['owner', 'editor', 'viewer'];
+export const ROLES: Role[] = ['owner', 'editor', 'pending'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   owner: 'เจ้าของบิล (คนสร้าง)',
   editor: 'สมาชิกที่ได้รับอนุญาต',
-  viewer: 'ผู้ชม (ยังไม่อนุญาต / ดูอย่างเดียว)',
+  pending: 'รออนุมัติ (ขอเข้าห้องแล้ว ยังไม่ได้รับอนุญาต)',
 };
 
 export const OBJECT_LABEL: Record<PermObject, string> = {
@@ -44,40 +46,40 @@ export const OBJECT_LABEL: Record<PermObject, string> = {
 /** The matrix. Missing cells mean "not allowed". */
 export const MATRIX: Record<PermObject, Partial<Record<PermAction, Record<Role, Rule>>>> = {
   bill: {
-    view: { owner: 'any', editor: 'any', viewer: 'any' },
-    edit: { owner: 'any', editor: false, viewer: false },
-    delete: { owner: 'own', editor: false, viewer: false },
+    view: { owner: 'any', editor: 'any', pending: false },
+    edit: { owner: 'any', editor: false, pending: false },
+    delete: { owner: 'own', editor: false, pending: false },
   },
   member: {
-    view: { owner: 'any', editor: 'any', viewer: 'any' },
-    edit: { owner: 'any', editor: false, viewer: false },
+    view: { owner: 'any', editor: 'any', pending: false },
+    edit: { owner: 'any', editor: false, pending: false },
   },
   person: {
-    create: { owner: 'any', editor: 'any', viewer: false },
-    edit: { owner: 'any', editor: 'own', viewer: false },
-    delete: { owner: 'own', editor: 'own', viewer: false },
-    claim: { owner: 'any', editor: 'any', viewer: false }, // a viewer edits nothing until the owner accepts them
+    create: { owner: 'any', editor: 'any', pending: false },
+    edit: { owner: 'any', editor: 'own', pending: false },
+    delete: { owner: 'own', editor: 'own', pending: false },
+    claim: { owner: 'any', editor: 'any', pending: false },
   },
   receipt: {
-    create: { owner: 'any', editor: 'any', viewer: false },
-    edit: { owner: 'any', editor: 'own', viewer: false },
-    delete: { owner: 'own', editor: 'own', viewer: false },
+    create: { owner: 'any', editor: 'any', pending: false },
+    edit: { owner: 'any', editor: 'own', pending: false },
+    delete: { owner: 'own', editor: 'own', pending: false },
   },
   item: {
-    create: { owner: 'any', editor: 'any', viewer: false },
-    edit: { owner: 'any', editor: 'own', viewer: false },
-    delete: { owner: 'own', editor: 'own', viewer: false },
+    create: { owner: 'any', editor: 'any', pending: false },
+    edit: { owner: 'any', editor: 'own', pending: false },
+    delete: { owner: 'own', editor: 'own', pending: false },
   },
   share: {
-    edit: { owner: 'any', editor: 'any', viewer: false },
+    edit: { owner: 'any', editor: 'any', pending: false },
   },
   charge: {
-    create: { owner: 'any', editor: false, viewer: false },
-    edit: { owner: 'any', editor: false, viewer: false },
-    delete: { owner: 'own', editor: false, viewer: false },
+    create: { owner: 'any', editor: false, pending: false },
+    edit: { owner: 'any', editor: false, pending: false },
+    delete: { owner: 'own', editor: false, pending: false },
   },
   tip: {
-    edit: { owner: 'self', editor: 'self', viewer: false },
+    edit: { owner: 'self', editor: 'self', pending: false },
   },
 };
 

@@ -98,4 +98,5 @@ export interface Issue {
   itemId?: string;
 }
 
-export type MemberRole = 'editor' | 'viewer';
+/** 'pending' = asked to join, not approved yet: sees nothing. */
+export type MemberRole = 'editor' | 'pending';

@@ -34,7 +34,7 @@ function persist(data: Record<string, Bill>): Promise<void> {
 export async function listBills(userId: string) {
   const data = await load();
   return Object.values(data)
-    .filter((b) => !b.ownerId || b.ownerId === userId || !!b.members?.[userId])
+    .filter((b) => !b.ownerId || b.ownerId === userId || b.members?.[userId] === 'editor')
     .map((b) => ({
       id: b.id,
       title: b.title,

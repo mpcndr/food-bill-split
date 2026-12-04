@@ -153,6 +153,7 @@ app.get('/api/bills/:id', async (req, res, next) => {
     const bill = adopt(stored, req.userId!);
     if (bill !== stored) await saveBill(bill);
     if (!roleOf(bill, req.userId!)) return void res.status(403).json({ error: 'คุณไม่ได้อยู่ในบิลนี้ — ขอเข้าร่วมก่อน' });
+    if (!can(bill, req.userId!, 'bill', 'view')) return void res.status(403).json({ error: 'รอเจ้าของบิลอนุมัติก่อนนะ', pending: true });
     res.json(withPerms(bill, req.userId!));
   } catch (err) {
     next(err);
@@ -205,27 +206,29 @@ app.delete('/api/bills/:id/items/:itemId', async (req, res, next) => {
   }
 });
 
-/** Ask to join a bill room: you start as a viewer until the owner approves you. */
+/** Ask to join a bill room: you are 'pending' and see nothing until the owner approves you. */
 app.post('/api/bills/:id/join', async (req, res, next) => {
   try {
     const stored = await getBill(req.params.id);
     if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
     const bill = adopt(stored, req.userId!);
-    if (roleOf(bill, req.userId!)) return void res.json(withPerms(bill, req.userId!));
-    const joined = { ...bill, members: { ...(bill.members ?? {}), [req.userId!]: 'viewer' as const } };
-    res.json(withPerms(await saveBill(joined), req.userId!));
+    const role = roleOf(bill, req.userId!);
+    if (role && role !== 'pending') return void res.json({ status: 'member', ...withPerms(bill, req.userId!) });
+    if (!role) await saveBill({ ...bill, members: { ...(bill.members ?? {}), [req.userId!]: 'pending' as const } });
+    // Nothing of the bill goes back until the owner approves.
+    res.status(202).json({ status: 'pending' });
   } catch (err) {
     next(err);
   }
 });
 
-/** Owner only: { role: 'editor' | 'viewer' | null } */
+/** Owner only: approve ({ role: 'editor' }), keep waiting ('pending') or remove (null). */
 app.put('/api/bills/:id/members/:userId', async (req, res, next) => {
   try {
     const stored = await getBill(req.params.id);
     if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
     const role = (req.body as { role?: unknown })?.role;
-    if (role !== 'editor' && role !== 'viewer' && role !== null) return void res.status(400).json({ error: 'role ต้องเป็น editor, viewer หรือ null' });
+    if (role !== 'editor' && role !== 'pending' && role !== null) return void res.status(400).json({ error: 'role ต้องเป็น editor, pending หรือ null' });
     const { bill, violations } = setMemberRole(adopt(stored, req.userId!), req.userId!, req.params.userId, role);
     if (violations.length) return forbidden(res, violations);
     res.json(withPerms(await saveBill(bill), req.userId!));

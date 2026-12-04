@@ -254,7 +254,7 @@ test('permission matrix: only the creator can delete, server stamps createdBy', 
   // B is not a member yet → cannot change anything
   assert.ok(authorizeChange(bill, { ...bill, title: 'x' }, B).violations.length);
   bill = setMemberRole(bill, A, B, 'editor').bill;
-  assert.ok(setMemberRole(bill, B, A, 'viewer').violations.length, 'only the owner manages members');
+  assert.ok(setMemberRole(bill, B, A, 'pending').violations.length, 'only the owner manages members');
 
   // B adds an item → stamped as B's
   const r1 = authorizeChange(bill, { ...bill, items: [...bill.items, { ...bill.items[0], id: 'i2', name: 'น้ำ', createdBy: A }] }, B);
@@ -282,10 +282,11 @@ test('permission matrix: only the creator can delete, server stamps createdBy', 
   assert.equal(authorizeChange(bill, { ...bill, tipBy: { p2: 10 } }, B).violations.length, 0);
   assert.ok(authorizeChange(bill, { ...bill, tipBy: { p1: 10 } }, B).violations.length);
   assert.ok(authorizeChange(bill, { ...bill, tipBy: { p2: 10 } }, A).violations.length);
-  // a viewer (joined, not accepted yet) can only look: no "นี่คือฉัน", no tip, no items
+  // a pending member (asked to join, not approved) sees nothing and changes nothing
   const C = 'user-c';
-  let withViewer = setMemberRole(bill, A, C, 'viewer').bill;
+  let withViewer = setMemberRole(bill, A, C, 'pending').bill;
   withViewer = { ...withViewer, people: [...withViewer.people, { id: 'p3', name: 'ซี', createdBy: A }] };
+  assert.equal(permissionsFor(withViewer, C).bill.view, false);
   assert.equal(permissionsFor(withViewer, C).people.p3.claim, false);
   assert.ok(authorizeChange(withViewer, { ...withViewer, people: withViewer.people.map((p) => (p.id === 'p3' ? { ...p, userId: C } : p)) }, C).violations.length);
   assert.ok(authorizeChange(withViewer, { ...withViewer, title: 'x' }, C).violations.length);
