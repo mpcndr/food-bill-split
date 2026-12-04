@@ -282,6 +282,14 @@ test('permission matrix: only the creator can delete, server stamps createdBy', 
   assert.equal(authorizeChange(bill, { ...bill, tipBy: { p2: 10 } }, B).violations.length, 0);
   assert.ok(authorizeChange(bill, { ...bill, tipBy: { p1: 10 } }, B).violations.length);
   assert.ok(authorizeChange(bill, { ...bill, tipBy: { p2: 10 } }, A).violations.length);
+  // a viewer (joined, not accepted yet) can only look: no "นี่คือฉัน", no tip, no items
+  const C = 'user-c';
+  let withViewer = setMemberRole(bill, A, C, 'viewer').bill;
+  withViewer = { ...withViewer, people: [...withViewer.people, { id: 'p3', name: 'ซี', createdBy: A }] };
+  assert.equal(permissionsFor(withViewer, C).people.p3.claim, false);
+  assert.ok(authorizeChange(withViewer, { ...withViewer, people: withViewer.people.map((p) => (p.id === 'p3' ? { ...p, userId: C } : p)) }, C).violations.length);
+  assert.ok(authorizeChange(withViewer, { ...withViewer, title: 'x' }, C).violations.length);
+  assert.equal(permissionsFor(setMemberRole(withViewer, A, C, 'editor').bill, C).people.p3.claim, true);
   // nobody can take over someone else's person
   assert.ok(authorizeChange(bill, { ...bill, people: bill.people.map((p) => ({ ...p, userId: A })) }, A).violations.length);
 });

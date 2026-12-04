@@ -56,7 +56,7 @@ export const MATRIX: Record<PermObject, Partial<Record<PermAction, Record<Role, 
     create: { owner: 'any', editor: 'any', viewer: false },
     edit: { owner: 'any', editor: 'own', viewer: false },
     delete: { owner: 'own', editor: 'own', viewer: false },
-    claim: { owner: 'any', editor: 'any', viewer: 'any' },
+    claim: { owner: 'any', editor: 'any', viewer: false }, // a viewer edits nothing until the owner accepts them
   },
   receipt: {
     create: { owner: 'any', editor: 'any', viewer: false },
@@ -77,7 +77,7 @@ export const MATRIX: Record<PermObject, Partial<Record<PermAction, Record<Role, 
     delete: { owner: 'own', editor: false, viewer: false },
   },
   tip: {
-    edit: { owner: 'self', editor: 'self', viewer: 'self' },
+    edit: { owner: 'self', editor: 'self', viewer: false },
   },
 };
 

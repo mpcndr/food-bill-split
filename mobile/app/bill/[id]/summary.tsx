@@ -165,7 +165,7 @@ export default function SummaryScreen() {
                       <T style={{ fontSize: 12 }}>นี่คือฉัน</T>
                     </Pressable>
                   ) : (
-                    <T style={{ marginTop: 4, fontSize: 11, color: C.muted, textAlign: 'center' }}>{on ? 'ปัดให้น้องแล้ว' : 'เจ้าตัวเลือกปัดเอง'}</T>
+                    <T style={{ marginTop: 4, fontSize: 11, color: C.muted, textAlign: 'center' }}>{on ? 'ปัดให้น้องแล้ว' : perms?.role === 'viewer' ? 'รอเจ้าของบิลอนุญาตก่อน' : 'เจ้าตัวเลือกปัดเอง'}</T>
                   )
                 ) : (
                 <Pressable
