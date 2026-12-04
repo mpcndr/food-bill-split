@@ -17,7 +17,9 @@
     },
     "android": {
       "package": "com.mpcndr.khotan",
-      "permissions": ["CAMERA"]
+      "permissions": [
+        "CAMERA"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -27,8 +29,17 @@
           "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
           "photosPermission": "เลือกรูปใบเสร็จจากคลังรูป"
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
+          "recordAudioAndroid": false
+        }
       ]
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

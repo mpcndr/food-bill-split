@@ -3,15 +3,18 @@ import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-nat
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
 import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
 import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
+import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
+import { ocrWidth } from '../../../src/cropMath';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
-type Step = 'pick' | 'reading' | 'review';
+type Step = 'pick' | 'camera' | 'reading' | 'review';
 /** Each row gets a stable key so deleting one row never shifts another row's inputs. */
 type Row = ParsedItem & { key: string; priceText: string };
 type Review = Omit<ParsedReceipt, 'items'> & { items: Row[] };
@@ -27,21 +30,36 @@ export default function ScanScreen() {
   const [error, setError] = useState<string | null>(null);
   if (!bill) return null;
 
-  const pick = async (from: 'camera' | 'library') => {
-    setError(null);
-    const perm = from === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return setError(from === 'camera' ? 'ต้องอนุญาตให้ใช้กล้องก่อนน้า' : 'ต้องอนุญาตให้เข้าคลังรูปก่อนน้า');
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, base64: true };
-    const res = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-    if (res.canceled || !res.assets?.length) return;
-    const asset = res.assets[0];
-    setUri(asset.uri);
+  const read = async (shot: Captured) => {
+    setUri(shot.uri);
     setStep('reading');
     try {
-      if (!asset.base64) throw new Error('อ่านไฟล์รูปไม่ได้ ลองถ่ายใหม่อีกครั้ง');
-      const r = await ocrReceipt(asset.base64, asset.mimeType ?? 'image/jpeg');
+      const r = await ocrReceipt(shot.base64, 'image/jpeg');
       setParsed({ ...r, items: r.items.map(toRow) });
       setStep('review');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setStep('pick');
+    }
+  };
+
+  /** From the photo library: no frame to crop to, but the same OCR-friendly size. */
+  const pickLibrary = async () => {
+    setError(null);
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setStep('pick');
+      return setError('ต้องอนุญาตให้เข้าคลังรูปก่อนน้า');
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    if (res.canceled || !res.assets?.length) return setStep('pick');
+    const asset = res.assets[0];
+    try {
+      const ctx = ImageManipulator.manipulate(asset.uri);
+      ctx.resize({ width: ocrWidth(asset.width) });
+      const saved = await (await ctx.renderAsync()).saveAsync({ base64: true, compress: 0.85, format: SaveFormat.JPEG });
+      if (!saved.base64) throw new Error('อ่านไฟล์รูปไม่ได้ ลองเลือกใหม่อีกครั้ง');
+      await read({ base64: saved.base64, uri: saved.uri });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStep('pick');
@@ -89,6 +107,10 @@ export default function ScanScreen() {
           ? `อ่านไม่ได้: ${error}`
           : 'วางใบเสร็จบนพื้นเรียบ แสงพอ ไม่เอียงนะคะ';
 
+  if (step === 'camera') {
+    return <ReceiptCamera onCapture={read} onLibrary={pickLibrary} onCancel={() => setStep('pick')} />;
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title={step === 'review' && parsed ? `อ่านได้ ${parsed.items.length} รายการ` : 'สแกนใบเสร็จ'} />
@@ -99,8 +121,8 @@ export default function ScanScreen() {
             {step === 'reading' && <ActivityIndicator size="large" color={C.accent} style={{ position: 'absolute' }} />}
           </View>
           <View style={{ flexDirection: 'row', gap: 10, paddingBottom: 90 }}>
-            <Button style={{ flex: 1 }} label="ถ่ายรูป" icon={<Camera size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => pick('camera')} />
-            <Button kind="secondary" style={{ flex: 1 }} label="คลังรูป" icon={<ImageIcon size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => pick('library')} />
+            <Button style={{ flex: 1 }} label="ถ่ายรูป" icon={<Camera size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => { setError(null); setStep('camera'); }} />
+            <Button kind="secondary" style={{ flex: 1 }} label="คลังรูป" icon={<ImageIcon size={20} color={C.ink} />} disabled={step === 'reading'} onPress={pickLibrary} />
           </View>
         </View>
       ) : parsed ? (
