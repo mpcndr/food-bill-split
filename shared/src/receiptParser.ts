@@ -57,8 +57,9 @@ const KW = {
   service: /\b(service(\s*charge)?|svc|s\/c)\b|ค่าบริการ|เซอร์วิส/i,
   vat: /\b(vat|tax)\b|ภาษี/i,
   discount: /\b(discount|disc\.?|promotion|coupon)\b|ส่วนลด/i,
-  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|ยอดสุทธิ|รวมทั้งสิ้น|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
-  skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?)\b|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
+  // OCR often garbles ชำระ (ช่าระ, ซำระ…), so match loosely and also on สุทธิ alone.
+  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
+  skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?)\b|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
 };
 
 const PRICE_AT_END = /(-?\(?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?\)?|-?\(?\d+(?:\.\d{1,2})?\)?)\s*(?:฿|บาท|thb|\.-)?\s*$/i;
@@ -81,8 +82,16 @@ function trailingNumber(text: string): { value: number; raw: string; rest: strin
   return { value, raw: m[1], rest: text.slice(0, m.index).trim() };
 }
 
+const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙';
+
 function clean(text: string): string {
-  return text.replace(/[\t ]+/g, ' ').replace(/[.…·]{3,}/g, ' ').trim();
+  return text
+    .replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)))
+    .replace(/[\t ]+/g, ' ')
+    .replace(/[.…·]{3,}/g, ' ')
+    // "179,00" — OCR read the decimal point as a comma (thousands groups have 3 digits, so they are safe)
+    .replace(/(\d),(\d{2})(?=\s|$)/g, '$1.$2')
+    .trim();
 }
 
 export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
@@ -106,6 +115,8 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
 
   let seenItem = false;
   let reachedTotals = false;
+  const decimalPrices = lines.reduce((n, l) => n + (clean(l.text ?? '').match(/\d\.\d{2}(?=\s|$)/g)?.length ?? 0), 0);
+  const receiptHasDecimals = decimalPrices >= 3;
 
   for (const line of lines) {
     const text = clean(fixDigits(line.text ?? ''));
@@ -113,7 +124,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
     const conf = typeof line.confidence === 'number' ? line.confidence : null;
 
     // Metadata that can appear anywhere.
-    const table = /(?:table|tbl|โต๊ะ)\s*(?:no\.?)?\s*[:#]?\s*([A-Za-z0-9-]+)/i.exec(text);
+    const table = /(?:table|tbl|โต๊ะ|โต๊ะ)\s*(?:no\.?)?\s*[:#]?\s*\+?([A-Za-z0-9-]+)/i.exec(text);
     if (table && !out.table) out.table = table[1];
     const staff = /(?:staff|server|waiter|waitress|cashier|พนักงาน)\s*[:：]?\s*([^\s:].*)$/i.exec(text);
     if (staff && !out.staff) out.staff = staff[1].replace(/\s{2,}.*/, '').trim();
@@ -172,7 +183,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
     }
 
     if (num && !reachedTotals) {
-      const item = parseItem(num.rest, num.value, conf, line.text);
+      const item = parseItemLine(text, conf, line.text, receiptHasDecimals);
       if (item) {
         out.items.push(item);
         seenItem = true;
@@ -187,6 +198,8 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
     out.unparsed.push(line.text.trim());
   }
 
+  recoverTotal(out);
+  fillFromTotal(out);
   validate(out);
   return out;
 }
@@ -196,34 +209,118 @@ function trailingNumberLooksLikePrice(text: string): boolean {
   return !!n && /\./.test(n.raw) && !DATE.test(n.raw);
 }
 
-function parseItem(rest: string, lineTotal: number, conf: number | null, raw: string): ParsedItem | null {
-  let body = rest;
-  let qty: number | null = null;
-  let unitPrice: number | null = null;
-  let code = '';
+interface NumToken {
+  value: number;
+  hasDecimals: boolean;
+}
 
-  // "... 2 x 88.00" or "... 2 @ 88.00" before the line total
-  const qtyAt = /(\d+(?:\.\d+)?)\s*[xX×@]\s*(\d[\d,]*(?:\.\d{1,2})?)\s*$/.exec(body);
-  if (qtyAt) {
-    qty = parseNumber(qtyAt[1]);
-    unitPrice = parseNumber(qtyAt[2]);
-    body = body.slice(0, qtyAt.index).trim();
-  } else {
-    // "... 2 88.00 176.00": unit price then total
-    const unit = /\s(\d[\d,]*\.\d{2})\s*$/.exec(body);
-    if (unit) {
-      unitPrice = parseNumber(unit[1]);
-      body = body.slice(0, unit.index).trim();
+const NUM_TOKEN = /^-?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/;
+
+/** Split "LEO 3 ขวด 1 179.00 179.00" into the name and the numbers at the end of the line. */
+function splitTrailingNumbers(text: string): { name: string; nums: NumToken[] } {
+  const tokens = text.split(' ');
+  const nums: NumToken[] = [];
+  let i = tokens.length - 1;
+  for (; i >= 0; i--) {
+    const t = tokens[i].replace(/^฿|฿$|\.-$/g, '');
+    if (!NUM_TOKEN.test(t)) break;
+    nums.unshift({ value: Number(t.replace(/,/g, '')), hasDecimals: t.includes('.') });
+  }
+  // Keep at most qty / unit price / line total; anything before belongs to the name ("LEO 3 ขวด").
+  while (nums.length > 3) {
+    i++;
+    nums.shift();
+  }
+  return { name: tokens.slice(0, i + 1).join(' '), nums };
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 0.011;
+
+/**
+ * Read one item line. Receipts print "name [qty] [unit price] total"; OCR sometimes drops the
+ * decimal point ("1500" for 15.00) or misreads the last number. Values that could not be
+ * cross-checked are flagged as uncertain so the user reviews them — nothing is silently assumed.
+ */
+function parseItemLine(text: string, conf: number | null, raw: string, receiptHasDecimals = false): ParsedItem | null {
+  const split = splitTrailingNumbers(text);
+  const nums = split.nums;
+  if (!nums.length) return null;
+  const uncertain = new Set<ItemField>();
+
+  // Junk the OCR left between the name and the numbers ("น้าแข็ง 2 ไ1500 30.00"):
+  // drop letter+digit mixes, and use a lone small number right before the prices as the quantity.
+  const nameTokens = split.name.split(' ');
+  while (nameTokens.length > 1) {
+    const last = nameTokens[nameTokens.length - 1];
+    if (/\d/.test(last) && /\p{L}/u.test(last) && !/^\d+(ml|g|kg|l|oz|pcs?|ชิ้น|ขวด|แก้ว)$/iu.test(last)) {
+      nameTokens.pop();
+      uncertain.add('lineTotal');
+      continue;
     }
-    // trailing small integer = quantity ("Corn Bata 1 128.00")
-    const tq = /\s(\d{1,2})\s*$/.exec(body);
-    if (tq) {
-      qty = Number(tq[1]);
-      body = body.slice(0, tq.index).trim();
+    if (nums.length < 3 && /^\d{1,2}$/.test(last) && nameTokens.length > 1 && !/\d/.test(nameTokens[nameTokens.length - 2])) {
+      nums.unshift({ value: Number(last), hasDecimals: false });
+      nameTokens.pop();
     }
+    break;
+  }
+  const rawName = nameTokens.join(' ');
+
+  let qty: number | null = null;
+  let unit: NumToken | null = null;
+  let total: NumToken = nums[nums.length - 1];
+  if (nums.length === 3) {
+    qty = nums[0].value;
+    unit = nums[1];
+  } else if (nums.length === 2) {
+    if (!nums[0].hasDecimals && nums[0].value > 0 && nums[0].value <= 99) qty = nums[0].value;
+    else unit = nums[0];
   }
 
-  // Leading "2x", "2 x" or "2 " = quantity; leading code like "A88" or "1041" = item code.
+  // Long integers without decimals are IDs / phone numbers, not prices.
+  if (!total.hasDecimals && total.value >= 100000) return null;
+
+  let lineTotal: number | null = total.value;
+  let unitPrice: number | null = unit ? unit.value : null;
+  // Prices on this receipt normally carry 2 decimals: a bare "1500" is then probably 15.00.
+  const anyDecimals = receiptHasDecimals || nums.some((n) => n.hasDecimals);
+  if (qty !== null && unit) {
+    const fixU = !unit.hasDecimals && anyDecimals && unit.value >= 100 ? unit.value / 100 : unit.value;
+    const fixT = !total.hasDecimals && anyDecimals && total.value >= 100 ? total.value / 100 : total.value;
+    if (total.value === 0) {
+      // Total unreadable: leave it empty for the user (or the receipt total) to fill in.
+      unitPrice = fixU || null;
+      lineTotal = null;
+    } else if (near(qty * unit.value, total.value)) {
+      // consistent as printed
+    } else if (near(qty * fixU, total.value)) {
+      unitPrice = fixU;
+    } else if (near(qty * unit.value, fixT) || near(qty * fixU, fixT)) {
+      unitPrice = near(qty * unit.value, fixT) ? unit.value : fixU;
+      lineTotal = fixT;
+      uncertain.add('lineTotal');
+    } else {
+      // The numbers disagree. Offer qty × unit price as a suggestion and let the user confirm.
+      unitPrice = fixU;
+      lineTotal = Math.round(qty * fixU * 100) / 100;
+      uncertain.add('lineTotal');
+      uncertain.add('qty');
+    }
+  } else if (unit && !total.hasDecimals && unit.hasDecimals && anyDecimals && total.value >= 100 && !near(unit.value, total.value)) {
+    lineTotal = total.value / 100;
+    uncertain.add('lineTotal');
+  } else if (unit && unit.value > 0 && !near(unit.value, total.value)) {
+    const q = total.value / unit.value;
+    if (Number.isInteger(Math.round(q * 1000) / 1000) && q >= 1 && q <= 99) qty = Math.round(q);
+  } else if (unit && near(unit.value, total.value)) {
+    qty = 1;
+  }
+  if (!lineTotal || lineTotal <= 0) {
+    lineTotal = null;
+    uncertain.add('lineTotal');
+  }
+
+  let body = rawName.trim();
+  let code = '';
   const lead = /^(\d{1,2})\s*[xX×]\s+/.exec(body);
   if (lead && qty === null) {
     qty = Number(lead[1]);
@@ -234,25 +331,59 @@ function parseItem(rest: string, lineTotal: number, conf: number | null, raw: st
     code = codeM[1];
     body = body.slice(codeM[0].length);
   }
-  const leadQty = /^(\d{1,2})\s+(?=\D)/.exec(body);
-  if (leadQty && qty === null) {
-    qty = Number(leadQty[1]);
-    body = body.slice(leadQty[0].length);
+  const qtyAt = /\s(\d+)\s*[xX×@]\s*$/.exec(body);
+  if (qtyAt) {
+    if (qty === null) qty = Number(qtyAt[1]);
+    else if (qty !== Number(qtyAt[1])) uncertain.add('qty');
+    body = body.slice(0, qtyAt.index);
   }
-
   const name = body.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N})]+$/gu, '').trim();
   if (!name || !/\p{L}/u.test(name)) return null;
 
-  const uncertain: ItemField[] = [];
-  if (qty === null) uncertain.push('qty');
-  if (conf !== null && conf < LOW_CONFIDENCE) uncertain.push('name', 'lineTotal');
-  if (qty !== null && unitPrice !== null && Math.abs(round2(qty * unitPrice) - lineTotal) > 0.01) {
-    if (!uncertain.includes('lineTotal')) uncertain.push('lineTotal');
-    if (!uncertain.includes('qty')) uncertain.push('qty');
+  if (qty === null) uncertain.add('qty');
+  // Stray numbers or junk left in the name usually mean the line was misread.
+  if (/(^|\s)\d{3,}(\s|$)/.test(name) || /[|{}[\]<>]/.test(name)) {
+    uncertain.add('name');
+    uncertain.add('lineTotal');
   }
-  if (lineTotal < 0 && !uncertain.includes('lineTotal')) uncertain.push('lineTotal');
+  if (conf !== null && conf < LOW_CONFIDENCE) {
+    uncertain.add('name');
+    uncertain.add('lineTotal');
+  }
 
-  return { code, name, note: '', qty, unitPrice, lineTotal, confidence: conf, uncertain, raw: raw.trim() };
+  return { code, name, note: '', qty, unitPrice, lineTotal, confidence: conf, uncertain: [...uncertain], raw: raw.trim() };
+}
+
+/** No total keyword found? If the last "item" equals the sum of the others, it is the total line. */
+/**
+ * With a trusted receipt total, a single unreadable line can be derived as "total − everything else".
+ * It stays flagged as uncertain and a warning says where the number came from.
+ */
+function fillFromTotal(r: ParsedReceipt) {
+  if (r.total.value === null || r.subtotal.value !== null) return;
+  if (r.serviceCharge.value || r.vat.value || r.discount.value) return;
+  const missing = r.items.filter((i) => i.lineTotal === null);
+  const unsure = missing.length ? missing : r.items.filter((i) => i.uncertain.includes('lineTotal'));
+  if (unsure.length !== 1) return;
+  const item = unsure[0];
+  const others = r.items.filter((i) => i !== item).reduce((s, i) => s + (i.lineTotal ?? 0), 0);
+  const rest = Math.round((r.total.value - others) * 100) / 100;
+  if (rest <= 0) return;
+  item.lineTotal = rest;
+  if (item.qty && item.qty > 0) item.unitPrice = Math.round((rest / item.qty) * 100) / 100;
+  if (!item.uncertain.includes('lineTotal')) item.uncertain.push('lineTotal');
+  r.warnings.push(`ราคา "${item.name}" อ่านไม่ชัด — คำนวณจากยอดสุทธิ ${rest.toFixed(2)} กรุณาตรวจสอบ`);
+}
+
+function recoverTotal(r: ParsedReceipt) {
+  if (r.total.value !== null || r.items.length < 3) return;
+  const last = r.items[r.items.length - 1];
+  if (last.lineTotal === null) return;
+  const rest = r.items.slice(0, -1).reduce((s, i) => s + (i.lineTotal ?? 0), 0);
+  if (Math.abs(rest - last.lineTotal) <= 1) {
+    r.items.pop();
+    r.total = { value: last.lineTotal, raw: last.raw, confidence: last.confidence };
+  }
 }
 
 function validate(r: ParsedReceipt) {

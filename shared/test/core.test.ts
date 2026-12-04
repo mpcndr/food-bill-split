@@ -203,3 +203,21 @@ test('round up for น้องขอทาน', () => {
   assert.deepEqual(own.rows.map((r) => [r.pay, r.tip, r.step]), [[3000, 1.3, 10], [500, 0, 0]]);
   assert.equal(roundUpForTip(split, {}).totalTip, 0);
 });
+
+test('real Thai receipt photo (BKRENTGROUP) — OCR text from tesseract tha+eng', () => {
+  const text = readFileSync(new URL('./fixtures/receipt-bkrent.txt', import.meta.url), 'utf8');
+  const r = parseReceiptText(text);
+  assert.equal(r.total.value, 1300);
+  assert.equal(r.table, '05');
+  assert.equal(r.items.length, 15);
+  const sum = r.items.reduce((s, i) => s + (i.lineTotal ?? 0), 0);
+  assert.equal(Math.round(sum * 100) / 100, 1300);
+  // header / ID / "ยอดชำระสุทธิ" lines must not become items
+  assert.ok(!r.items.some((i) => /1000011|สุทธิ|โต๊ะ/.test(i.name)));
+  const leo3 = r.items.find((i) => i.name === 'LEO 3 ขวด');
+  assert.equal(leo3?.lineTotal, 179);
+  // the unreadable ice line is derived from the total, but stays flagged for the user
+  const ice = r.items.find((i) => i.name.startsWith('น้าแข็ง'));
+  assert.equal(ice?.lineTotal, 30);
+  assert.ok(ice?.uncertain.includes('lineTotal'));
+});
