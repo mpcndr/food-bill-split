@@ -3,7 +3,6 @@ import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-nat
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Camera, Image as ImageIcon, Plus, Trash2 } from 'lucide-react-native';
 import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
@@ -11,10 +10,10 @@ import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
-import { ocrWidth } from '../../../src/cropMath';
+import { ReceiptCropper, type Picked } from '../../../src/components/ReceiptCropper';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
-type Step = 'pick' | 'camera' | 'reading' | 'review';
+type Step = 'pick' | 'camera' | 'crop' | 'reading' | 'review';
 /** Each row gets a stable key so deleting one row never shifts another row's inputs. */
 type Row = ParsedItem & { key: string; priceText: string };
 type Review = Omit<ParsedReceipt, 'items'> & { items: Row[] };
@@ -28,6 +27,7 @@ export default function ScanScreen() {
   const [uri, setUri] = useState<string | null>(null);
   const [parsed, setParsed] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
   if (!bill) return null;
 
   const read = async (shot: Captured) => {
@@ -43,7 +43,7 @@ export default function ScanScreen() {
     }
   };
 
-  /** From the photo library: no frame to crop to, but the same OCR-friendly size. */
+  /** From the photo library: no guide frame, so the user frames the receipt on the crop screen. */
   const pickLibrary = async () => {
     setError(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -52,18 +52,10 @@ export default function ScanScreen() {
       return setError('ต้องอนุญาตให้เข้าคลังรูปก่อนน้า');
     }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (res.canceled || !res.assets?.length) return setStep('pick');
-    const asset = res.assets[0];
-    try {
-      const ctx = ImageManipulator.manipulate(asset.uri);
-      ctx.resize({ width: ocrWidth(asset.width) });
-      const saved = await (await ctx.renderAsync()).saveAsync({ base64: true, compress: 0.85, format: SaveFormat.JPEG });
-      if (!saved.base64) throw new Error('อ่านไฟล์รูปไม่ได้ ลองเลือกใหม่อีกครั้ง');
-      await read({ base64: saved.base64, uri: saved.uri });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setStep('pick');
-    }
+    if (res.canceled || !res.assets?.length) return setStep((s) => (s === 'camera' ? 'camera' : 'pick'));
+    const a = res.assets[0];
+    setPicked({ uri: a.uri, width: a.width, height: a.height });
+    setStep('crop');
   };
 
   const patchItem = (key: string, p: Partial<Row>, field?: ParsedItem['uncertain'][number]) =>
@@ -107,6 +99,9 @@ export default function ScanScreen() {
           ? `อ่านไม่ได้: ${error}`
           : 'วางใบเสร็จบนพื้นเรียบ แสงพอ ไม่เอียงนะคะ';
 
+  if (step === 'crop' && picked) {
+    return <ReceiptCropper photo={picked} onDone={read} onCancel={() => setStep('pick')} />;
+  }
   if (step === 'camera') {
     return <ReceiptCamera onCapture={read} onLibrary={pickLibrary} onCancel={() => setStep('pick')} />;
   }

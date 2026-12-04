@@ -28,3 +28,35 @@ export function frameToPhotoRect(view: { width: number; height: number }, frame:
 export function ocrWidth(width: number): number {
   return Math.max(1200, Math.min(1800, width));
 }
+
+/** An image drawn with resizeMode "contain" inside a box: where it sits and how much it is scaled. */
+export function containBox(box: { width: number; height: number }, image: { width: number; height: number }) {
+  const scale = Math.min(box.width / image.width, box.height / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  return { x: (box.width - width) / 2, y: (box.height - height) / 2, width, height, scale };
+}
+
+/** A rectangle drawn over the shown image (relative to the image's top-left) → photo pixels. */
+export function shownRectToPhoto(rect: Rect, scale: number, photo: { width: number; height: number }): Rect {
+  const x = Math.max(0, Math.round(rect.x / scale));
+  const y = Math.max(0, Math.round(rect.y / scale));
+  return {
+    x,
+    y,
+    width: Math.min(photo.width - x, Math.round(rect.width / scale)),
+    height: Math.min(photo.height - y, Math.round(rect.height / scale)),
+  };
+}
+
+/** Keep a crop rectangle inside the image and not smaller than `min` on either side. */
+export function clampRect(r: Rect, bounds: { width: number; height: number }, min = 60): Rect {
+  const width = Math.max(min, Math.min(r.width, bounds.width));
+  const height = Math.max(min, Math.min(r.height, bounds.height));
+  return {
+    x: Math.max(0, Math.min(r.x, bounds.width - width)),
+    y: Math.max(0, Math.min(r.y, bounds.height - height)),
+    width,
+    height,
+  };
+}
