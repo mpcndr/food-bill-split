@@ -196,7 +196,7 @@ export default function ScanScreen() {
               <Card tone="soft" style={{ gap: 6 }}>
                 {parsed.currency && parsed.currency !== (bill.currency?.code ?? 'THB') ? (
                   <T style={{ fontSize: 13, color: C.accentInk }}>
-                    ใบนี้ดูเหมือนเป็นเงิน{currencyInfo(parsed.currency).name} ใช่ไหม เลือกให้ถูกแล้วหนูคิดเป็นบาทให้ตอนสรุปยอด
+                    ใบนี้ดูเหมือนเป็นเงิน{currencyInfo(parsed.currency).name} ใช่ไหม
                   </T>
                 ) : null}
                 <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} />
@@ -258,10 +258,10 @@ export default function ScanScreen() {
               <View style={{ backgroundColor: Math.abs(gap) < 0.01 ? C.soft : C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: Math.abs(gap) < 0.01 ? C.ink : C.accentInk, fontSize: 14 }}>
                   {Math.abs(gap) < 0.01
-                    ? `รวมรายการ ${fmt(itemsSum)} ตรงกับใบเสร็จแล้ว`
+                    ? `รวม ${fmt(itemsSum)} ตรงกับใบเสร็จ`
                     : gap > 0
-                      ? `รวมรายการ ${fmt(itemsSum)} ยังขาดอีก ${fmt(gap)} บาท น่าจะมีรายการที่หนูอ่านไม่เจอ`
-                      : `รวมรายการ ${fmt(itemsSum)} เกินใบเสร็จ ${fmt(-gap)} บาท เช็กรายการที่ไม่ใช่อาหารหน่อยน้า`}
+                      ? `ขาดอีก ${fmt(gap)} น่าจะมีรายการที่หนูอ่านไม่เจอ`
+                      : `เกินใบเสร็จ ${fmt(-gap)} เช็กรายการที่ไม่ใช่อาหาร`}
                 </T>
               </View>
             )}

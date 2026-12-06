@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, MessageSquareText, QrCode } from 'lucide-react-native';
-import { computeSplit, currencyInfo, isForeign, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
+import { computeSplit, currencyInfo, formatPromptPayId, isForeign, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, Pill, T } from '../../../src/components/ui';
 import { Companion, type BubbleAction, type Mood } from '../../../src/components/Companion';
@@ -27,6 +27,7 @@ export default function SummaryScreen() {
   const [custom, setCustom] = useState<string | null>(null);
   const [leveled, setLeveled] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [editPay, setEditPay] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
   const card = useRef<any>(null);
   // In baht: a foreign-currency bill is converted per person here, so tips, the LINE text and the
@@ -202,32 +203,36 @@ export default function SummaryScreen() {
               </View>
             ))}
 
-        <Card style={{ gap: 6 }}>
-          <T style={{ fontWeight: '600' }}>รับเงินเข้าพร้อมเพย์ของฉัน</T>
-          <TextInput
-            value={store.payout}
-            onChangeText={(t) => store.setPayout(t.replace(/[^\d-]/g, ''))}
-            keyboardType="number-pad"
-            placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
-            placeholderTextColor={C.muted}
-            accessibilityLabel="พร้อมเพย์สำหรับรับเงิน"
-            style={{ backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
-          />
-          <T style={{ color: store.payout && !promptpay ? C.accentInk : C.muted, fontSize: 12 }}>
-            {store.payout && !promptpay
-              ? 'ใส่เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก'
-              : me
-                ? `QR ของทุกคนจะจ่ายเข้าพร้อมเพย์นี้ ไม่มี QR ของ ${me.name} เพราะเป็นคนออกเงิน`
-                : 'QR ของทุกคนจะจ่ายเข้าพร้อมเพย์นี้ กด "นี่คือฉัน" ที่การ์ดของตัวเองเพื่อไม่ต้องมี QR ของเรา'}
-          </T>
-        </Card>
+        {promptpay && !editPay ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="แก้พร้อมเพย์ที่รับเงิน" onPress={() => setEditPay(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, minHeight: 44 }}>
+            <T style={{ flex: 1, fontSize: 14 }}>
+              รับเงินเข้าพร้อมเพย์ <T style={{ fontWeight: '600', fontSize: 14 }}>{formatPromptPayId(promptpay)}</T>
+            </T>
+            <T style={{ color: C.accentInk, fontSize: 14 }}>แก้</T>
+          </Pressable>
+        ) : (
+          <Card style={{ gap: 6 }}>
+            <T style={{ fontWeight: '600' }}>รับเงินเข้าพร้อมเพย์ของฉัน</T>
+            <TextInput
+              value={store.payout}
+              onChangeText={(t) => store.setPayout(t.replace(/[^\d-]/g, ''))}
+              onBlur={() => promptpay && setEditPay(false)}
+              keyboardType="number-pad"
+              placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
+              placeholderTextColor={C.muted}
+              accessibilityLabel="พร้อมเพย์สำหรับรับเงิน"
+              style={{ backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
+            />
+            {store.payout && !promptpay ? <T style={{ color: C.accentInk, fontSize: 12 }}>ใส่เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก</T> : null}
+          </Card>
+        )}
 
         <Card tone="pink" style={{ gap: 2 }}>
           <T style={{ fontWeight: '600' }}>ปัดเศษ ให้น้องมอมๆ (ไม่บังคับ)</T>
           <T style={{ color: C.muted, fontSize: 12 }}>
             {tip.totalTip > 0
               ? `${tip.rows.filter((r) => r.tip > 0).length} คนปัดให้แล้ว, น้องได้ ${fmt(tip.totalTip)} ฿`
-              : 'ใครอยากปัด แตะปุ่มที่การ์ดของตัวเอง ปัดขึ้นเป็นหลักสิบให้น้อง'}
+              : 'แตะที่การ์ดของตัวเอง ปัดขึ้นเป็นหลักสิบ'}
           </T>
         </Card>
 
@@ -245,7 +250,7 @@ export default function SummaryScreen() {
                   </T>
                 </View>
                 <T style={{ fontSize: 22, fontWeight: '600' }}>{on ? fmtShort(t.pay) : fmt(p.total)} ฿</T>
-                <T style={{ color: C.muted, fontSize: 11 }}>{on ? (t.tip > 0 ? `ยอดจริง ${fmt(p.total)}, ให้น้อง ${fmt(t.tip)}` : 'ลงตัวพอดี น้องอด') : 'ยอดจริง'}</T>
+                {on ? <T style={{ color: C.muted, fontSize: 11 }}>{t.tip > 0 ? `ยอดจริง ${fmt(p.total)}, ให้น้อง ${fmt(t.tip)}` : 'ลงตัวพอดี น้องอด'}</T> : null}
                 {!perms?.people[p.personId]?.tip ? (
                   perms?.people[p.personId]?.claim ? (
                     <Pressable accessibilityRole="button" onPress={() => claim(p.personId)} style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>

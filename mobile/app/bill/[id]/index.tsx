@@ -45,13 +45,13 @@ export default function BillScreen() {
 
   const chargeText = bill.charges.length
     ? bill.charges.map((c) => `${c.kind === 'service' ? 'SC' : c.kind === 'vat' ? 'VAT' : c.label}${c.rate ? ` ${c.rate}%` : ''}`).join(', ')
-    : 'ยังไม่มี แตะเพื่อคิด SC / VAT';
+    : 'ไม่มี';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header
         title={bill.title || 'บิลใหม่'}
-        subtitle={[bill.restaurant, bill.date, bill.people.length ? `${bill.people.length} คน` : ''].filter(Boolean).join(', ')}
+        subtitle={bill.people.length ? `${bill.people.length} คน` : undefined}
         right={
           perms?.bill.delete ? (
             <IconButton label="ลบบิลนี้" onPress={() => go('delete')} bg={C.surface}>
@@ -180,17 +180,11 @@ export default function BillScreen() {
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable accessibilityRole="button" onPress={() => go('scan')} style={{ flex: 1, backgroundColor: C.ink, borderRadius: R.lg, padding: 16, minHeight: 110, justifyContent: 'space-between' }}>
                 <Camera size={24} color={C.bg} />
-                <View>
-                  <T style={{ color: C.bg, fontWeight: '600' }}>สแกนใบเสร็จ</T>
-                  <T style={{ color: C.bg, opacity: 0.8, fontSize: 12 }}>เร็วสุด แนะนำ</T>
-                </View>
+                <T style={{ color: C.bg, fontWeight: '600' }}>สแกนใบเสร็จ</T>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => go('item')} style={[{ flex: 1, backgroundColor: C.surface, borderRadius: R.lg, padding: 16, minHeight: 110, justifyContent: 'space-between' }, shadow]}>
                 <Pencil size={24} color={C.ink} />
-                <View>
-                  <T style={{ fontWeight: '600' }}>กรอกเอง</T>
-                  <T style={{ color: C.muted, fontSize: 12 }}>ทีละรายการ</T>
-                </View>
+                <T style={{ fontWeight: '600' }}>กรอกเอง</T>
               </Pressable>
             </View>
           ) : (
@@ -237,9 +231,6 @@ export default function BillScreen() {
               );
             })
           )}
-          {bill.items.some((it) => perms?.items[it.id]?.delete) && (
-            <T style={{ fontSize: 12, color: C.muted, textAlign: 'center' }}>ปัดรายการไปทางซ้ายเพื่อลบ</T>
-          )}
           {bill.items.length > 0 && (
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button kind="dashed" style={{ flex: 1 }} label="เพิ่มรายการ" icon={<Plus size={18} color={C.ink} />} onPress={() => go('item')} />
@@ -253,9 +244,6 @@ export default function BillScreen() {
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
         <Button style={{ flex: 1 }} label={ready ? 'ดูว่าใครจ่ายเท่าไหร่' : 'ใส่คนกับรายการก่อน'} disabled={!ready} onPress={() => go('summary')} />
-        <IconButton label="สแกนใบเสร็จ" onPress={() => go('scan')} size={56} bg={C.ink}>
-          <Camera size={24} color={C.bg} />
-        </IconButton>
       </View>
     </SafeAreaView>
   );
