@@ -453,3 +453,31 @@ test('receipt words keep a badly read receipt from being called "not a receipt"'
 }`);
   assert.equal(code.notReceipt, true);
 });
+
+test('PromptPay QR payload', async () => {
+  const { promptPayPayload, crc16, normalizePromptPayId, formatPromptPayId } = await import('../src/index.ts');
+  assert.equal(crc16('123456789'), '29B1');
+  assert.equal(normalizePromptPayId('081-234-5678'), '0812345678');
+  assert.equal(normalizePromptPayId('12345'), null);
+  assert.equal(formatPromptPayId('0812345678'), '081-234-5678');
+  const p = promptPayPayload('081-234-5678', 245.5)!;
+  assert.ok(p.startsWith('000201010212'));
+  assert.ok(p.includes('0016A000000677010111' + '01130066812345678'));
+  assert.ok(p.includes('5303764') && p.includes('5406245.50') && p.includes('5802TH'));
+  assert.equal(p.slice(-4), crc16(p.slice(0, -4)));
+  const id = promptPayPayload('1234567890123')!;
+  assert.ok(id.startsWith('000201010211') && id.includes('02131234567890123') && !id.includes('54'+'0'));
+  assert.equal(promptPayPayload('abc', 10), null);
+});
+
+test('bill date-time', async () => {
+  const { parseDateTime, formatDateTime, joinDateTime } = await import('../src/index.ts');
+  assert.equal(formatDateTime(parseDateTime('06/12/2026 15:18')!), '06/12/2026 15:18');
+  assert.equal(formatDateTime(parseDateTime('6.12.2569 9:05')!), '06/12/2026 09:05');
+  assert.equal(formatDateTime(parseDateTime('06-12-69')!), '06/12/2026 00:00');
+  assert.equal(parseDateTime('31/02/2026'), null);
+  assert.equal(joinDateTime('06/12/2026', '15:18'), '06/12/2026 15:18');
+  assert.equal(joinDateTime('06/12/2026', null), '06/12/2026');
+  assert.equal(joinDateTime('06/12/2026 15:18'), '06/12/2026 15:18');
+  assert.equal(joinDateTime(null, '15:18'), '');
+});

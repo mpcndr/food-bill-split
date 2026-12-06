@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, Send } from 'lucide-react-native';
-import { computeSplit, roundUpForTip } from '@bill/shared';
+import { Check, MessageSquareText, QrCode } from 'lucide-react-native';
+import { computeSplit, normalizePromptPayId, roundUpForTip } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, Pill, T } from '../../../src/components/ui';
 import { Companion, type BubbleAction, type Mood } from '../../../src/components/Companion';
+import { PayCard } from '../../../src/components/PayCard';
 import { canBeg, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, levelFor } from '../../../src/companion';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
 
@@ -23,6 +26,8 @@ export default function SummaryScreen() {
   const [amount, setAmount] = useState<number>(DONATE_DEFAULT);
   const [custom, setCustom] = useState<string | null>(null);
   const [leveled, setLeveled] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const card = useRef<View>(null);
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
   if (!bill || !split) return null;
 
@@ -50,15 +55,45 @@ export default function SummaryScreen() {
       ...split.people.map((p) => {
         const t = tipById.get(p.personId)!;
         return t.tip > 0
-          ? `• ${name(p.personId)}: ${fmt(t.pay)} ฿ (ยอดจริง ${fmt(p.total)} + ให้น้องม่อมๆ ${fmt(t.tip)})`
+          ? `• ${name(p.personId)}: ${fmt(t.pay)} ฿ (ยอดจริง ${fmt(p.total)} + ให้น้องมอมๆ ${fmt(t.tip)})`
           : `• ${name(p.personId)}: ${fmt(p.total)} ฿`;
       }),
       `รวม ${fmt(split.grandTotal)} ฿`,
     ];
     await Share.share({ message: lines.join('\n') }).catch(() => undefined);
+    afterShare();
+  };
+
+  const afterShare = () => {
     if (store.companion === 'normal' && canBeg(store.lastBeg, store.lastDonate)) {
       store.markBeg();
       setPhase('beg');
+    }
+  };
+
+  // คนที่ออกเงินไปก่อน = คนที่กด "นี่คือฉัน" บนเครื่องนี้ ไม่ต้องมี QR ของตัวเอง
+  const me = bill.people.find((p) => p.userId && p.userId === perms?.userId);
+  const promptpay = normalizePromptPayId(store.payout);
+  const payRows = split.people.filter((p) => p.personId !== me?.id && p.total > 0).map((p) => ({ name: name(p.personId), amount: p.total }));
+
+  const shareQr = async () => {
+    if (!promptpay) {
+      Alert.alert('ใส่พร้อมเพย์ก่อนน้า', 'ใส่เบอร์หรือเลขบัตรที่ผูกพร้อมเพย์ไว้ เพื่อนจะสแกนจ่ายเข้าบัญชีนี้', [
+        { text: 'ส่งเป็นข้อความแทน', onPress: shareText },
+        { text: 'โอเค', style: 'cancel' },
+      ]);
+      return;
+    }
+    if (!(await Sharing.isAvailableAsync())) return shareText();
+    setSharing(true);
+    try {
+      const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'ส่งยอดเข้าไลน์กลุ่ม' });
+      afterShare();
+    } catch {
+      Alert.alert('สร้างรูป QR ไม่ได้', 'ลองส่งเป็นข้อความแทนนะ', [{ text: 'ส่งเป็นข้อความ', onPress: shareText }, { text: 'ปิด', style: 'cancel' }]);
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -66,8 +101,14 @@ export default function SummaryScreen() {
     if (!amount) return;
     const before = levelFor(store.wealth).name;
     store.addWealth(amount);
-    setLeveled(levelFor(store.wealth + amount).name !== before);
+    const up = levelFor(store.wealth + amount).name !== before;
+    setLeveled(up);
     setPhase('thanks');
+    // โชว์ขอบคุณ (หรือชุดใหม่) แป๊บนึง แล้วพากลับหน้าแรก
+    setTimeout(() => {
+      store.setFlash(up ? `เย้! ตอนนี้หนู${levelFor(store.wealth + amount).does}แล้ว\nขอบคุณที่ใช้บริการหนูนะค้า` : 'ขอบคุณที่ใช้บริการหนูนะค้า~');
+      router.dismissAll();
+    }, 1800);
   };
 
   const next = levelFor(store.wealth + amount);
@@ -135,8 +176,28 @@ export default function SummaryScreen() {
               </View>
             ))}
 
+        <Card style={{ gap: 6 }}>
+          <T style={{ fontWeight: '600' }}>รับเงินเข้าพร้อมเพย์ของฉัน</T>
+          <TextInput
+            value={store.payout}
+            onChangeText={(t) => store.setPayout(t.replace(/[^\d-]/g, ''))}
+            keyboardType="number-pad"
+            placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
+            placeholderTextColor={C.muted}
+            accessibilityLabel="พร้อมเพย์สำหรับรับเงิน"
+            style={{ backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
+          />
+          <T style={{ color: store.payout && !promptpay ? C.accentInk : C.muted, fontSize: 12 }}>
+            {store.payout && !promptpay
+              ? 'ใส่เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก'
+              : me
+                ? `QR ของทุกคนจะจ่ายเข้าพร้อมเพย์นี้ ไม่มี QR ของ ${me.name} เพราะเป็นคนออกเงิน`
+                : 'QR ของทุกคนจะจ่ายเข้าพร้อมเพย์นี้ กด "นี่คือฉัน" ที่การ์ดของตัวเองเพื่อไม่ต้องมี QR ของเรา'}
+          </T>
+        </Card>
+
         <Card tone="pink" style={{ gap: 2 }}>
-          <T style={{ fontWeight: '600' }}>ปัดเศษ ให้น้องม่อมๆ (ไม่บังคับ)</T>
+          <T style={{ fontWeight: '600' }}>ปัดเศษ ให้น้องมอมๆ (ไม่บังคับ)</T>
           <T style={{ color: C.muted, fontSize: 12 }}>
             {tip.totalTip > 0
               ? `${tip.rows.filter((r) => r.tip > 0).length} คนปัดให้แล้ว, น้องได้ ${fmt(tip.totalTip)} ฿`
@@ -248,8 +309,24 @@ export default function SummaryScreen() {
         ) : null}
       </Companion>
 
-      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, gap: 10 }}>
-        <Button label="ส่งยอดเข้าไลน์กลุ่ม" icon={<Send size={20} color={C.ink} />} onPress={shareText} />
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
+        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} onPress={shareText} />
+        <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing} onPress={shareQr} />
+      </View>
+
+      {/* รูปที่จะส่ง วาดไว้นอกจอ */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>
+        {promptpay ? (
+          <PayCard
+            ref={card}
+            title={bill.title || bill.restaurant || 'หารค่าอาหาร'}
+            when={[bill.restaurant && bill.title ? bill.restaurant : '', bill.date].filter(Boolean).join(', ')}
+            promptpay={promptpay}
+            payee={me?.name ?? null}
+            rows={payRows}
+            total={split.grandTotal}
+          />
+        ) : null}
       </View>
     </SafeAreaView>
   );

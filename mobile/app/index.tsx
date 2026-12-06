@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +15,12 @@ export default function Home() {
   const store = useStore();
   const bills = sortedBills(store.bills);
   const level = levelFor(store.wealth).name;
+  // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ
+  useEffect(() => {
+    if (!store.flash) return;
+    const t = setTimeout(() => store.setFlash(null), 6000);
+    return () => clearTimeout(t);
+  }, [store.flash]);
 
   const newBill = (then?: 'scan') => {
     const b = store.createBill();
@@ -34,7 +41,7 @@ export default function Home() {
           </View>
           <Card style={{ alignItems: 'center', gap: 10, padding: 20 }}>
             <CompanionBody mood="hero" size={120} />
-            <T style={{ fontSize: 18, fontWeight: '600' }}>หนูชื่อ “น้องม่อมๆ” ค่ะ</T>
+            <T style={{ fontSize: 18, fontWeight: '600' }}>หนูชื่อ “มอมๆ” ค่ะ</T>
             <T style={{ color: C.muted, textAlign: 'center' }}>ถ่ายรูปใบเสร็จมา เดี๋ยวหนูอ่านให้ แล้วช่วยหารให้ทุกคนจ่ายเท่าที่กินจริง</T>
           </Card>
           {['ใส่ชื่อเพื่อนที่มากินด้วยกัน', 'สแกนใบเสร็จ หรือกรอกรายการเอง', 'แตะว่าใครกินอะไร แล้วส่งยอดเข้าไลน์'].map((s, i) => (
@@ -126,10 +133,10 @@ export default function Home() {
       </ScrollView>
       {store.companion === 'hidden' ? (
         <Pressable accessibilityRole="button" onPress={() => store.setCompanion('normal')} style={{ position: 'absolute', right: 16, bottom: 24, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.accentSoft, justifyContent: 'center' }}>
-          <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกน้องม่อมๆ กลับมา</T>
+          <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกน้องมอมๆ กลับมา</T>
         </Pressable>
       ) : null}
-      <Companion bottom={24} level={level} mood="idle" say="วันนี้กินอะไรมา~ สแกนใบเสร็จให้หนูดูหน่อย" />
+      <Companion bottom={24} level={level} mood={store.flash ? 'cheer' : 'idle'} say={store.flash ?? 'วันนี้กินอะไรมา~ สแกนใบเสร็จให้หนูดูหน่อย'} />
     </SafeAreaView>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * น้องม่อมๆ companion: อยู่มุมขวาล่างทุกหน้า สูง 64 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
+ * น้องมอมๆ companion: อยู่มุมขวาล่างทุกหน้า สูง 84 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
  * - บับเบิลหายเองใน 4 วินาที ยกเว้นตอนที่มีปุ่มให้ตอบ (ขอโดเนท)
  * - แตะน้องเพื่อเรียกบับเบิลกลับมา กดค้างเพื่อตั้งค่า "ให้น้องเงียบ" หรือ "ซ่อนน้อง"
  * - ท่าว่าง ๆ ใช้ชุดตามระดับความรวย ส่วนอารมณ์อื่นใช้ภาพอารมณ์ของน้อง
@@ -13,8 +13,10 @@ import { T } from './ui';
 
 export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'giveup' | 'levelup';
 
-export const MASCOT_NAME = 'น้องม่อมๆ';
+export const MASCOT_NAME = 'น้องมอมๆ';
 const BUBBLE_MS = 4000;
+/** ความสูงตัวน้องที่มุมจอ ชุดตามระดับความรวยต้องเห็นชัด */
+const SIZE = 84;
 
 const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   hero: require('../../assets/mascot/main.png'),
@@ -107,6 +109,18 @@ export function CompanionBody({ mood, level, size = 64 }: { mood: Mood; level?: 
   );
 }
 
+/** น้องในหน้า (ไม่ลอย): ตัวน้องไม่มีพื้นหลัง คำพูดอยู่ในบับเบิลข้าง ๆ */
+export function CompanionNote({ mood, say, tone }: { mood: Mood; say: string; tone?: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <CompanionBody mood={mood} size={72} />
+      <View style={[styles.note]}>
+        <T style={{ fontSize: 13, color: tone ?? C.ink }}>{say}</T>
+      </View>
+    </View>
+  );
+}
+
 export interface BubbleAction {
   label: string;
   onPress: () => void;
@@ -160,7 +174,7 @@ export function Companion({
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {say && open ? (
-        <View style={[styles.bubble, { bottom: bottom + 4 }]} accessibilityLiveRegion="polite">
+        <View style={[styles.bubble, { bottom: bottom + 4, right: 16 + SIZE * 1.3 }]} accessibilityLiveRegion="polite">
           <T style={{ fontSize: 14 }}>{say}</T>
           {children}
           {actions?.length ? (
@@ -186,7 +200,7 @@ export function Companion({
         onLongPress={settings}
         style={[styles.anchor, { bottom }]}
       >
-        <CompanionBody mood={mood} level={level} />
+        <CompanionBody mood={mood} level={level} size={SIZE} />
       </Pressable>
     </View>
   );
@@ -194,9 +208,9 @@ export function Companion({
 
 const styles = StyleSheet.create({
   anchor: { position: 'absolute', right: 12 },
+  note: { flex: 1, backgroundColor: C.surface, borderRadius: 16, borderBottomLeftRadius: 6, paddingHorizontal: 12, paddingVertical: 10 },
   bubble: {
     position: 'absolute',
-    right: 100,
     maxWidth: 240,
     backgroundColor: C.surface,
     borderRadius: 18,

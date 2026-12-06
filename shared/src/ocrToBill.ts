@@ -1,3 +1,4 @@
+import { joinDateTime } from './datetime.ts';
 import type { Bill, Charge } from './types.ts';
 import { receiptCheck, type ParsedReceipt } from './receiptParser.ts';
 import { round2 } from './money.ts';
@@ -49,7 +50,8 @@ export function addParsedReceipt(bill: Bill, parsed: ParsedReceipt): Bill {
   return {
     ...bill,
     restaurant: bill.restaurant || parsed.restaurant || '',
-    date: bill.date || parsed.date || '',
+    // The receipt's date and time win over the default "now" of a bill that has nothing in it yet.
+    date: (bill.items.length === 0 ? joinDateTime(parsed.date, parsed.time) : '') || bill.date || joinDateTime(parsed.date, parsed.time),
     receipts,
     items: [...bill.items, ...items],
     charges: [...bill.charges, ...charges],

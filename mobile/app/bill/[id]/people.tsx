@@ -5,7 +5,7 @@ import { X } from 'lucide-react-native';
 import { newPerson, type Bill } from '@bill/shared';
 import { notAllowed, sortedBills, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, T } from '../../../src/components/ui';
-import { CompanionBody } from '../../../src/components/Companion';
+import { CompanionNote } from '../../../src/components/Companion';
 import { C, R, shadow } from '../../../src/theme';
 
 /** แก๊งเดิม: ชุดรายชื่อจากบิลก่อน ๆ (ไม่ซ้ำกัน) */
@@ -108,10 +108,7 @@ export default function PeopleSheet() {
           </View>
         </View>
       )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
-        <CompanionBody mood={n >= 6 ? 'cheer' : 'idle'} size={44} />
-        <T style={{ flex: 1, fontSize: 13 }}>{say}</T>
-      </View>
+      <CompanionNote mood={n >= 6 ? 'cheer' : 'idle'} say={say} />
       <Button label="เรียบร้อย" onPress={() => router.back()} />
     </ScrollView>
   );

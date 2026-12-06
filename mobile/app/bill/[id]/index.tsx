@@ -7,6 +7,7 @@ import { computeSplit, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
+import { DateTimeField } from '../../../src/components/DateTimeField';
 import { SwipeRow } from '../../../src/components/SwipeRow';
 import { levelFor } from '../../../src/companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
@@ -83,8 +84,8 @@ export default function BillScreen() {
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={bill.restaurant} onChangeText={(t) => update((b) => ({ ...b, restaurant: t }))} placeholder="ร้าน" placeholderTextColor={C.muted} accessibilityLabel="ร้าน" style={{ flex: 1, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
-            <TextInput value={bill.date} onChangeText={(t) => update((b) => ({ ...b, date: t }))} placeholder="วันที่" placeholderTextColor={C.muted} accessibilityLabel="วันที่" style={{ width: 110, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
           </View>
+          <DateTimeField value={bill.date} onChange={(v) => update((b) => ({ ...b, date: v }))} />
         </Card>
 
         {bill.items.length > 0 && (

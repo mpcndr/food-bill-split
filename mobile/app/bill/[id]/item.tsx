@@ -5,7 +5,7 @@ import { Trash2 } from 'lucide-react-native';
 import { newItem, type BillItem } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, Field, IconButton, MoneyField, Stepper, T } from '../../../src/components/ui';
-import { CompanionBody, type Mood } from '../../../src/components/Companion';
+import { CompanionNote, type Mood } from '../../../src/components/Companion';
 import { C, R } from '../../../src/theme';
 
 export default function ItemSheet() {
@@ -124,14 +124,19 @@ export default function ItemSheet() {
           </View>
         </View>
       )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
-        <CompanionBody mood={mood} size={44} />
-        <T style={{ flex: 1, fontSize: 13 }}>{say}</T>
-      </View>
+      <CompanionNote mood={mood} say={say} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!existing && <Button kind="secondary" label="+ เพิ่มอีก" style={{ width: 120 }} onPress={() => save(true)} />}
         <Button label="บันทึก" style={{ flex: 1 }} onPress={() => save(false)} />
       </View>
+      {existing ? (
+        <Button
+          kind="secondary"
+          label="ลบรายการนี้"
+          icon={<Trash2 size={18} />}
+          onPress={perms?.items[existing.id]?.delete ? remove : () => notAllowed(perms, 'ลบรายการนี้ (ลบได้เฉพาะคนที่เพิ่ม)')}
+        />
+      ) : null}
     </ScrollView>
   );
 }

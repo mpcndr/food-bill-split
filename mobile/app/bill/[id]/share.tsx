@@ -3,7 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, IconButton, Stepper, T } from '../../../src/components/ui';
-import { CompanionBody } from '../../../src/components/Companion';
+import { CompanionNote } from '../../../src/components/Companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function ShareSheet() {
@@ -80,10 +80,7 @@ export default function ShareSheet() {
           </View>
         );
       })}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
-        <CompanionBody mood={!total || over ? 'worry' : 'cheer'} size={44} />
-        <T style={{ flex: 1, fontSize: 13, color: !total || over ? C.accentInk : C.ink }}>{say}</T>
-      </View>
+      <CompanionNote mood={!total || over ? 'worry' : 'cheer'} say={say} tone={!total || over ? C.accentInk : C.ink} />
       <Button label="เรียบร้อย" onPress={() => router.back()} />
     </ScrollView>
   );

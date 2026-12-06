@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { emptyBill, type Bill, type BillPermissions } from '@bill/shared';
+import { emptyBill, formatDateTime, type Bill, type BillPermissions } from '@bill/shared';
 import { ApiError, billsApi } from './api';
 
 const KEY = 'khotan:v1';
 
 interface Persisted {
   bills: Record<string, Bill>;
-  /** ยอดโดเนทสะสมให้น้องม่อมๆ (บาท) — ใช้คำนวณระดับความรวย */
+  /** ยอดโดเนทสะสมให้น้องมอมๆ (บาท) — ใช้คำนวณระดับความรวย */
   wealth: number;
   /** เวลาที่น้องขอโดเนทครั้งล่าสุด (ms) */
   lastBeg: number;
@@ -16,13 +16,15 @@ interface Persisted {
   lastDonate: number;
   /** normal = คุยได้, quiet = ไม่พูดเองและไม่ขอโดเนท (แตะแล้วค่อยพูด), hidden = ซ่อนน้อง */
   companion: CompanionMode;
+  /** พร้อมเพย์ของเราไว้รับเงินจากเพื่อน (เบอร์ / เลขบัตร) ใส่ใน QR ตอนส่งยอดเข้าไลน์ */
+  payout: string;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
   onboarded: boolean;
 }
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', onboarded: false };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', payout: '', onboarded: false };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -38,6 +40,10 @@ interface Store extends Persisted {
   addWealth: (amount: number) => void;
   markBeg: () => void;
   setCompanion: (mode: CompanionMode) => void;
+  setPayout: (id: string) => void;
+  /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
+  flash: string | null;
+  setFlash: (say: string | null) => void;
   setOnboarded: () => void;
 }
 
@@ -49,6 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loaded = useRef(false);
   const [perms, setPerms] = useState<Store['perms']>({});
   const [syncError, setSyncError] = useState<Store['syncError']>({});
+  const [flash, setFlash] = useState<string | null>(null);
   const billsRef = useRef<Record<string, Bill>>({});
   billsRef.current = state.bills;
   /** Local edit counter per bill: a server reply only replaces the bill if nothing changed since it was sent. */
@@ -112,7 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   const createBill = useCallback(() => {
-    const b: Bill = { ...emptyBill(), people: [], title: '' };
+    const b: Bill = { ...emptyBill(), people: [], title: '', date: formatDateTime(new Date()) };
     setState((s) => ({ ...s, bills: { ...s.bills, [b.id]: b } }));
     billsRef.current = { ...billsRef.current, [b.id]: b };
     scheduleSync(b.id, 0);
@@ -162,9 +169,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addWealth: (amount) => setState((s) => ({ ...s, wealth: s.wealth + amount, lastDonate: Date.now() })),
       markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
       setCompanion: (companion) => setState((s) => ({ ...s, companion })),
+      setPayout: (payout) => setState((s) => ({ ...s, payout })),
+      flash,
+      setFlash,
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
     }),
-    [state, ready, perms, syncError, syncNow, createBill, updateBill, deleteBill],
+    [state, ready, perms, syncError, flash, syncNow, createBill, updateBill, deleteBill],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

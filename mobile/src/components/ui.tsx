@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, Minus, Plus } from 'lucide-react-native';
@@ -70,7 +70,7 @@ export function Button({
         style,
       ]}
     >
-      {icon}
+      {isValidElement<{ color?: string }>(icon) ? cloneElement(icon, { color: fg }) : icon}
       <T style={[styles.btnText, { color: fg }, kind === 'primary' && { fontSize: 17, fontWeight: '600' }]}>{label}</T>
     </Pressable>
   );
