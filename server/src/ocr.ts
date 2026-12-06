@@ -94,7 +94,7 @@ export function recognize(image: Buffer, mode: OcrResult['mode'] = 'column'): Pr
 function score(r: ParsedReceipt): number {
   if (r.notReceipt) return -1;
   const priced = r.items.filter((i) => (i.lineTotal ?? 0) > 0).length;
-  const adds = r.total.value !== null && Math.abs(receiptCheck(r).gap) < 0.01 ? 5 : 0;
+  const adds = r.total.value !== null && Math.abs(receiptCheck(r).gap ?? 1) < 0.01 ? 5 : 0;
   return priced + adds;
 }
 
@@ -106,7 +106,7 @@ export async function readReceipt(image: Buffer): Promise<{ ocr: OcrResult; pars
   const first = await recognize(image, 'column');
   const firstParsed = parseReceiptText(first.lines);
   const unpriced = firstParsed.items.filter((i) => !i.lineTotal).length;
-  const good = !firstParsed.notReceipt && firstParsed.total.value !== null && unpriced === 0 && Math.abs(receiptCheck(firstParsed).gap) < 0.01;
+  const good = !firstParsed.notReceipt && firstParsed.total.value !== null && unpriced === 0 && Math.abs(receiptCheck(firstParsed).gap ?? 1) < 0.01;
   if (good) return { ocr: first, parsed: firstParsed };
   const second = await recognize(image, 'sparse');
   const secondParsed = parseReceiptText(second.lines);
