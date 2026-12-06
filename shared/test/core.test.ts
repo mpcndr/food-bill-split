@@ -434,3 +434,22 @@ test('AK Sushi: every item printed "1 x name price" is its own item, not an opti
   const n = parseReceiptText(noisy);
   assert.ok(n.items[3].uncertain.includes('qty'));
 });
+
+test('receipt words keep a badly read receipt from being called "not a receipt"', () => {
+  // OCR lost every price, but the paper clearly says it is a receipt
+  const r = parseReceiptText(`TAX INVOICE(ABB.)/RECEIPT
+(VAT INCLUDED)
+แคชเชียร์ : มาย
+1 x ชาเขียวเย็น
+รวมทั้งสิ้น
+เงินทอน`);
+  assert.equal(r.notReceipt, false);
+  // code that talks about receipts is still not a receipt
+  const code = parseReceiptText(`export function receiptCheck(r: ParsedReceipt) {
+  const total = r.total.value ?? 0;
+  if (total === 0) return null; // รวมทั้งสิ้น
+  const subtotal = items.reduce((a, b) => a + b.price, 0);
+  return { total, subtotal, receipt: true };
+}`);
+  assert.equal(code.notReceipt, true);
+});

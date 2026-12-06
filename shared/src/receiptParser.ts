@@ -136,7 +136,8 @@ function clean(text: string): string {
     .replace(/(\d{2,}) (\d{2})$/, '$1.$2');
 }
 
-export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
+/** force: the user says this is a receipt, skip the "not a receipt" check. */
+export function parseReceiptText(input: string | OcrLine[], opts: { force?: boolean } = {}): ParsedReceipt {
   const lines: OcrLine[] =
     typeof input === 'string' ? input.split(/\r?\n/).map((text) => ({ text })) : input;
 
@@ -338,7 +339,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
   });
   recoverTotal(out);
   fillFromTotal(out);
-  if (!looksLikeReceipt(out, lines)) return notAReceipt(out, lines);
+  if (!opts.force && !looksLikeReceipt(out, lines)) return notAReceipt(out, lines);
   validate(out);
   return out;
 }
@@ -571,6 +572,10 @@ function recoverTotal(r: ParsedReceipt) {
   }
 }
 
+/** Words printed on receipts and almost nowhere else. */
+const RECEIPT_WORDS =
+  /tax\s*invoice|receipt|vat\s*incl|sub\s*-?\s*total|grand\s*total|cashier|change\s*due|ใบเสร็จ|ใบกำกับภาษี|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน|รับเงิน|เงินทอน|แคชเชียร์|ภาษีมูลค่าเพิ่ม|ค่าบริการ|ขอบคุณที่ใช้บริการ/gi;
+
 /** Source code, markup, config: braces, semicolons, keywords, operators. */
 const CODE_LINE =
   /[{};]\s*$|^\s*(import|export|const|let|var|function|def|class|return|if|else|for|while|public|private|static|async|await|from|package|interface|type|#include|#define)\b|=>|===?|!==?|&&|\|\||\+=|<\/?[a-z][\w-]*[ >]|^\s*(\/\/|\/\*|\*|#)\s|\w\(.*\)\s*;?\s*$|\w+\.\w+\(/;
@@ -582,8 +587,14 @@ const CODE_LINE =
 function looksLikeReceipt(r: ParsedReceipt, lines: OcrLine[]): boolean {
   const texts = lines.map((l) => (l.text ?? '').trim()).filter(Boolean);
   if (!texts.length) return false;
+  // Words only receipts print ("TAX INVOICE", "RECEIPT", "รวมทั้งสิ้น", "เงินทอน"…). Two or more = a receipt,
+  // even when OCR lost the prices: better to show the unread lines than to say "not a receipt".
+  const marks = new Set(texts.flatMap((t) => (t.match(RECEIPT_WORDS) ?? []).map((w) => w.toLowerCase().replace(/\s+/g, ''))));
   const code = texts.filter((t) => CODE_LINE.test(t)).length;
-  if (code >= 3 && code / texts.length >= 0.2) return false;
+  // Code is never a receipt, even code about receipts. OCR noise on a real receipt can look like a few code
+  // lines ("||", "==="), so with receipt words present it takes much more code to say no.
+  if (code >= 3 && code / texts.length >= (marks.size >= 2 ? 0.4 : 0.2)) return false;
+  if (marks.size >= 2) return true;
   const decimals = texts.filter((t) => /\d[.,]\d{2}(?:\s|$)/.test(clean(t))).length;
   const hasTotal = (r.total.value ?? 0) > 0 || (r.subtotal.value ?? 0) > 0;
   if (hasTotal && r.items.length > 0) return true;

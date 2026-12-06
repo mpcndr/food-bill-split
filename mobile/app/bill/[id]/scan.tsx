@@ -181,6 +181,28 @@ export default function ScanScreen() {
                 </T>
               </View>
             )}
+            {parsed.notReceipt && (
+              <Card tone="soft" style={{ gap: 8 }}>
+                <T style={{ color: C.muted, fontSize: 13 }}>
+                  {parsed.unparsed.length ? `หนูอ่านได้ ${parsed.unparsed.length} บรรทัด แต่ไม่เจอราคาหรือยอดรวม` : 'หนูอ่านตัวหนังสือในรูปไม่ได้เลย'}
+                </T>
+                {parsed.unparsed.slice(0, 12).map((line, i) => (
+                  <T key={`${i}-${line}`} style={{ color: C.ink, fontSize: 13 }} numberOfLines={1}>
+                    {line}
+                  </T>
+                ))}
+                {parsed.unparsed.length > 0 && (
+                  <Button
+                    kind="secondary"
+                    label="นี่คือใบเสร็จนะ อ่านต่อ"
+                    onPress={() => {
+                      const r = parseReceiptText(parsed.unparsed.join('\n'), { force: true });
+                      setParsed({ ...r, items: r.items.map(toRow) });
+                    }}
+                  />
+                )}
+              </Card>
+            )}
             {!parsed.notReceipt && parsed.unparsed.length > 0 && (
               <Card tone="soft" style={{ gap: 6 }}>
                 <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก แตะ + ถ้าเป็นรายการอาหาร</T>
