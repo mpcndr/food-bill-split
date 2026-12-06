@@ -61,18 +61,26 @@ export default function SummaryScreen() {
     });
 
   const shareText = async () => {
+    // LINE shows plain text: one person per line, the amount first so it lines up, PromptPay at the end
+    const rows = split.people.map((p) => {
+      const t = tipById.get(p.personId)!;
+      const paid = me?.id === p.personId ? '  (คนออกเงิน)' : '';
+      return t.tip > 0
+        ? `💸 ${name(p.personId)}  ${fmt(t.pay)} ฿  (ปัดให้น้องมอมๆ ${fmt(t.tip)})${paid}`
+        : `💸 ${name(p.personId)}  ${fmt(p.total)} ฿${paid}`;
+    });
     const lines = [
-      `${bill.title || 'หารค่าอาหาร'}${bill.restaurant ? ` ${bill.restaurant}` : ''}${bill.date ? ` (${bill.date})` : ''}`,
-      ...split.people.map((p) => {
-        const t = tipById.get(p.personId)!;
-        return t.tip > 0
-          ? `• ${name(p.personId)}: ${fmt(t.pay)} ฿ (ยอดจริง ${fmt(p.total)} + ให้น้องมอมๆ ${fmt(t.tip)})`
-          : `• ${name(p.personId)}: ${fmt(p.total)} ฿`;
-      }),
-      `รวม ${fmt(split.grandTotal)} ฿`,
-      ...(cur && original && bill.currency
-        ? [`(บิล ${cur.symbol}${fmt(original.grandTotal)} คิดที่ 1 ${cur.code} = ${bill.currency.rate} ฿)`]
-        : []),
+      `🧾 ${bill.title || bill.restaurant || 'หารค่าอาหาร'}`,
+      ...(bill.title && bill.restaurant ? [`📍 ${bill.restaurant}`] : []),
+      ...(bill.date ? [`🗓 ${bill.date}`] : []),
+      '',
+      ...rows,
+      '',
+      `รวมทั้งบิล ${fmt(split.grandTotal)} ฿ (${bill.people.length} คน)`,
+      ...(cur && original && bill.currency ? [`บิล ${cur.symbol}${fmt(original.grandTotal)} คิดที่ 1 ${cur.code} = ${bill.currency.rate} ฿`] : []),
+      ...(promptpay ? ['', `โอนพร้อมเพย์ ${formatPromptPayId(promptpay)}${me ? ` (${me.name})` : ''}`] : []),
+      '',
+      'หารด้วยแอปขอทาน 🙏',
     ];
     await Share.share({ message: lines.join('\n') }).catch(() => undefined);
     afterShare();
