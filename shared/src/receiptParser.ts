@@ -82,8 +82,10 @@ const INFO = /tax\s*id|เลขประจำตัวผู้เสียภ
 const TAXABLE = /ที่มีภาษี|ก่อนภาษี|ที่คำนวณภาษี|ไม่มีภาษี|ยกเว้นภาษี|taxable|before\s*(tax|vat)|excl(uding)?\s*(tax|vat)/i;
 const ROUNDING = /\bround(ing)?\b|ปัดเศษ/i;
 const AFTER_ROUNDING = /หลังปัดเศษ|after\s*round/i;
-const ITEM_COUNT = /^(?:items?|qty|จำนวนรายการ|จำนวน)\s*[:：]?\s*(\d+)\s*$/i;
+const ITEM_COUNT = /^(?:items?|qty|จ[ำา]นวนรายการ|จ[ำา]นวน)\s*[:：]?\s*(\d+)\s*$/i;
 const NOTE_LINE = /^(?:โน้ต|โน๊ต|โนต|note|หมายเหตุ|remark)\s*[:：]\s*(.*)$/i;
+/** Add-ons printed under an item whose dash OCR lost: "เพิ่มอโวคาโด้", "ไม่ใส่ผัก". */
+const ADDON_LINE = /^(?:เพิ่ม|ไม่ใส่|ไม่เอา|แยก|extra|add|no)\s*\S/i;
 const OPTION_LINE = /^(?:[-+*>•~]\s*|(?:\d{1,2}|[Il|d])\s*[xX×]\s+)/;
 const CATEGORY = /^(เครื่องดื่ม|อาหาร|ของหวาน|ของทานเล่น|drinks?|beverages?|foods?|desserts?)$/i;
 
@@ -137,6 +139,18 @@ function clean(text: string): string {
 }
 
 /** force: the user says this is a receipt, skip the "not a receipt" check. */
+/**
+ * OCR junk in front of a line: "= 1 x โชยุราเมง", "= | ข้าวคัตสึด้ง", "#8 1 x คู่หู", ": |แคชเชียร์".
+ * A stray number before "1 x" goes too ("#8 1 x" → "1 x").
+ */
+function stripLeadJunk(text: string): string {
+  const m = /^(?:[=|:#;~*]+\s*)+/.exec(text);
+  if (!m) return text;
+  let rest = text.slice(m[0].length);
+  rest = rest.replace(/^\d{1,2}\s+(?=\d{1,2}\s*[xX×]\s)/, '');
+  return /^[\p{L}\d(]/u.test(rest) ? rest : text;
+}
+
 export function parseReceiptText(input: string | OcrLine[], opts: { force?: boolean } = {}): ParsedReceipt {
   const lines: OcrLine[] =
     typeof input === 'string' ? input.split(/\r?\n/).map((text) => ({ text })) : input;
@@ -148,8 +162,17 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
   const decimalPrices = lines.reduce((n, l) => n + (clean(l.text ?? '').match(/\d\.\d{2}(?=\s|$)/g)?.length ?? 0), 0);
   const receiptHasDecimals = decimalPrices >= 3;
 
+  // Receipts that print every item as "1 x ชื่อ 39.00": then a "1 x" line is never an option.
+  const QTY_X = /^(?:\d{1,2}|[Il|])?\s*[xX×]\s+/;
+  const xFormat =
+    lines.filter((l) => {
+      const t = stripLeadJunk(clean(fixDigits(l.text ?? '')));
+      // option lines like "1x แก้วน้ำแข็ง 0.00" cost nothing; real items have a price
+      return QTY_X.test(t) && (trailingNumber(t)?.value ?? 0) > 0;
+    }).length >= 3;
+
   for (const line of lines) {
-    const text = stripEdgeJunk(clean(fixDigits(line.text ?? '')));
+    const text = stripLeadJunk(stripEdgeJunk(clean(fixDigits(line.text ?? ''))));
     if (!text) continue;
     const conf = typeof line.confidence === 'number' ? line.confidence : null;
 
@@ -159,7 +182,11 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
     const staff = /(?:staff|server|waiter|waitress|cashier|พนักงาน)\s*[:：]?\s*([^\s:].*)$/i.exec(text);
     if (staff && !out.staff) out.staff = staff[1].replace(/\s{2,}.*/, '').trim();
     const date = DATE.exec(text);
-    if (date && !out.date) out.date = date[1];
+    if (date && !out.date) {
+      out.date = date[1];
+      const at = /^\s+(\d{1,2}[:.]\d{2})(?!\d)/.exec(text.slice(date.index + date[0].length));
+      if (at && !out.time) out.time = at[1].replace('.', ':');
+    }
     const time = /(?:time|เวลา)\s*[:：]?\s*(\d{1,2}[:.]\d{2})/i.exec(text);
     if (time && !out.time) out.time = time[1].replace('.', ':');
     const guests = /(?:guests?|ลูกค้า.*?)\s*[:：]?\s*(\d{1,3})\s*(?:ท่าน|$)/i.exec(text);
@@ -211,8 +238,8 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
       }
       // "1x แก้วน้ำแข็ง 0.00", "- Teri", "- 3L (Tower) Asahi 1,576.00"
       // When the items themselves are printed "1 x ชาเขียว 39.00", the next "1 x …" line is another item, not an option.
-      const qtyX = /^(?:\d{1,2}|[Il|])?\s*[xX×]\s+/;
-      if (OPTION_LINE.test(text) && !(qtyX.test(text) && qtyX.test(prev.raw.trim()))) {
+      const isItemX = QTY_X.test(text) && (xFormat || QTY_X.test(stripLeadJunk(prev.raw.trim())));
+      if ((OPTION_LINE.test(text) && !isItemX) || (!num && ADDON_LINE.test(text) && prev.lineTotal !== null)) {
         const label = text.replace(OPTION_LINE, '').replace(PRICE_AT_END, '').trim();
         if (label) prev.options.push(label);
         if (num && num.value > 0) {

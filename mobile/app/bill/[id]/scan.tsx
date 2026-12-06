@@ -126,8 +126,8 @@ export default function ScanScreen() {
       ) : parsed ? (
         <>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 10 }} keyboardShouldPersistTaps="handled">
-            {parsed.warnings.map((w) => (
-              <View key={w} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
+            {parsed.warnings.map((w, i) => (
+              <View key={`${i}-${w}`} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
               </View>
             ))}
@@ -206,8 +206,8 @@ export default function ScanScreen() {
             {!parsed.notReceipt && parsed.unparsed.length > 0 && (
               <Card tone="soft" style={{ gap: 6 }}>
                 <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก แตะ + ถ้าเป็นรายการอาหาร</T>
-                {parsed.unparsed.map((line) => (
-                  <View key={line} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {parsed.unparsed.map((line, i) => (
+                  <View key={`${i}-${line}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <T style={{ flex: 1, color: C.ink, fontSize: 13 }} numberOfLines={2}>{line}</T>
                     <IconButton label="เพิ่มเป็นรายการ" size={32} bg={C.surface} onPress={() => addFromLine(line)}>
                       <Plus size={16} color={C.ink} />

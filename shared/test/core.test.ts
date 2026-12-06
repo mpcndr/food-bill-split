@@ -481,3 +481,16 @@ test('bill date-time', async () => {
   assert.equal(joinDateTime('06/12/2026 15:18'), '06/12/2026 15:18');
   assert.equal(joinDateTime(null, '15:18'), '');
 });
+
+test('AK Sushi real OCR: junk before "1 x", add-on without its dash, misread item count', async () => {
+  const { receiptCheck } = await import('../src/index.ts');
+  const r = parseReceiptText(readFileSync(new URL('./fixtures/receipt-aksushi.ocr.txt', import.meta.url), 'utf8'));
+  assert.equal(r.notReceipt, false);
+  assert.deepEqual(r.items.map((i) => i.lineTotal), [39, 39, 179, 99, 69, 99, 158]);
+  assert.equal(r.items[4].name.startsWith('คู่ห'), true); // "#8 1 x คู่ห…" lost its junk
+  assert.deepEqual(r.items[6].options, ['เพิ่มอโวคาโต้']);
+  assert.equal(r.itemCount, 7);
+  assert.equal(r.date, '06/12/2026');
+  assert.equal(r.time, '15:18');
+  assert.equal(receiptCheck(r).gap, 0);
+});
