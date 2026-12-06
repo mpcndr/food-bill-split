@@ -67,6 +67,17 @@ OCR_LANG_PATH=./tessdata OCR_LANGS=tha_receipt+eng npm run dev
 
 เทียบผลก่อนและหลังเทรน: ใช้ไฟล์ `last-ocr*.txt` จากใบเดิม หรือเพิ่มเป็นเทสต์ใน `shared/test/fixtures/` ถ้าแย่ลง กลับไปใช้ `OCR_LANGS=tha+eng` ได้ทันที
 
+### โมเดลที่เทรนแล้ว (รอบที่ 1)
+
+ใน repo มี `server/tessdata/tha_receipt.traineddata` เทรนจากใบเสร็จจริง 8 ใบ อ่านผิดลดจาก 42% เหลือ 37.5% ของตัวอักษร แต่บางใบยังแย่ลง จึงต้องเปิดเอง:
+
+```bash
+cd server
+OCR_LANG_PATH=./tessdata OCR_LANGS=tha_receipt+eng npm run dev
+```
+
+รายละเอียดและตัวเลขอยู่ใน `training/README.md`
+
 ## 4. Google Cloud Vision (แม่นที่สุด)
 
 อ่านภาษาไทยบนกระดาษความร้อนได้ดีกว่า Tesseract มาก และไม่ต้องเทรน

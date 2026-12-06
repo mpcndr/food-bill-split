@@ -6,4 +6,5 @@ data/
 .env
 .DS_Store
 *.traineddata
-tessdata/
+/tessdata/
+!server/tessdata/*.traineddata
