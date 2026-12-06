@@ -32,6 +32,14 @@ export function savePhoto(id: string, base64: string): string {
   return file.uri;
 }
 
+/** รูป QR รับเงินจากแอปธนาคารของเรา (ไม่มียอดในตัว) เก็บไว้ในเครื่อง */
+export function savePayQr(base64: string): string {
+  const file = new File(folder(), `pay-qr-${Date.now().toString(36)}.jpg`);
+  file.create();
+  file.write(base64, { encoding: 'base64' });
+  return file.uri;
+}
+
 export async function readPhoto(uri: string): Promise<string> {
   return new File(uri).base64();
 }

@@ -212,10 +212,9 @@ export default function BillScreen() {
                 <SwipeRow key={it.id} enabled={!!perms?.items[it.id]?.delete} onDelete={removeItem} label="ลบรายการ">
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityHint={perms?.items[it.id]?.delete ? 'ปัดไปทางซ้ายเพื่อลบ' : undefined}
                   onPress={() => (it.lineTotal === null || bill.splitMode === 'equal' ? go('item', { itemId: it.id }) : go('share', { itemId: it.id }))}
                   onLongPress={() => go('item', { itemId: it.id })}
-                  style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
+                  style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, paddingLeft: 14, paddingRight: 4, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }, shadow]}
                 >
                   <View style={{ flex: 1 }}>
                     <T style={{ fontWeight: '600' }} numberOfLines={1}>
@@ -226,6 +225,11 @@ export default function BillScreen() {
                     </T>
                   </View>
                   <T style={{ fontSize: 17 }}>{it.lineTotal === null ? '?' : fmt(it.lineTotal)}</T>
+                  {perms?.items[it.id]?.delete ? (
+                    <IconButton label={`ลบ ${it.name || 'รายการนี้'}`} onPress={removeItem} size={36} bg="transparent">
+                      <Trash2 size={18} color={C.muted} />
+                    </IconButton>
+                  ) : null}
                 </Pressable>
                 </SwipeRow>
               );

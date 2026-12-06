@@ -19,6 +19,8 @@ export const C = {
   accentSoft: '#EEE9FE',
   accentInk: '#4936A6',
   overlay: 'rgba(36,30,58,0.45)',
+  /** ติ๊กถูก ยอดตรง (เขียว 4.6:1 บนพื้นขาว) */
+  ok: '#1E8A5A',
   border: '#C4BFD0', // เส้นประ / เส้นขอบที่ต้องเห็นชัดกว่า line
 } as const;
 

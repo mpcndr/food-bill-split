@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-nat
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw } from 'lucide-react-native';
+import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
 import { addParsedReceipt, currencyInfo, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { newDraftId, readPhoto, savePhoto } from '../../../src/drafts';
@@ -207,9 +207,6 @@ export default function ScanScreen() {
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
               </View>
             ))}
-            {parsed.items.length > 0 && (
-              <T style={{ fontSize: 12, color: C.muted, textAlign: 'center' }}>แตะเพื่อแก้, ปัดไปทางซ้ายเพื่อลบ</T>
-            )}
             {parsed.items.map((it) => {
               const u = new Set(it.uncertain);
               return (
@@ -224,11 +221,6 @@ export default function ScanScreen() {
                       accessibilityLabel="ชื่อรายการ"
                       style={{ color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
                     />
-                    {it.learned ? (
-                      <T style={{ fontSize: 11, color: C.muted, paddingHorizontal: 6 }} numberOfLines={1}>
-                        หนูจำจากที่เคยแก้ไว้ (อ่านได้ว่า {it.ocrName})
-                      </T>
-                    ) : null}
                   </View>
                   <TextInput
                     value={it.priceText}
@@ -238,6 +230,9 @@ export default function ScanScreen() {
                     accessibilityLabel="ราคารวม"
                     style={{ width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
                   />
+                  <IconButton label={`ลบ ${it.name || 'รายการนี้'}`} onPress={() => removeItem(it.key)} size={36} bg="transparent">
+                    <Trash2 size={18} color={C.muted} />
+                  </IconButton>
                   {it.discount ? (
                     <T style={{ position: 'absolute', right: 12, bottom: 0, fontSize: 11, color: C.muted }}>ลด {fmt(it.discount)}</T>
                   ) : null}

@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Plus } from 'lucide-react-native';
-import { computeSplit } from '@bill/shared';
+import { Camera, Plus, Trash2 } from 'lucide-react-native';
+import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
-import { Button, Pill, T } from '../src/components/ui';
+import { Button, IconButton, T } from '../src/components/ui';
 import { SwipeRow } from '../src/components/SwipeRow';
 import { Companion } from '../src/components/Companion';
 import { levelFor } from '../src/companion';
@@ -54,12 +54,10 @@ export default function Home() {
         {bills.length > 0 && (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <T style={{ fontWeight: '600' }}>บิลล่าสุด</T>
-            {bills.some((b) => store.perms[b.id]?.bill.delete) && <T style={{ color: C.muted, fontSize: 12 }}>ปัดซ้ายเพื่อลบ</T>}
           </View>
         )}
         {bills.map((b) => {
           const s = computeSplit(b);
-          const unassigned = s.issues.filter((i) => i.itemId).length;
           const canDelete = !!store.perms[b.id]?.bill.delete;
           const openDelete = () => router.push({ pathname: '/bill/[id]/delete', params: { id: b.id } });
           return (
@@ -68,22 +66,24 @@ export default function Home() {
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/bill/[id]', params: { id: b.id } })}
               onLongPress={() => (canDelete ? openDelete() : undefined)}
-              accessibilityHint={canDelete ? 'ปัดไปทางซ้ายเพื่อลบบิล' : undefined}
-              style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, shadow]}
+              style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 14, paddingRight: 6, height: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
             >
               <View style={{ flex: 1 }}>
                 <T style={{ fontWeight: '600' }} numberOfLines={1}>
-                  {b.title || 'บิลไม่มีชื่อ'}
+                  {b.title || b.restaurant || 'บิลไม่มีชื่อ'}
                 </T>
-                <T style={{ color: C.muted, fontSize: 12 }}>
-                  {[b.restaurant, b.date, `${b.people.length} คน`].filter(Boolean).join(', ')}
+                <T style={{ color: C.muted, fontSize: 12 }} numberOfLines={1}>
+                  {[b.date, `${b.people.length} คน`].filter(Boolean).join(', ')}
                 </T>
               </View>
-              <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <T style={{ fontWeight: '600' }}>{fmt(s.grandTotal)}</T>
-                {unassigned ? <Pill tone="pink" label={`เหลือ ${unassigned} รายการ`} /> : b.items.length ? <Pill check label="หารครบ" /> : null}
-                {Object.values(store.drafts).some((d) => d.billId === b.id) ? <Pill tone="white" label={`เก็บไว้ ${Object.values(store.drafts).filter((d) => d.billId === b.id).length} ใบ`} /> : null}
-              </View>
+              <T style={{ fontWeight: '600' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.grandTotal)}` : fmt(s.grandTotal)}</T>
+              {canDelete ? (
+                <IconButton label={`ลบบิล ${b.title || ''}`} onPress={openDelete} size={40} bg={C.surface}>
+                  <Trash2 size={18} color={C.muted} />
+                </IconButton>
+              ) : (
+                <View style={{ width: 40 }} />
+              )}
             </Pressable>
             </SwipeRow>
           );
