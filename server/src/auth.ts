@@ -4,6 +4,8 @@
  * Every bill request must carry `Authorization: Bearer <token>`; the user id comes only from a token
  * the server signed — never from the request body, a header the client chose, or the bill itself.
  */
+import { API_CODE } from '@bill/shared';
+import { fail } from './reply.ts';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -51,7 +53,7 @@ declare module 'express-serve-static-core' {
 export function requireUser(req: Request, res: Response, next: NextFunction) {
   const m = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '');
   const userId = verifyToken(m?.[1]);
-  if (!userId) return void res.status(401).json({ error: 'ต้องเข้าสู่ระบบก่อน (session ไม่ถูกต้อง)' });
+  if (!userId) return fail(res, 401, API_CODE.UNAUTHORIZED, 'ต้องเข้าสู่ระบบก่อน (session ไม่ถูกต้อง)');
   req.userId = userId;
   next();
 }

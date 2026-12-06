@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Bill, BillPermissions, ParsedReceipt } from '@bill/shared';
+import { API_CODE, type ApiCode, type ApiResponse, type Bill, type BillPermissions, type ParsedReceipt } from '@bill/shared';
 
 /** ngrok-free shows a warning page instead of the API unless asked not to. Harmless elsewhere. */
 const TUNNEL = { 'ngrok-skip-browser-warning': '1' };
@@ -21,9 +21,15 @@ export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promi
   } catch {
     throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) เช็กว่า server กับ ngrok/cloudflared ยังรันอยู่`);
   }
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error ?? `เซิร์ฟเวอร์ตอบ ${res.status}`);
-  return (body as { parsed: ParsedReceipt }).parsed;
+  return (await unwrap<{ parsed: ParsedReceipt }>(res)).parsed;
+}
+
+/** Every reply is { code, message, data }: data when code is KT00000 (or KT00001), else an ApiError. */
+async function unwrap<T>(res: Response): Promise<T> {
+  const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
+  if (!body || typeof body.code !== 'string') throw new ApiError(`เซิร์ฟเวอร์ตอบ ${res.status}`, res.status);
+  if (body.code !== API_CODE.OK && body.code !== API_CODE.JOIN_PENDING) throw new ApiError(body.message, res.status, body.code, body.data);
+  return body.data;
 }
 
 // ── Session + bills (the server decides every permission) ───────────
@@ -38,8 +44,7 @@ function session(): Promise<string> {
       const saved = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
       if (saved) return saved;
       const res = await fetch(`${API_URL}/api/session`, { method: 'POST', headers: TUNNEL });
-      if (!res.ok) throw new Error(`เซิร์ฟเวอร์ตอบ ${res.status}`);
-      const { token } = (await res.json()) as { token: string };
+      const { token } = await unwrap<{ token: string }>(res);
       await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => undefined);
       return token;
     })();
@@ -52,6 +57,9 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    /** KT code from the server, e.g. KT40300 */
+    public code?: ApiCode,
+    public data?: unknown,
   ) {
     super(message);
   }
@@ -72,10 +80,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     tokenPromise = null;
     await AsyncStorage.removeItem(TOKEN_KEY).catch(() => undefined);
   }
-  if (res.status === 204) return undefined as T;
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(body?.error ?? `เซิร์ฟเวอร์ตอบ ${res.status}`, res.status);
-  return body as T;
+  return unwrap<T>(res);
 }
 
 export interface BillWithPerms {

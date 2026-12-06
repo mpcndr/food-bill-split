@@ -1,4 +1,4 @@
-import type { Bill, ImportResult, OcrLine, ParsedReceipt } from '@bill/shared';
+import { API_CODE, type ApiResponse, type Bill, type ImportResult, type OcrLine, type ParsedReceipt } from '@bill/shared';
 
 export interface OcrResponse {
   ocr: { text: string; lines: OcrLine[]; confidence: number | null; langs: string };
@@ -15,18 +15,15 @@ export interface BillSummary {
   updatedAt: string;
 }
 
+/** Every reply is { code, message, data } (shared/src/apiResponse.ts): returns data, or throws message. */
 async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
-    try {
-      const body = await res.json();
-      if (body?.error) msg = body.error + (body.details ? `: ${body.details.join(', ')}` : '');
-    } catch {
-      /* not json */
-    }
-    throw new Error(msg);
+  const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
+  if (!body || typeof body.code !== 'string') throw new Error(`${res.status} ${res.statusText}`);
+  if (body.code !== API_CODE.OK && body.code !== API_CODE.JOIN_PENDING) {
+    const details = (body.data as { details?: string[] } | null)?.details;
+    throw new Error(body.message + (details?.length ? `: ${details.join(', ')}` : ''));
   }
-  return res.json() as Promise<T>;
+  return body.data;
 }
 
 export async function ocrImage(image: Blob): Promise<OcrResponse> {
@@ -111,5 +108,5 @@ export const saveBill = async (bill: Bill) =>
   ).bill;
 export const deleteBill = async (id: string) => {
   const res = await authed(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!res.ok && res.status !== 404) await json(res);
+  if (res.status !== 404) await json(res);
 };

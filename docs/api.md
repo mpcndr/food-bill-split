@@ -2,27 +2,56 @@
 
 Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PORT`) ทุก endpoint อยู่ใต้ `/api` รับและตอบ JSON เป็น UTF-8
 
+- **รูปแบบ:** ทุก response เป็น `{ code, message, data }` ดูหัวข้อถัดไป
 - **ตัวตน:** ยังไม่มีหน้า Login แอปขอ session แบบไม่ระบุชื่อจาก `POST /api/session` แล้วแนบ `Authorization: Bearer <token>` กับทุก `/api/bills/*`
 - **สิทธิ์:** เซิร์ฟเวอร์ตัดสินเองทั้งหมดตาม matrix ใน `shared/src/permissions.ts` แอปแค่แสดงตาม `permissions` ที่เซิร์ฟเวอร์ส่งกลับ
 - **ngrok-free:** แอปส่ง header `ngrok-skip-browser-warning: 1` ทุกครั้ง ไม่งั้น ngrok ตอบเป็นหน้าเตือนแทน JSON
 - **เงิน:** เป็นบาท ตัวเลขธรรมดา (`39`, `682.5`) ไม่ใช่สตางค์
 - **ค่าที่อ่านไม่ได้:** เป็น `null` เสมอ ไม่เดา
 
-## Error
+## รูปแบบ response
 
-ทุก error ตอบรูปแบบเดียวกัน
+ทุก response ที่เป็น JSON มีหน้าตาเดียวกัน (ยกเว้นไฟล์ที่ดาวน์โหลดจาก `/api/export`)
 
 ```json
-{ "error": "ข้อความภาษาไทยสำหรับแสดงผู้ใช้", "details": ["..."], "violations": [ { "object": "item", "action": "delete", "message": "ลบได้เฉพาะคนที่เพิ่ม" } ] }
+{
+  "code": "KT00000",
+  "message": "ok",
+  "data": {}
+}
 ```
 
-| Status | ความหมาย |
-| --- | --- |
-| 400 | ข้อมูลไม่ถูกต้อง (`details` บอกว่าช่องไหน) |
-| 401 | ไม่มี token หรือ token ไม่ถูกต้อง |
-| 403 | ไม่มีสิทธิ์ (`violations` บอกว่าทำอะไรไม่ได้) หรือรออนุมัติ (`pending: true`) |
-| 404 | ไม่พบบิล |
-| 500 | เซิร์ฟเวอร์พัง |
+- `code`: `KT00000` แปลว่าสำเร็จ ค่าอื่นแปลว่าไม่สำเร็จ
+- `message`: ตอนสำเร็จเป็น `"ok"` ตอนไม่สำเร็จเป็นข้อความภาษาไทยที่แสดงให้ผู้ใช้เห็นได้เลย
+- `data`: object, array หรือ `null`
+- HTTP status ยังตรงตามความหมาย (200, 400, 401, 403, 404…) จะเช็กอันไหนก็ได้
+- รายการ code อยู่ที่ `shared/src/apiResponse.ts` (`API_CODE`) ทั้งเซิร์ฟเวอร์ แอป และเว็บใช้ชุดเดียวกัน
+
+| code | HTTP | ความหมาย | data |
+| --- | --- | --- | --- |
+| `KT00000` | 200 | สำเร็จ | ผลลัพธ์ |
+| `KT00001` | 202 | ขอเข้าห้องบิลแล้ว รอเจ้าของอนุมัติ | `{ "status": "pending" }` |
+| `KT40000` | 400 | ข้อมูลที่ส่งมาไม่ถูกต้อง | `null` |
+| `KT40001` | 400 | บิลไม่ผ่านการตรวจรูปแบบ | `{ "details": ["..."] }` |
+| `KT40002` | 400 | ไม่ได้ส่งรูป ไม่ใช่รูป หรือรูปเสีย | `null` |
+| `KT40003` | 400 | ไฟล์นำเข้าไม่ใช่ .xlsx / .csv | `null` |
+| `KT40100` | 401 | ไม่มี token หรือ token ไม่ถูกต้อง ให้ขอ session ใหม่ | `null` |
+| `KT40300` | 403 | ไม่มีสิทธิ์ | `{ "violations": [ { "object", "action", "message" } ] }` |
+| `KT40301` | 403 | รอเจ้าของบิลอนุมัติ | `null` |
+| `KT40302` | 403 | ไม่ได้อยู่ในห้องบิลนี้ | `null` |
+| `KT40400` | 404 | ไม่พบ | `null` |
+| `KT41300` | 413 | ไฟล์หรือรูปใหญ่เกิน | `null` |
+| `KT50000` | 500 | เซิร์ฟเวอร์ผิดพลาด | `null` |
+
+ตัวอย่างตอนไม่สำเร็จ
+
+```json
+{
+  "code": "KT40300",
+  "message": "ลบได้เฉพาะคนที่เพิ่ม",
+  "data": { "violations": [ { "object": "item", "action": "delete", "message": "ลบได้เฉพาะคนที่เพิ่ม" } ] }
+}
+```
 
 ---
 
@@ -32,7 +61,7 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ```json
 // 200
-{ "ok": true }
+{ "code": "KT00000", "message": "ok", "data": { "ok": true } }
 ```
 
 ### `POST /api/session`
@@ -41,7 +70,11 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ```json
 // 200
-{ "userId": "u_6f1c2b9e-...", "token": "u_6f1c2b9e-....Xk3J9..." }
+{
+  "code": "KT00000",
+  "message": "ok",
+  "data": { "userId": "u_6f1c2b9e-...", "token": "u_6f1c2b9e-....Xk3J9..." }
+}
 ```
 
 ---
@@ -62,42 +95,46 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 ```json
 // 200
 {
-  "ocr": {
-    "text": "...",
-    "lines": [ { "text": "1 x ชาเขียวร้อน (รีฟิล)    39.00", "confidence": 86 } ],
-    "confidence": 74,
-    "langs": "tha+eng",
-    "mode": "column"
-  },
-  "parsed": {
-    "notReceipt": false,
-    "restaurant": null,
-    "date": "06/12/2026",
-    "time": "15:18",
-    "table": "2",
-    "staff": "มาย นภัสสร",
-    "guests": null,
-    "itemCount": 7,
-    "items": [
-      {
-        "code": "", "name": "ชาเขียวเย็น(รีฟิล)", "note": "",
-        "qty": 1, "unitPrice": 39, "lineTotal": 39, "discount": null,
-        "options": [], "confidence": 84, "uncertain": [], "raw": "1 x ชาเขียวเย็น(รีฟิล)    39.00"
-      },
-      {
-        "code": "", "name": "หาโก้สไปซี่แซลมอน", "note": "",
-        "qty": 1, "unitPrice": 158, "lineTotal": 158, "discount": null,
-        "options": ["เพิ่มอโวคาโด้"], "confidence": 91, "uncertain": [], "raw": "..."
-      }
-    ],
-    "subtotal":      { "value": null, "raw": null, "confidence": null },
-    "serviceCharge": { "value": null, "raw": null, "confidence": null, "rate": null },
-    "vat":           { "value": null, "raw": null, "confidence": null, "rate": null },
-    "discount":      { "value": null, "raw": null, "confidence": null },
-    "rounding":      { "value": null, "raw": null, "confidence": null },
-    "total":         { "value": 682, "raw": "รวมทั้งสิ้น 682.00", "confidence": 87 },
-    "unparsed": ["TAX INVOICE(ABB.)/RECEIPT", "เงินทอน 0.00"],
-    "warnings": []
+  "code": "KT00000",
+  "message": "ok",
+  "data": {
+    "ocr": {
+      "text": "...",
+      "lines": [ { "text": "1 x ชาเขียวร้อน (รีฟิล)    39.00", "confidence": 86 } ],
+      "confidence": 74,
+      "langs": "tha+eng",
+      "mode": "column"
+    },
+    "parsed": {
+      "notReceipt": false,
+      "restaurant": null,
+      "date": "06/12/2026",
+      "time": "15:18",
+      "table": "2",
+      "staff": "มาย นภัสสร",
+      "guests": null,
+      "itemCount": 7,
+      "items": [
+        {
+          "code": "", "name": "ชาเขียวเย็น(รีฟิล)", "note": "",
+          "qty": 1, "unitPrice": 39, "lineTotal": 39, "discount": null,
+          "options": [], "confidence": 84, "uncertain": [], "raw": "1 x ชาเขียวเย็น(รีฟิล)    39.00"
+        },
+        {
+          "code": "", "name": "หาโก้สไปซี่แซลมอน", "note": "",
+          "qty": 1, "unitPrice": 158, "lineTotal": 158, "discount": null,
+          "options": ["เพิ่มอโวคาโด้"], "confidence": 91, "uncertain": [], "raw": "..."
+        }
+      ],
+      "subtotal":      { "value": null, "raw": null, "confidence": null },
+      "serviceCharge": { "value": null, "raw": null, "confidence": null, "rate": null },
+      "vat":           { "value": null, "raw": null, "confidence": null, "rate": null },
+      "discount":      { "value": null, "raw": null, "confidence": null },
+      "rounding":      { "value": null, "raw": null, "confidence": null },
+      "total":         { "value": 682, "raw": "รวมทั้งสิ้น 682.00", "confidence": 87 },
+      "unparsed": ["TAX INVOICE(ABB.)/RECEIPT", "เงินทอน 0.00"],
+      "warnings": []
+    }
   }
 }
 ```
@@ -107,9 +144,10 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 - `notReceipt: true`: รูปไม่ใช่ใบเสร็จ (`items` ว่าง, `unparsed` มีทุกบรรทัด)
 - `warnings`: ข้อความให้ผู้ใช้อ่าน เช่น ยอดไม่ตรง หรือราคาที่แก้จากยอดรวม
 
-| Status | เมื่อไหร่ |
-| --- | --- |
-| 400 | ไม่มี `image`, ไม่ใช่รูป หรือรูปเสีย |
+```json
+// 400 ไม่มี image, ไม่ใช่รูป หรือรูปเสีย
+{ "code": "KT40002", "message": "รูปเสียหรือว่างเปล่า", "data": null }
+```
 
 ### `POST /api/ocr` (เว็บใช้)
 
@@ -123,7 +161,7 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 // request
 { "text": "1 x ชาเขียวเย็น 39.00\n1 x โชยุราเมง 99.00\nรวมทั้งสิ้น 138.00" }
 // 200
-{ "parsed": { "...": "เหมือนข้างบน" } }
+{ "code": "KT00000", "message": "ok", "data": { "parsed": { "...": "เหมือนข้างบน" } } }
 ```
 
 ---
@@ -137,10 +175,16 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 ```json
 // 200
 {
-  "bill": { "...": "Bill (ดูด้านล่าง)" },
-  "issues": [ { "level": "warning", "message": "แถว 12 ไม่มีราคา", "row": 12 } ],
-  "fileTotals": { "p_ann": 245.5, "p_bee": 180 }
+  "code": "KT00000",
+  "message": "ok",
+  "data": {
+    "bill": { "...": "Bill (ดูด้านล่าง)" },
+    "issues": [ { "level": "warning", "message": "แถว 12 ไม่มีราคา", "row": 12 } ],
+    "fileTotals": { "p_ann": 245.5, "p_bee": 180 }
+  }
 }
+// 400
+{ "code": "KT40003", "message": "รองรับเฉพาะไฟล์ .xlsx หรือ .csv", "data": null }
 ```
 
 ### `POST /api/export?format=xlsx|csv`
@@ -150,7 +194,12 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 { "bill": { "...": "Bill" } }
 ```
 
-ตอบเป็นไฟล์ (`Content-Disposition: attachment`) `.xlsx` เป็นค่าเริ่มต้น ถ้าส่ง `format=csv` จะได้ CSV แบบ UTF-8 ถ้าบิลไม่มีคนเลยตอบ 400
+สำเร็จจะตอบเป็นไฟล์ ไม่ได้ห่อด้วย `{ code, message, data }` (`Content-Disposition: attachment`) `.xlsx` เป็นค่าเริ่มต้น ถ้าส่ง `format=csv` จะได้ CSV แบบ UTF-8 ถ้าไม่สำเร็จตอบ JSON ตามปกติ เช่น บิลไม่มีคนเลย
+
+```json
+// 400
+{ "code": "KT40000", "message": "ต้องมีอย่างน้อย 1 คนก่อน export", "data": null }
+```
 
 ---
 
@@ -159,7 +208,7 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 ทุก response ที่คืนบิล จะคืนสิทธิ์ของคนที่เรียกมาด้วย
 
 ```json
-{ "bill": { "...": "Bill" }, "permissions": { "...": "BillPermissions" } }
+{ "code": "KT00000", "message": "ok", "data": { "bill": { "...": "Bill" }, "permissions": { "...": "BillPermissions" } } }
 ```
 
 ### โครงข้อมูล `Bill`
@@ -219,18 +268,20 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ```json
 // 200
-[ { "...": "Bill" } ]
+{ "code": "KT00000", "message": "ok", "data": [ { "...": "Bill" } ] }
 ```
 
 ### `GET /api/bills/:id`
 
 ```json
 // 200
-{ "bill": { }, "permissions": { } }
+{ "code": "KT00000", "message": "ok", "data": { "bill": { }, "permissions": { } } }
 // 403 ยังไม่ได้อยู่ในบิล
-{ "error": "คุณไม่ได้อยู่ในบิลนี้ ขอเข้าร่วมก่อน" }
+{ "code": "KT40302", "message": "คุณไม่ได้อยู่ในบิลนี้ ขอเข้าร่วมก่อน", "data": null }
 // 403 รออนุมัติ (ไม่เห็นอะไรของบิลเลย)
-{ "error": "รอเจ้าของบิลอนุมัติก่อนนะ", "pending": true }
+{ "code": "KT40301", "message": "รอเจ้าของบิลอนุมัติก่อนนะ", "data": null }
+// 404
+{ "code": "KT40400", "message": "ไม่พบบิล", "data": null }
 ```
 
 ### `PUT /api/bills/:id`
@@ -241,11 +292,15 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 // request
 { "...": "Bill ทั้งก้อน" }
 // 200
-{ "bill": { }, "permissions": { } }
+{ "code": "KT00000", "message": "ok", "data": { "bill": { }, "permissions": { } } }
 // 400
-{ "error": "ข้อมูลบิลไม่ถูกต้อง", "details": ["people[] needs id and name"] }
+{ "code": "KT40001", "message": "ข้อมูลบิลไม่ถูกต้อง", "data": { "details": ["people[] needs id and name"] } }
 // 403
-{ "error": "ลบได้เฉพาะคนที่เพิ่ม", "violations": [ { "object": "item", "action": "delete", "message": "ลบได้เฉพาะคนที่เพิ่ม" } ] }
+{
+  "code": "KT40300",
+  "message": "ลบได้เฉพาะคนที่เพิ่ม",
+  "data": { "violations": [ { "object": "item", "action": "delete", "message": "ลบได้เฉพาะคนที่เพิ่ม" } ] }
+}
 ```
 
 แอปส่ง PUT ให้เองหลังแก้แต่ละครั้ง (หน่วงเวลาไว้นิดหนึ่ง) แล้วใช้บิลกับสิทธิ์ที่ตอบกลับมา
@@ -254,9 +309,11 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ลบได้เฉพาะคนสร้างบิล
 
-```
-204 (ไม่มี body)
-403 { "error": "ลบบิลได้เฉพาะคนที่สร้างบิล", "violations": [...] }
+```json
+// 200
+{ "code": "KT00000", "message": "ok", "data": null }
+// 403
+{ "code": "KT40300", "message": "ลบบิลได้เฉพาะคนที่สร้างบิล", "data": { "violations": [ "..." ] } }
 ```
 
 ### `DELETE /api/bills/:id/items/:itemId`
@@ -265,7 +322,7 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ```json
 // 200
-{ "bill": { }, "permissions": { } }
+{ "code": "KT00000", "message": "ok", "data": { "bill": { }, "permissions": { } } }
 ```
 
 ### `POST /api/bills/:id/join`
@@ -274,9 +331,9 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ```json
 // 202 รอเจ้าของอนุมัติ (ยังไม่ส่งข้อมูลบิล)
-{ "status": "pending" }
+{ "code": "KT00001", "message": "ส่งคำขอแล้ว รอเจ้าของบิลอนุมัติ", "data": { "status": "pending" } }
 // 200 เป็นสมาชิกอยู่แล้ว
-{ "status": "member", "bill": { }, "permissions": { } }
+{ "code": "KT00000", "message": "ok", "data": { "status": "member", "bill": { }, "permissions": { } } }
 ```
 
 ### `PUT /api/bills/:id/members/:userId`
@@ -289,9 +346,9 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 { "role": "pending" }
 { "role": null }
 // 200
-{ "bill": { }, "permissions": { } }
+{ "code": "KT00000", "message": "ok", "data": { "bill": { }, "permissions": { } } }
 // 400
-{ "error": "role ต้องเป็น editor, pending หรือ null" }
+{ "code": "KT40000", "message": "role ต้องเป็น editor, pending หรือ null", "data": null }
 ```
 
 ---
