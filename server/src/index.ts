@@ -21,7 +21,7 @@ import {
   type Violation,
 } from '@bill/shared';
 import { issueSession, requireUser } from './auth.ts';
-import { recognize, shutdownOcr } from './ocr.ts';
+import { readReceipt, shutdownOcr } from './ocr.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
 import { deleteBill, getBill, listBills, saveBill } from './store.ts';
 import { validateBill } from './validate.ts';
@@ -45,8 +45,7 @@ app.post('/api/ocr', upload.single('image'), async (req, res, next) => {
   try {
     if (!req.file) return void res.status(400).json({ error: 'กรุณาแนบรูปใบเสร็จ (field "image")' });
     if (!/^image\//.test(req.file.mimetype)) return void res.status(400).json({ error: 'ไฟล์ต้องเป็นรูปภาพ' });
-    const ocr = await recognize(req.file.buffer);
-    const parsed = parseReceiptText(ocr.lines);
+    const { ocr, parsed } = await readReceipt(req.file.buffer);
     res.json({ ocr, parsed });
   } catch (err) {
     next(err);
@@ -65,8 +64,8 @@ app.post('/api/ocr/base64', async (req, res, next) => {
     if (!/^image\//.test(mime)) return void res.status(400).json({ error: 'ไฟล์ต้องเป็นรูปภาพ' });
     const buf = Buffer.from(b64, 'base64');
     if (buf.length < 100) return void res.status(400).json({ error: 'รูปเสียหรือว่างเปล่า' });
-    const ocr = await recognize(buf);
-    res.json({ ocr, parsed: parseReceiptText(ocr.lines) });
+    const { ocr, parsed } = await readReceipt(buf);
+    res.json({ ocr, parsed });
   } catch (err) {
     next(err);
   }

@@ -77,7 +77,7 @@ const KW = {
 };
 
 /** Header / footer lines that hold no money: branch, tax id, address, guests, invoice no. */
-const INFO = /tax\s*id|เลขประจำตัวผู้เสียภาษี|\bbranch\b|สาขา|\bguests?\b|ลูกค้า|ท่าน\b|\binvoice\b|ใบเสร็จ|ใบกำกับ|ซอย|ถนน|แขวง|ตำบล|อำเภอ|จังหวัด|กรุงเทพ|\b\d{5}\s*$/i;
+const INFO = /tax\s*[i1l]d|เลขประจำตัวผู้เสียภาษี|\bbranch\b|สาขา|\bguests?\b|ลูกค้า|ท่าน\b|\binvoice\b|ใบเสร็จ|ใบกำกับ|ซอย|ถนน|แขวง|ตำบล|อำเภอ|จังหวัด|กรุงเทพ|\b\d{5}\s*$/i;
 /** Amounts the tax is worked out on — informational, not charges. */
 const TAXABLE = /ที่มีภาษี|ก่อนภาษี|ที่คำนวณภาษี|ไม่มีภาษี|ยกเว้นภาษี|taxable|before\s*(tax|vat)|excl(uding)?\s*(tax|vat)/i;
 const ROUNDING = /\bround(ing)?\b|ปัดเศษ/i;
@@ -143,6 +143,17 @@ function clean(text: string): string {
  * OCR junk in front of a line: "= 1 x โชยุราเมง", "= | ข้าวคัตสึด้ง", "#8 1 x คู่หู", ": |แคชเชียร์".
  * A stray number before "1 x" goes too ("#8 1 x" → "1 x").
  */
+/**
+ * Rows rebuilt from a sparse read keep wide gaps between chunks. A short chunk of specks in front of
+ * "1 x" or after the price is noise: "ona    1x ชาเขียว    39.00    pees". Runs on the raw line,
+ * before clean() closes the gaps.
+ */
+function dropJunkChunks(raw: string): string {
+  return raw
+    .replace(/^\s*\S{1,4}\s{3,}(?=(?:\d{1,2}|[Il|])?\s*[xX×]\s)/, '')
+    .replace(/(\d[.,]\s?\d{2}\]?)\s{3,}[^\s\d]{1,6}\s*$/, '$1');
+}
+
 function stripLeadJunk(text: string): string {
   const m = /^(?:[=|:#;~*]+\s*)+/.exec(text);
   if (!m) return text;
@@ -166,13 +177,24 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
   const QTY_X = /^(?:\d{1,2}|[Il|])?\s*[xX×]\s+/;
   const xFormat =
     lines.filter((l) => {
-      const t = stripLeadJunk(clean(fixDigits(l.text ?? '')));
+      const t = stripLeadJunk(clean(fixDigits(dropJunkChunks(l.text ?? ''))));
       // option lines like "1x แก้วน้ำแข็ง 0.00" cost nothing; real items have a price
       return QTY_X.test(t) && (trailingNumber(t)?.value ?? 0) > 0;
     }).length >= 3;
+  // On such a receipt everything above the first "1 x" line is the header (shop name, branch, tax ID),
+  // never an item: "ปตท, พระราม 2" is a branch, not a dish priced 2 baht.
+  const firstX = xFormat ? lines.findIndex((l) => QTY_X.test(stripLeadJunk(stripEdgeJunk(clean(fixDigits(dropJunkChunks(l.text ?? ''))))))) : -1;
+  // Also the shop block at the top: everything down to the last "TAX INVOICE / TAX ID / POS ID /
+  // ใบกำกับภาษี" line, as long as no priced line came before it.
+  const firstPriced = lines.findIndex((l) => /\d[.,]\d{2}\s*$/.test(clean(fixDigits(dropJunkChunks(l.text ?? '')))));
+  let headerEnd = -1;
+  lines.slice(0, 14).forEach((l, i) => {
+    if ((firstPriced === -1 || i < firstPriced) && /tax\s*(?:invoice|[i1l]d)|pos\s*id|ใบกำกับภาษี|เลขประจำตัวผู้เสียภาษี/i.test(l.text ?? '')) headerEnd = i;
+  });
+  const headerCut = Math.max(firstX, headerEnd + 1);
 
-  for (const line of lines) {
-    const text = stripLeadJunk(stripEdgeJunk(clean(fixDigits(line.text ?? ''))));
+  for (const [lineNo, line] of lines.entries()) {
+    const text = stripLeadJunk(stripEdgeJunk(clean(fixDigits(dropJunkChunks(line.text ?? '')))));
     if (!text) continue;
     const conf = typeof line.confidence === 'number' ? line.confidence : null;
 
@@ -192,6 +214,10 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
     const guests = /(?:guests?|ลูกค้า.*?)\s*[:：]?\s*(\d{1,3})\s*(?:ท่าน|$)/i.exec(text);
     if (guests && out.guests === null && /guest|ท่าน/i.test(text)) out.guests = Number(guests[1]) || null;
     if (table || staff || (date && !trailingNumberLooksLikePrice(text))) continue;
+    if (lineNo < headerCut) {
+      out.unparsed.push(line.text.trim());
+      continue;
+    }
     const count = ITEM_COUNT.exec(text);
     if (count && seenItem) {
       out.itemCount = Number(count[1]);

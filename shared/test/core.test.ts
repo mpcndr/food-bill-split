@@ -522,3 +522,14 @@ test('OCR rows from whole Tesseract lines: Thai text stays whole, the price line
   ]);
   assert.deepEqual(rows.map((r) => r.text), ['ลูกค้า : โต๊ะ 2', '1 x ชาเขียวเย็น(รีฟิล)    39.00', '1 x ชาเขียวร้อน (รีฟิล)    39.00']);
 });
+
+test('AK Sushi sparse read: junk chunks around rows rebuilt by position', async () => {
+  const { receiptCheck } = await import('../src/index.ts');
+  const r = parseReceiptText(readFileSync(new URL('./fixtures/receipt-aksushi.sparse.txt', import.meta.url), 'utf8'));
+  assert.equal(r.notReceipt, false);
+  assert.deepEqual(r.items.map((i) => [i.qty, i.lineTotal]), [[1, 39], [1, 39], [1, 179], [1, 99], [1, 69], [1, 99], [1, 158]]);
+  assert.deepEqual(r.items[6].options, ['เพิมอโวคาโต้']);
+  assert.equal(r.total.value, 682);
+  assert.equal(r.itemCount, 7);
+  assert.equal(receiptCheck(r).gap, 0);
+});
