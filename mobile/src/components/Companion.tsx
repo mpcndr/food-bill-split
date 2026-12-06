@@ -121,9 +121,9 @@ export function Companion({
                   key={a.label}
                   accessibilityRole="button"
                   onPress={a.onPress}
-                  style={[styles.action, { backgroundColor: a.primary ? C.accent : C.line }]}
+                  style={[styles.action, { backgroundColor: a.primary ? C.strong : C.line }]}
                 >
-                  <T style={{ fontSize: 14 }}>{a.label}</T>
+                  <T style={{ fontSize: 14, color: a.primary ? C.onStrong : C.ink }}>{a.label}</T>
                 </Pressable>
               ))}
             </View>

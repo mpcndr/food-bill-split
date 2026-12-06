@@ -54,8 +54,8 @@ export function Button({
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const bg = disabled ? C.line : { primary: C.accent, secondary: C.line, ink: C.ink, dashed: 'transparent' }[kind];
-  const fg = disabled ? C.muted : kind === 'ink' ? C.bg : C.ink;
+  const bg = disabled ? C.line : { primary: C.strong, secondary: C.line, ink: C.ink, dashed: 'transparent' }[kind];
+  const fg = disabled ? C.muted : kind === 'ink' ? C.bg : kind === 'primary' ? C.onStrong : C.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -188,7 +188,7 @@ export const styles = StyleSheet.create({
   btn: { minHeight: 56, borderRadius: R.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   btnText: { fontSize: 15 },
   dashed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9C4CC', minHeight: 48 },
-  primaryShadow: { shadowColor: C.accent, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  primaryShadow: { shadowColor: C.strong, shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   iconBtn: { borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', backgroundColor: C.line, borderRadius: R.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 40, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },

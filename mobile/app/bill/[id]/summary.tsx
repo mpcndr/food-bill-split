@@ -173,10 +173,10 @@ export default function SummaryScreen() {
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={`${name(p.personId)} ปัดเศษให้น้อง`}
                   onPress={() => toggleTip(p.personId)}
-                  style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, backgroundColor: on ? C.accent : C.soft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                  style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, backgroundColor: on ? C.strong : C.soft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}
                 >
-                  {on ? <Check size={14} color={C.ink} /> : null}
-                  <T style={{ fontSize: 12 }}>{on ? 'ปัดให้น้องแล้ว' : `ปัดเป็น ${fmtShort(rounded)}`}</T>
+                  {on ? <Check size={14} color={C.onStrong} /> : null}
+                  <T style={{ fontSize: 12, color: on ? C.onStrong : C.ink }}>{on ? 'ปัดให้น้องแล้ว' : `ปัดเป็น ${fmtShort(rounded)}`}</T>
                 </Pressable>
                 )}
               </View>
@@ -205,9 +205,9 @@ export default function SummaryScreen() {
                     setCustom(null);
                     setAmount(v);
                   }}
-                  style={{ width: '31%', minHeight: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: custom === null && amount === v ? C.accent : C.line }}
+                  style={{ width: '31%', minHeight: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: custom === null && amount === v ? C.strong : C.line }}
                 >
-                  <T style={{ fontSize: 13 }}>{v} ฿</T>
+                  <T style={{ fontSize: 13, color: custom === null && amount === v ? C.onStrong : C.ink }}>{v} ฿</T>
                 </Pressable>
               ))}
               <Pressable
@@ -217,9 +217,9 @@ export default function SummaryScreen() {
                   setCustom('');
                   setAmount(0);
                 }}
-                style={{ width: '31%', minHeight: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: custom !== null ? C.accent : C.line }}
+                style={{ width: '31%', minHeight: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: custom !== null ? C.strong : C.line }}
               >
-                <T style={{ fontSize: 13 }}>กำหนดเอง</T>
+                <T style={{ fontSize: 13, color: custom !== null ? C.onStrong : C.ink }}>กำหนดเอง</T>
               </Pressable>
             </View>
             {custom !== null && (
