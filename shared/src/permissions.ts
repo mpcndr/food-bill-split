@@ -40,7 +40,7 @@ export const OBJECT_LABEL: Record<PermObject, string> = {
   item: 'รายการอาหาร',
   share: 'ใครกินอะไร (สัดส่วน)',
   charge: 'ค่าบริการ / VAT / ส่วนลด',
-  tip: 'ปัดเศษให้น้องขอทาน',
+  tip: 'ปัดเศษให้น้องม่อมๆ',
 };
 
 /** The matrix. Missing cells mean "not allowed". */
@@ -259,7 +259,7 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   for (const pid of tipIds) {
     if ((prev.tipBy ?? {})[pid] === (next.tipBy ?? {})[pid]) continue;
     const person = prev.people.find((p) => p.id === pid) ?? people.find((p) => p.id === pid);
-    if (!ok('tip', 'edit', person)) deny('tip', 'edit', 'การปัดเศษให้น้องขอทาน เจ้าตัวต้องกดเอง', pid);
+    if (!ok('tip', 'edit', person)) deny('tip', 'edit', 'การปัดเศษให้น้องม่อมๆ เจ้าตัวต้องกดเอง', pid);
   }
 
   if (violations.length) return { bill: prev, violations };

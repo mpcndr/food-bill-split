@@ -33,8 +33,8 @@ export default function Home() {
             <T style={{ fontSize: 26, fontWeight: '700' }}>หารค่าข้าว ไม่ต้องคิดเลข</T>
           </View>
           <Card style={{ alignItems: 'center', gap: 10, padding: 20 }}>
-            <CompanionBody mood="idle" size={120} />
-            <T style={{ fontSize: 18, fontWeight: '600' }}>หนูชื่อ “น้องขอทาน” ค่ะ</T>
+            <CompanionBody mood="hero" size={120} />
+            <T style={{ fontSize: 18, fontWeight: '600' }}>หนูชื่อ “น้องม่อมๆ” ค่ะ</T>
             <T style={{ color: C.muted, textAlign: 'center' }}>ถ่ายรูปใบเสร็จมา เดี๋ยวหนูอ่านให้ แล้วช่วยหารให้ทุกคนจ่ายเท่าที่กินจริง</T>
           </Card>
           {['ใส่ชื่อเพื่อนที่มากินด้วยกัน', 'สแกนใบเสร็จ หรือกรอกรายการเอง', 'แตะว่าใครกินอะไร แล้วส่งยอดเข้าไลน์'].map((s, i) => (
@@ -124,6 +124,11 @@ export default function Home() {
           );
         })}
       </ScrollView>
+      {store.companion === 'hidden' ? (
+        <Pressable accessibilityRole="button" onPress={() => store.setCompanion('normal')} style={{ position: 'absolute', right: 16, bottom: 24, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.accentSoft, justifyContent: 'center' }}>
+          <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกน้องม่อมๆ กลับมา</T>
+        </Pressable>
+      ) : null}
       <Companion bottom={24} level={level} mood="idle" say="วันนี้กินอะไรมา~ สแกนใบเสร็จให้หนูดูหน่อย" />
     </SafeAreaView>
   );

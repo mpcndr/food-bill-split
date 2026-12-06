@@ -1,19 +1,46 @@
 /**
- * น้องขอทาน companion — อยู่มุมขวาล่างทุกหน้า พูดผ่านบับเบิล
- * ตอนนี้ตัวน้องยังเป็นกรอบ placeholder (รอภาพจากนักวาด: client/public/beggar/README.md)
- * พอได้ภาพแล้ว ใส่ <Image> แทน placeholder ใน <Body /> ได้เลย
+ * น้องม่อมๆ companion: อยู่มุมขวาล่างทุกหน้า สูง 64 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
+ * - บับเบิลหายเองใน 4 วินาที ยกเว้นตอนที่มีปุ่มให้ตอบ (ขอโดเนท)
+ * - แตะน้องเพื่อเรียกบับเบิลกลับมา กดค้างเพื่อตั้งค่า "ให้น้องเงียบ" หรือ "ซ่อนน้อง"
+ * - ท่าว่าง ๆ ใช้ชุดตามระดับความรวย ส่วนอารมณ์อื่นใช้ภาพอารมณ์ของน้อง
  */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, Animated, Easing, Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { LEVELS, levelFor } from '../companion';
+import { useStore } from '../store';
 import { C } from '../theme';
 import { T } from './ui';
 
-export type Mood = 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'giveup' | 'tired' | 'faint' | 'levelup';
+export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'giveup' | 'levelup';
 
-export interface BubbleAction {
-  label: string;
-  onPress: () => void;
-  primary?: boolean;
+export const MASCOT_NAME = 'น้องม่อมๆ';
+const BUBBLE_MS = 4000;
+
+const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
+  hero: require('../../assets/mascot/main.png'),
+  idle: require('../../assets/mascot/idle.png'),
+  peek: require('../../assets/mascot/peek.png'),
+  worry: require('../../assets/mascot/worry.png'),
+  cheer: require('../../assets/mascot/cheer.png'),
+  beg: require('../../assets/mascot/beg.png'),
+  cry: require('../../assets/mascot/cry.png'),
+  sob: require('../../assets/mascot/sob.png'),
+  giveup: require('../../assets/mascot/giveup.png'),
+};
+
+/** ชุดตามระดับ เรียงตาม LEVELS ใน companion.ts */
+const LEVEL_IMG: ImageSourcePropType[] = [
+  require('../../assets/mascot/level-1.png'),
+  require('../../assets/mascot/level-2.png'),
+  require('../../assets/mascot/level-3.png'),
+  require('../../assets/mascot/level-4.png'),
+];
+
+/** ภาพที่ใช้: ตอนว่าง ๆ ถ้ารวยแล้วจะใส่ชุดตามระดับ ตอนเลื่อนระดับโชว์ชุดใหม่ */
+function imageFor(mood: Mood, level?: string): ImageSourcePropType {
+  const i = Math.max(0, LEVELS.findIndex((l) => l.name === level));
+  if (mood === 'levelup' || (mood === 'idle' && i > 0)) return LEVEL_IMG[i];
+  return MOOD_IMG[mood === 'levelup' ? 'idle' : mood];
 }
 
 function useMoodAnimation(mood: Mood) {
@@ -29,16 +56,15 @@ function useMoodAnimation(mood: Mood) {
         { iterations: count },
       );
     const anim = {
+      hero: loop(2400),
       idle: loop(2000),
-      peek: loop(2400),
+      peek: Animated.timing(v, { toValue: 1, duration: 500, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }),
       worry: loop(1200),
       cheer: loop(700, 3),
       beg: loop(1400),
       cry: loop(500),
-      sob: loop(220),
+      sob: loop(260),
       giveup: Animated.timing(v, { toValue: 1, duration: 1200, useNativeDriver: true }),
-      tired: loop(2000),
-      faint: loop(2400),
       levelup: Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.spring(v, { toValue: 0, friction: 3, useNativeDriver: true }),
@@ -51,44 +77,40 @@ function useMoodAnimation(mood: Mood) {
   switch (mood) {
     case 'cry':
     case 'sob':
-      return { transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-3, 3] }) }] };
+      return { transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-2, 2] }) }] };
     case 'worry':
-      return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] }) }] };
+      return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) }] };
     case 'cheer':
-      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -14] }) }] };
+      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] };
+    case 'beg':
+      return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] }) }] };
     case 'giveup':
-      return { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.7] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] }) }] };
+      return { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] };
     case 'levelup':
-      return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-8deg'] }) }] };
-    case 'faint':
-      return { opacity: 0.7, transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-10deg'] }) }] };
-    case 'tired':
-      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 3] }) }] };
+      return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-6deg'] }) }] };
     case 'peek':
-      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] };
+      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] };
     default:
-      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] };
+      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] };
   }
 }
 
+/** ตัวน้อง (ไม่มีบับเบิล) size คือความสูงเป็น px ภาพกว้างกว่าสูงเล็กน้อย */
 export function CompanionBody({ mood, level, size = 64 }: { mood: Mood; level?: string; size?: number }) {
   const anim = useMoodAnimation(mood);
-  const dark = level === 'รถหรู';
-  const pale = mood === 'tired' || mood === 'faint';
+  const { wealth } = useStore();
+  level ??= levelFor(wealth).name;
   return (
-    <Animated.View
-      style={[
-        styles.body,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: dark ? C.ink : pale ? C.line : C.accentSoft },
-        anim,
-      ]}
-    >
-      <T style={{ fontSize: 10, color: dark ? C.bg : C.accentInk, textAlign: 'center', lineHeight: 12 }}>
-        {'น้อง\n'}
-        {level && level !== 'ขอทาน' ? level : 'ขอทาน'}
-      </T>
+    <Animated.View style={[{ width: size * 1.3, height: size }, anim]}>
+      <Image source={imageFor(mood, level)} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
     </Animated.View>
   );
+}
+
+export interface BubbleAction {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
 }
 
 export function Companion({
@@ -108,9 +130,36 @@ export function Companion({
   children?: ReactNode;
   onPress?: () => void;
 }) {
+  const store = useStore();
+  const asking = !!actions?.length || !!children;
+  const [open, setOpen] = useState(true);
+
+  // เปิดบับเบิลใหม่ทุกครั้งที่น้องพูดเรื่องใหม่ แล้วปิดเองใน 4 วินาที (ยกเว้นตอนรอคำตอบ)
+  useEffect(() => {
+    setOpen(store.companion === 'normal' || asking);
+    if (asking || !say) return;
+    const t = setTimeout(() => setOpen(false), BUBBLE_MS);
+    return () => clearTimeout(t);
+  }, [say, asking, store.companion]);
+
+  if (store.companion === 'hidden') return null;
+
+  const settings = () =>
+    Alert.alert(MASCOT_NAME, 'อยากให้น้องทำตัวยังไงดี', [
+      { text: 'คุยได้ตามปกติ', onPress: () => store.setCompanion('normal') },
+      { text: 'ให้น้องเงียบ', onPress: () => store.setCompanion('quiet') },
+      { text: 'ซ่อนน้อง', style: 'destructive', onPress: () => store.setCompanion('hidden') },
+      { text: 'ปิด', style: 'cancel' },
+    ]);
+
+  const tap = () => {
+    if (say && !open) setOpen(true);
+    else onPress?.();
+  };
+
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill]}>
-      {say ? (
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      {say && open ? (
         <View style={[styles.bubble, { bottom: bottom + 4 }]} accessibilityLiveRegion="polite">
           <T style={{ fontSize: 14 }}>{say}</T>
           {children}
@@ -130,7 +179,13 @@ export function Companion({
           ) : null}
         </View>
       ) : null}
-      <Pressable accessibilityRole="button" accessibilityLabel="น้องขอทาน แตะเพื่อคุย" onPress={onPress} style={[styles.anchor, { bottom }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${MASCOT_NAME} แตะเพื่อคุย กดค้างเพื่อตั้งค่า`}
+        onPress={tap}
+        onLongPress={settings}
+        style={[styles.anchor, { bottom }]}
+      >
         <CompanionBody mood={mood} level={level} />
       </Pressable>
     </View>
@@ -138,11 +193,10 @@ export function Companion({
 }
 
 const styles = StyleSheet.create({
-  anchor: { position: 'absolute', right: 16 },
-  body: { borderWidth: 2, borderStyle: 'dashed', borderColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  anchor: { position: 'absolute', right: 12 },
   bubble: {
     position: 'absolute',
-    right: 92,
+    right: 100,
     maxWidth: 240,
     backgroundColor: C.surface,
     borderRadius: 18,

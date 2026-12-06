@@ -8,15 +8,21 @@ const KEY = 'khotan:v1';
 
 interface Persisted {
   bills: Record<string, Bill>;
-  /** ยอดโดเนทสะสมให้น้องขอทาน (บาท) — ใช้คำนวณระดับความรวย */
+  /** ยอดโดเนทสะสมให้น้องม่อมๆ (บาท) — ใช้คำนวณระดับความรวย */
   wealth: number;
   /** เวลาที่น้องขอโดเนทครั้งล่าสุด (ms) */
   lastBeg: number;
+  /** เวลาที่โดเนทครั้งล่าสุด (ms) โดเนทแล้วน้องจะไม่ขออีก 30 วัน */
+  lastDonate: number;
+  /** normal = คุยได้, quiet = ไม่พูดเองและไม่ขอโดเนท (แตะแล้วค่อยพูด), hidden = ซ่อนน้อง */
+  companion: CompanionMode;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
   onboarded: boolean;
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, onboarded: false };
+export type CompanionMode = 'normal' | 'quiet' | 'hidden';
+
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', onboarded: false };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -31,6 +37,7 @@ interface Store extends Persisted {
   deleteBill: (id: string) => Promise<boolean>;
   addWealth: (amount: number) => void;
   markBeg: () => void;
+  setCompanion: (mode: CompanionMode) => void;
   setOnboarded: () => void;
 }
 
@@ -152,8 +159,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       createBill,
       updateBill,
       deleteBill,
-      addWealth: (amount) => setState((s) => ({ ...s, wealth: s.wealth + amount })),
+      addWealth: (amount) => setState((s) => ({ ...s, wealth: s.wealth + amount, lastDonate: Date.now() })),
       markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
+      setCompanion: (companion) => setState((s) => ({ ...s, companion })),
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
     }),
     [state, ready, perms, syncError, syncNow, createBill, updateBill, deleteBill],

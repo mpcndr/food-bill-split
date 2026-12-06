@@ -7,7 +7,7 @@ import { computeSplit, roundUpForTip } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, Pill, T } from '../../../src/components/ui';
 import { Companion, type BubbleAction, type Mood } from '../../../src/components/Companion';
-import { canBeg, DONATE_AMOUNTS, DONATE_PROMPTPAY, levelFor } from '../../../src/companion';
+import { canBeg, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, levelFor } from '../../../src/companion';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
 
 /** ปัดเศษให้น้อง — แต่ละคนเลือกเอง ปัดขึ้นเป็นหลักสิบ */
@@ -20,7 +20,7 @@ export default function SummaryScreen() {
   const { bill, update, perms } = useBill(id);
   const store = useStore();
   const [phase, setPhase] = useState<Phase>('cheer');
-  const [amount, setAmount] = useState<number>(25);
+  const [amount, setAmount] = useState<number>(DONATE_DEFAULT);
   const [custom, setCustom] = useState<string | null>(null);
   const [leveled, setLeveled] = useState(false);
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
@@ -50,13 +50,13 @@ export default function SummaryScreen() {
       ...split.people.map((p) => {
         const t = tipById.get(p.personId)!;
         return t.tip > 0
-          ? `• ${name(p.personId)}: ${fmt(t.pay)} ฿ (ยอดจริง ${fmt(p.total)} + ให้น้องขอทาน ${fmt(t.tip)})`
+          ? `• ${name(p.personId)}: ${fmt(t.pay)} ฿ (ยอดจริง ${fmt(p.total)} + ให้น้องม่อมๆ ${fmt(t.tip)})`
           : `• ${name(p.personId)}: ${fmt(p.total)} ฿`;
       }),
       `รวม ${fmt(split.grandTotal)} ฿`,
     ];
     await Share.share({ message: lines.join('\n') }).catch(() => undefined);
-    if (canBeg(store.lastBeg)) {
+    if (store.companion === 'normal' && canBeg(store.lastBeg, store.lastDonate)) {
       store.markBeg();
       setPhase('beg');
     }
@@ -136,7 +136,7 @@ export default function SummaryScreen() {
             ))}
 
         <Card tone="pink" style={{ gap: 2 }}>
-          <T style={{ fontWeight: '600' }}>ปัดเศษ ให้น้องขอทาน (ไม่บังคับ)</T>
+          <T style={{ fontWeight: '600' }}>ปัดเศษ ให้น้องม่อมๆ (ไม่บังคับ)</T>
           <T style={{ color: C.muted, fontSize: 12 }}>
             {tip.totalTip > 0
               ? `${tip.rows.filter((r) => r.tip > 0).length} คนปัดให้แล้ว, น้องได้ ${fmt(tip.totalTip)} ฿`

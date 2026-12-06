@@ -34,11 +34,11 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
       ...split.people.map((p) => {
         const t = tipById.get(p.personId)!;
         return t.tip > 0
-          ? `• ${name(p.personId)}: ${formatMoney(t.pay)} ฿ (ยอดจริง ${formatMoney(p.total)} · ให้น้องขอทาน ${formatMoney(t.tip)})`
+          ? `• ${name(p.personId)}: ${formatMoney(t.pay)} ฿ (ยอดจริง ${formatMoney(p.total)} · ให้น้องม่อมๆ ${formatMoney(t.tip)})`
           : `• ${name(p.personId)}: ${formatMoney(p.total)} ฿`;
       }),
       `รวม ${formatMoney(split.grandTotal)} ฿`,
-      ...(tip.totalTip > 0 ? [`🥣 ปัดเศษให้น้องขอทาน รวม ${formatMoney(tip.totalTip)} ฿`] : []),
+      ...(tip.totalTip > 0 ? [`🥣 ปัดเศษให้น้องม่อมๆ รวม ${formatMoney(tip.totalTip)} ฿`] : []),
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -59,7 +59,7 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
         <div className="tip-head">
           <span className="tip-avatar" aria-hidden="true">🥣</span>
           <div className="tip-text">
-            <strong>ปัดเศษ ให้น้องขอทาน (ไม่บังคับ)</strong>
+            <strong>ปัดเศษ ให้น้องม่อมๆ (ไม่บังคับ)</strong>
             <span>
               {tippers > 0
                 ? `${tippers} คนปัดให้แล้ว · น้องได้ ${formatMoney(tip.totalTip)} ฿`
@@ -110,7 +110,7 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
                   </select>
                 </td>
                 {tipOn && (
-                  <td className="n total" title={t.tip ? `ให้น้องขอทาน ${formatMoney(t.tip)} ฿` : 'ลงตัวพอดี'}>
+                  <td className="n total" title={t.tip ? `ให้น้องม่อมๆ ${formatMoney(t.tip)} ฿` : 'ลงตัวพอดี'}>
                     {formatMoney(t.pay)}
                     {t.tip > 0 && <div className="tip-mini">+{formatMoney(t.tip)}</div>}
                   </td>
@@ -151,7 +151,7 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
         {clean ? '✅ ผลรวมทุกคนตรงกับยอดบิล' : '⚠️ ยังมีจุดที่ต้องตรวจสอบ'}
       </p>
       {tip.totalTip > 0 && (
-        <p className="muted small-text">ไฟล์ Excel/CSV ที่ export ยังเป็นยอดจริงตามใบเสร็จ ส่วนที่ปัดขึ้นเป็นเงินโดเนทให้น้องขอทาน</p>
+        <p className="muted small-text">ไฟล์ Excel/CSV ที่ export ยังเป็นยอดจริงตามใบเสร็จ ส่วนที่ปัดขึ้นเป็นเงินโดเนทให้น้องม่อมๆ</p>
       )}
       <IssueList issues={split.issues} />
     </Card>
