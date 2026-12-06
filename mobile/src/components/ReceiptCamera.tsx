@@ -21,7 +21,7 @@ const TIPS_KEY = 'khotan:cameraTips';
 const TIPS = [
   ['วางบนพื้นเรียบสีเข้ม', 'ใบเสร็จสีขาวบนโต๊ะสีเข้ม หนูหาขอบได้ง่าย'],
   ['ถ่ายตรงจากด้านบน', 'มือถือขนานกับใบเสร็จ ไม่เอียง ไม่ให้กระดาษโค้ง'],
-  ['ให้ใบเสร็จเต็มกรอบ', 'ทั้งใบอยู่ในกรอบ ไม่ตัดหัวหรือยอดรวมท้ายใบ'],
+  ['ให้ใบเสร็จเต็มกรอบ', 'ทั้งใบอยู่ในกรอบ เห็นหัวบิล ยอดรวมท้ายใบ และราคาฝั่งขวาครบ'],
   ['แสงพอ ไม่มีเงา', 'เลี่ยงเงามือและแสงสะท้อน มืดไปกดไฟฉายได้'],
   ['ถ่ายใบจริง ไม่ถ่ายจากจอ', 'รูปจากจอคอมมีเส้นและแสงจอ อ่านพลาดง่าย'],
 ] as const;
@@ -98,7 +98,7 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
         const top = insets.top + 64;
         const bottom = insets.bottom + 150;
         const height = view.height - top - bottom;
-        const width = Math.min(view.width * 0.82, height * 0.62);
+        const width = Math.min(view.width * 0.9, height * 0.75);
         return { x: (view.width - width) / 2, y: top, width, height };
       })()
     : null;
@@ -122,7 +122,10 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
         ctx.rotate(90);
         size = { width: photo.height, height: photo.width };
       }
-      const crop = frameToPhotoRect(view, frame, size);
+      // Cut only above and below the frame. Never the sides: prices sit at the right edge of the
+      // paper and a wide receipt easily pokes out of the frame (that is how prices went missing).
+      const inFrame = frameToPhotoRect(view, frame, size);
+      const crop = { x: 0, y: inFrame.y, width: size.width, height: inFrame.height };
       ctx.crop({ originX: crop.x, originY: crop.y, width: crop.width, height: crop.height });
       ctx.resize({ width: ocrWidth(crop.width) });
       const image = await ctx.renderAsync();

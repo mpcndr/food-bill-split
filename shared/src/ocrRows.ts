@@ -1,5 +1,5 @@
 /**
- * Rebuild receipt rows from OCR words by position.
+ * Rebuild receipt rows from OCR lines (or words) by position.
  *
  * Tesseract often reads the price column of a receipt as a separate block, so "1 x ชาเขียว" and
  * "39.00" come back as different lines, far apart. A receipt row is everything at the same height:

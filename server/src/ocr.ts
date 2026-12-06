@@ -42,7 +42,7 @@ export interface OcrResult {
 interface TLine {
   text: string;
   confidence: number;
-  words?: OcrWord[];
+  bbox?: OcrWord['bbox'];
 }
 interface TBlock {
   paragraphs?: { lines?: TLine[] }[];
@@ -55,12 +55,16 @@ export function recognize(image: Buffer): Promise<OcrResult> {
     const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
     const blocks = (data as unknown as { blocks?: TBlock[] | null }).blocks ?? [];
     const tLines = blocks.flatMap((b) => (b.paragraphs ?? []).flatMap((p) => p.lines ?? []));
-    // Rebuild rows by position: Tesseract often puts the price column in its own block,
-    // which separates "1 x ชาเขียว" from its "39.00". Falls back to Tesseract's own lines.
-    const words = tLines.flatMap((l) => l.words ?? []);
-    let lines: OcrLine[] = words.length
-      ? rowsFromWords(words)
-      : tLines.map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence) }));
+    // Tesseract sometimes puts the price column in its own block, separating "1 x ชาเขียว" from
+    // its "39.00". Put Tesseract's lines that sit at the same height back into one row. Whole lines,
+    // not single words: Thai words come back in tiny pieces with their vowel marks split off.
+    const units = tLines
+      .filter((l) => l.bbox)
+      .map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence), bbox: l.bbox! }));
+    let lines: OcrLine[] =
+      units.length === tLines.length && units.length
+        ? rowsFromWords(units)
+        : tLines.map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence) }));
     if (!lines.length) {
       lines = (data.text ?? '').split(/\r?\n/).map((text) => ({ text }));
     }

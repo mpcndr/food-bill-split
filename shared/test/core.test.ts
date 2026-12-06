@@ -509,3 +509,16 @@ test('OCR rows: a price column read as its own block goes back on its row', asyn
   const r = parseReceiptText(rows, { force: true });
   assert.deepEqual(r.items.map((i) => [i.qty, i.lineTotal]), [[1, 39], [1, 179]]);
 });
+
+test('OCR rows from whole Tesseract lines: Thai text stays whole, the price line joins its row', async () => {
+  const { rowsFromWords } = await import('../src/index.ts');
+  const l = (text: string, x0: number, y0: number, x1: number, y1: number) => ({ text, confidence: 70, bbox: { x0, y0, x1, y1 } });
+  const rows = rowsFromWords([
+    l('ลูกค้า : โต๊ะ 2', 40, 20, 420, 70),
+    l('1 x ชาเขียวเย็น(รีฟิล)', 40, 100, 560, 150), // tall: vowel marks above
+    l('1 x ชาเขียวร้อน (รีฟิล)', 40, 165, 580, 212),
+    l('39.00', 1000, 110, 1150, 145),
+    l('39.00', 1000, 172, 1150, 206),
+  ]);
+  assert.deepEqual(rows.map((r) => r.text), ['ลูกค้า : โต๊ะ 2', '1 x ชาเขียวเย็น(รีฟิล)    39.00', '1 x ชาเขียวร้อน (รีฟิล)    39.00']);
+});
