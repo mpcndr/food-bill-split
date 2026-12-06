@@ -23,7 +23,8 @@ export default function DeleteBill() {
   const others = Object.keys(bill.members ?? {}).length;
   const lost: [typeof Receipt, string][] = [
     [UtensilsCrossed, `${bill.items.length} รายการอาหาร`],
-    [Users, `${bill.people.length} คนที่หารกัน${others ? ` · เพื่อน ${others} คนในห้องบิลจะไม่เห็นบิลนี้อีก` : ''}`],
+    [Users, `${bill.people.length} คนที่หารกัน`],
+    ...(others ? ([[Users, `เพื่อน ${others} คนในห้องบิลจะไม่เห็นบิลนี้อีก`]] as [typeof Receipt, string][]) : []),
     [Receipt, `${bill.receipts.length} ใบเสร็จ และยอดของแต่ละคน`],
     [Wallet, 'สถานะใครจ่ายแล้ว / ยังไม่จ่าย'],
   ];
@@ -46,7 +47,7 @@ export default function DeleteBill() {
 
       <View style={{ backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.line, padding: 16, gap: 4 }}>
         <T style={{ fontWeight: '600', fontSize: 17 }} numberOfLines={2}>{bill.title || 'บิลไม่มีชื่อ'}</T>
-        <T style={{ color: C.muted, fontSize: 13 }}>{[bill.restaurant, bill.date].filter(Boolean).join(' · ') || 'ไม่มีชื่อร้าน'}</T>
+        <T style={{ color: C.muted, fontSize: 13 }}>{[bill.restaurant, bill.date].filter(Boolean).join(', ') || 'ไม่มีชื่อร้าน'}</T>
         <T style={{ fontSize: 26, marginTop: 6 }}>{fmt(total)}</T>
       </View>
 
@@ -63,7 +64,7 @@ export default function DeleteBill() {
       <View style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 12, flexDirection: 'row', gap: 10 }}>
         <TriangleAlert size={18} color={C.accentInk} />
         <T style={{ flex: 1, color: C.accentInk, fontSize: 13 }}>
-          {allowed ? 'ลบแล้วกู้คืนไม่ได้นะ ถ้ายังต้องเก็บเงินเพื่อนอยู่ ลองส่งยอดให้ครบก่อน' : perms ? 'ลบบิลได้เฉพาะคนที่สร้างบิล' : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — สิทธิ์ลบมาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง'}
+          {allowed ? 'ลบแล้วกู้คืนไม่ได้นะ ถ้ายังต้องเก็บเงินเพื่อนอยู่ ลองส่งยอดให้ครบก่อน' : perms ? 'ลบบิลได้เฉพาะคนที่สร้างบิล' : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ สิทธิ์ลบมาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง'}
         </T>
       </View>
 

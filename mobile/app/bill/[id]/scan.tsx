@@ -132,7 +132,7 @@ export default function ScanScreen() {
               </View>
             ))}
             {parsed.items.length > 0 && (
-              <T style={{ fontSize: 12, color: C.muted, textAlign: 'center' }}>แตะเพื่อแก้ · ปัดไปทางซ้ายเพื่อลบ</T>
+              <T style={{ fontSize: 12, color: C.muted, textAlign: 'center' }}>แตะเพื่อแก้, ปัดไปทางซ้ายเพื่อลบ</T>
             )}
             {parsed.items.map((it) => {
               const u = new Set(it.uncertain);
@@ -141,7 +141,7 @@ export default function ScanScreen() {
                 <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
                   <TextInput
                     value={it.name}
-                    placeholder="อ่านชื่อไม่ออก — ใส่ชื่อ"
+                    placeholder="อ่านชื่อไม่ออก ใส่ชื่อ"
                     placeholderTextColor={C.accentInk}
                     onChangeText={(t) => patchItem(it.key, { name: t }, 'name')}
                     accessibilityLabel="ชื่อรายการ"
@@ -176,14 +176,14 @@ export default function ScanScreen() {
                   {Math.abs(gap) < 0.01
                     ? `รวมรายการ ${fmt(itemsSum)} ตรงกับใบเสร็จแล้ว`
                     : gap > 0
-                      ? `รวมรายการ ${fmt(itemsSum)} — ยังขาดอีก ${fmt(gap)} บาท น่าจะมีรายการที่หนูอ่านไม่เจอ`
-                      : `รวมรายการ ${fmt(itemsSum)} — เกินใบเสร็จ ${fmt(-gap)} บาท เช็กรายการที่ไม่ใช่อาหารหน่อยน้า`}
+                      ? `รวมรายการ ${fmt(itemsSum)} ยังขาดอีก ${fmt(gap)} บาท น่าจะมีรายการที่หนูอ่านไม่เจอ`
+                      : `รวมรายการ ${fmt(itemsSum)} เกินใบเสร็จ ${fmt(-gap)} บาท เช็กรายการที่ไม่ใช่อาหารหน่อยน้า`}
                 </T>
               </View>
             )}
             {!parsed.notReceipt && parsed.unparsed.length > 0 && (
               <Card tone="soft" style={{ gap: 6 }}>
-                <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก — แตะ + ถ้าเป็นรายการอาหาร</T>
+                <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก แตะ + ถ้าเป็นรายการอาหาร</T>
                 {parsed.unparsed.map((line) => (
                   <View key={line} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <T style={{ flex: 1, color: C.ink, fontSize: 13 }} numberOfLines={2}>{line}</T>

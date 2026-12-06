@@ -39,14 +39,14 @@ export default function BillScreen() {
   } else say = bill.splitMode === 'equal' ? 'หารเท่ากันง่ายสุด! แต่คนกินน้อยอาจไม่แฮปปี้นะ~' : 'หารครบแล้ว ดูยอดได้เลย~';
 
   const chargeText = bill.charges.length
-    ? bill.charges.map((c) => `${c.kind === 'service' ? 'SC' : c.kind === 'vat' ? 'VAT' : c.label}${c.rate ? ` ${c.rate}%` : ''}`).join(' · ')
-    : 'ยังไม่มี — แตะเพื่อคิด SC / VAT';
+    ? bill.charges.map((c) => `${c.kind === 'service' ? 'SC' : c.kind === 'vat' ? 'VAT' : c.label}${c.rate ? ` ${c.rate}%` : ''}`).join(', ')
+    : 'ยังไม่มี แตะเพื่อคิด SC / VAT';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header
         title={bill.title || 'บิลใหม่'}
-        subtitle={[bill.restaurant, bill.date, bill.people.length ? `${bill.people.length} คน` : ''].filter(Boolean).join(' · ')}
+        subtitle={[bill.restaurant, bill.date, bill.people.length ? `${bill.people.length} คน` : ''].filter(Boolean).join(', ')}
         right={
           perms?.bill.delete ? (
             <IconButton label="ลบบิลนี้" onPress={() => go('delete')} bg={C.surface}>
@@ -60,7 +60,7 @@ export default function BillScreen() {
           <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>
             <T style={{ fontSize: 13, color: syncError ? C.accentInk : C.muted }}>
               {syncError
-                ? `ยังซิงก์ไม่ได้: ${syncError} — ปุ่มลบจะใช้ได้เมื่อเซิร์ฟเวอร์ยืนยันสิทธิ์`
+                ? `ยังซิงก์ไม่ได้: ${syncError} ปุ่มลบจะใช้ได้เมื่อเซิร์ฟเวอร์ยืนยันสิทธิ์`
                 : perms
                   ? perms.role === 'editor'
                     ? 'คุณเป็นสมาชิก: เพิ่มรายการได้ แก้/ลบได้เฉพาะที่คุณเพิ่ม'
@@ -172,7 +172,7 @@ export default function BillScreen() {
                   : bill.splitMode === 'equal'
                     ? 'ทุกคนหารเท่ากัน'
                     : who.length
-                      ? who.join(' · ')
+                      ? who.join(', ')
                       : 'ยังไม่มีใครกิน แตะเพื่อเลือก';
               const removeItem = () =>
                 Alert.alert('ลบรายการนี้?', it.name || it.nameTh || 'ไม่มีชื่อ', [

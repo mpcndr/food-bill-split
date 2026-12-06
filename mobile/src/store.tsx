@@ -183,5 +183,5 @@ export function sortedBills(bills: Record<string, Bill>): Bill[] {
 
 /** Shown when the server has not (yet) granted an action. */
 export function notAllowed(perms: BillPermissions | undefined, what: string) {
-  Alert.alert('ทำไม่ได้นะ', perms ? `คุณไม่มีสิทธิ์${what}` : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — สิทธิ์มาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง');
+  Alert.alert('ทำไม่ได้นะ', perms ? `คุณไม่มีสิทธิ์${what}` : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ สิทธิ์มาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง');
 }

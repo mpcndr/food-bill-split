@@ -198,7 +198,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
             // amount misread: the printed rate still tells us the discount, flagged for review
             prev.discount = byRate;
             if (!prev.uncertain.includes('lineTotal')) prev.uncertain.push('lineTotal');
-            out.warnings.push(`ส่วนลดของ "${prev.name}" อ่านไม่ชัด — คิดจาก ${rate![1]}% = ${byRate.toFixed(2)} กรุณาตรวจสอบ`);
+            out.warnings.push(`ส่วนลดของ "${prev.name}" อ่านไม่ชัด คิดจาก ${rate![1]}% = ${byRate.toFixed(2)} กรุณาตรวจสอบ`);
           }
           if (prev.discount !== null) continue;
         }
@@ -550,7 +550,7 @@ function fillFromTotal(r: ParsedReceipt) {
   item.lineTotal = rest;
   if (item.qty && item.qty > 0) item.unitPrice = Math.round((rest / item.qty) * 100) / 100;
   if (!item.uncertain.includes('lineTotal')) item.uncertain.push('lineTotal');
-  r.warnings.push(`ราคา "${item.name}" อ่านไม่ชัด — คำนวณจากยอดสุทธิ ${rest.toFixed(2)} กรุณาตรวจสอบ`);
+  r.warnings.push(`ราคา "${item.name}" อ่านไม่ชัด คำนวณจากยอดสุทธิ ${rest.toFixed(2)} กรุณาตรวจสอบ`);
 }
 
 function recoverTotal(r: ParsedReceipt) {
@@ -612,7 +612,7 @@ function notAReceipt(r: ParsedReceipt, lines: OcrLine[]): ParsedReceipt {
     notReceipt: true,
     items: [],
     unparsed: lines.map((l) => (l.text ?? '').trim()).filter(Boolean),
-    warnings: ['รูปนี้ไม่เหมือนใบเสร็จ — ไม่พบราคาหรือยอดรวม หนูเลยไม่เพิ่มรายการให้ ลองถ่ายใบเสร็จใหม่อีกครั้ง'],
+    warnings: ['รูปนี้ไม่เหมือนใบเสร็จ ไม่พบราคาหรือยอดรวม หนูเลยไม่เพิ่มรายการให้ ลองถ่ายใบเสร็จใหม่อีกครั้ง'],
   };
 }
 
@@ -653,20 +653,20 @@ export function receiptCheck(r: ParsedReceipt): ReceiptCheck {
 
 function validate(r: ParsedReceipt) {
   const c = receiptCheck(r);
-  if (!r.items.length) r.warnings.push('อ่านรายการอาหารไม่พบ — กรุณาเพิ่มรายการเอง');
+  if (!r.items.length) r.warnings.push('อ่านรายการอาหารไม่พบ กรุณาเพิ่มรายการเอง');
   if (r.subtotal.value !== null && Math.abs(c.itemsGross - r.subtotal.value) > 0.01 && Math.abs(c.itemsNet - r.subtotal.value) > 0.01) {
     r.warnings.push(
-      `ผลรวมรายการที่อ่านได้ (${c.itemsGross.toFixed(2)}) ไม่ตรงกับยอดรวมในใบเสร็จ (${r.subtotal.value.toFixed(2)}) — อาจมีรายการที่อ่านผิดหรือตกหล่น`,
+      `ผลรวมรายการที่อ่านได้ (${c.itemsGross.toFixed(2)}) ไม่ตรงกับยอดรวมในใบเสร็จ (${r.subtotal.value.toFixed(2)}) อาจมีรายการที่อ่านผิดหรือตกหล่น`,
     );
   }
   if (r.itemCount !== null && r.items.every((i) => i.qty !== null && !i.uncertain.includes('qty'))) {
     const qtySum = r.items.reduce((s, i) => s + (i.qty ?? 0), 0);
-    if (qtySum !== r.itemCount) r.warnings.push(`ใบเสร็จบอก ${r.itemCount} ชิ้น แต่อ่านได้ ${qtySum} ชิ้น — อาจมีรายการตกหล่น`);
+    if (qtySum !== r.itemCount) r.warnings.push(`ใบเสร็จบอก ${r.itemCount} ชิ้น แต่อ่านได้ ${qtySum} ชิ้น อาจมีรายการตกหล่น`);
   }
-  if (r.total.value === null) r.warnings.push('ไม่พบยอดสุทธิ (Total) — กรุณาตรวจสอบหรือกรอกเอง');
+  if (r.total.value === null) r.warnings.push('ไม่พบยอดสุทธิ (Total) กรุณาตรวจสอบหรือกรอกเอง');
   else if (c.gap !== null && Math.abs(c.gap) > 1.5) {
     r.warnings.push(
-      `ยอดสุทธิ ${r.total.value.toFixed(2)} ไม่ตรงกับ รายการ + ค่าบริการ + ภาษี - ส่วนลด (${round2(r.total.value - c.gap).toFixed(2)}) — ตรวจสอบตัวเลขที่ไฮไลต์`,
+      `ยอดสุทธิ ${r.total.value.toFixed(2)} ไม่ตรงกับ รายการ + ค่าบริการ + ภาษี - ส่วนลด (${round2(r.total.value - c.gap).toFixed(2)}) ตรวจสอบตัวเลขที่ไฮไลต์`,
     );
   }
 }

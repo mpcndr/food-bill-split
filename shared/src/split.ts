@@ -159,7 +159,7 @@ export function computeSplit(bill: Bill): SplitResult {
       } else if (Math.abs(gap) > tol) {
         issues.push({
           level: 'warning',
-          message: `ยอดที่คำนวณได้ (${computedTotal.toFixed(2)}) ไม่ตรงกับยอดในใบเสร็จ (${stated.toFixed(2)}) ต่างกัน ${gap.toFixed(2)} ฿ — ตรวจรายการ ค่าบริการ หรือภาษีอีกครั้ง`,
+          message: `ยอดที่คำนวณได้ (${computedTotal.toFixed(2)}) ไม่ตรงกับยอดในใบเสร็จ (${stated.toFixed(2)}) ต่างกัน ${gap.toFixed(2)} ฿ ตรวจรายการ ค่าบริการ หรือภาษีอีกครั้ง`,
         });
       }
     }

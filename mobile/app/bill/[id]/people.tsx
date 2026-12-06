@@ -98,7 +98,7 @@ export default function PeopleSheet() {
       </View>
       {gangs.length > 0 && (
         <View style={{ gap: 6 }}>
-          <T style={{ color: C.muted, fontSize: 12 }}>แก๊งเดิม — แตะเพื่อใส่ทั้งแก๊ง</T>
+          <T style={{ color: C.muted, fontSize: 12 }}>แก๊งเดิม แตะเพื่อใส่ทั้งแก๊ง</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {gangs.map((g) => (
               <Pressable key={g.label} accessibilityRole="button" onPress={() => addNames(g.names)} style={{ backgroundColor: C.line, borderRadius: R.pill, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' }}>

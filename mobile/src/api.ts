@@ -16,7 +16,7 @@ export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promi
       body: JSON.stringify({ image: base64, mimeType }),
     });
   } catch {
-    throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) — เช็กว่า server รันอยู่ และมือถืออยู่ Wi-Fi เดียวกับคอม`);
+    throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) เช็กว่า server รันอยู่ และมือถืออยู่ Wi-Fi เดียวกับคอม`);
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? `เซิร์ฟเวอร์ตอบ ${res.status}`);

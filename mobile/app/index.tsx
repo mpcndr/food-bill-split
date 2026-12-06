@@ -112,7 +112,7 @@ export default function Home() {
                   {b.title || 'บิลไม่มีชื่อ'}
                 </T>
                 <T style={{ color: C.muted, fontSize: 12 }}>
-                  {[b.restaurant, b.date, `${b.people.length} คน`].filter(Boolean).join(' · ')}
+                  {[b.restaurant, b.date, `${b.people.length} คน`].filter(Boolean).join(', ')}
                 </T>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 2 }}>

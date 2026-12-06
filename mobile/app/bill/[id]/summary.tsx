@@ -37,7 +37,7 @@ export default function SummaryScreen() {
     perms?.people[pid]?.claim ? update((b) => ({ ...b, people: b.people.map((p) => (p.id === pid ? { ...p, userId: perms.userId } : p)) })) : notAllowed(perms, 'เลือกคนนี้');
 
   const toggleTip = (pid: string) =>
-    !perms?.people[pid]?.tip ? notAllowed(perms, 'ปัดเศษแทนคนอื่น — เจ้าตัวต้องกดเอง') : update((b) => {
+    !perms?.people[pid]?.tip ? notAllowed(perms, 'ปัดเศษแทนคนอื่น เจ้าตัวต้องกดเอง') : update((b) => {
       const next = { ...(b.tipBy ?? {}) };
       if (next[pid]) delete next[pid];
       else next[pid] = TIP_STEP;
@@ -46,7 +46,7 @@ export default function SummaryScreen() {
 
   const shareText = async () => {
     const lines = [
-      `${bill.title || 'หารค่าอาหาร'}${bill.restaurant ? ` — ${bill.restaurant}` : ''}${bill.date ? ` (${bill.date})` : ''}`,
+      `${bill.title || 'หารค่าอาหาร'}${bill.restaurant ? ` ${bill.restaurant}` : ''}${bill.date ? ` (${bill.date})` : ''}`,
       ...split.people.map((p) => {
         const t = tipById.get(p.personId)!;
         return t.tip > 0
@@ -120,7 +120,7 @@ export default function SummaryScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 260, gap: 12 }}>
         <Card tone="ink" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
-            <T style={{ color: C.bg, opacity: 0.8, fontSize: 12 }}>ค่าอาหารทั้งบิล · {bill.people.length} คน</T>
+            <T style={{ color: C.bg, opacity: 0.8, fontSize: 12 }}>ค่าอาหารทั้งบิล {bill.people.length} คน</T>
             <T style={{ color: C.bg, fontSize: 26, fontWeight: '600' }}>{fmt(split.grandTotal)} ฿</T>
           </View>
           <Pill check={clean} label={clean ? 'ตรงเป๊ะ' : 'ต้องตรวจ'} tone={clean ? 'soft' : 'pink'} />
@@ -139,7 +139,7 @@ export default function SummaryScreen() {
           <T style={{ fontWeight: '600' }}>ปัดเศษ ให้น้องขอทาน (ไม่บังคับ)</T>
           <T style={{ color: C.muted, fontSize: 12 }}>
             {tip.totalTip > 0
-              ? `${tip.rows.filter((r) => r.tip > 0).length} คนปัดให้แล้ว · น้องได้ ${fmt(tip.totalTip)} ฿`
+              ? `${tip.rows.filter((r) => r.tip > 0).length} คนปัดให้แล้ว, น้องได้ ${fmt(tip.totalTip)} ฿`
               : 'ใครอยากปัด แตะปุ่มที่การ์ดของตัวเอง ปัดขึ้นเป็นหลักสิบให้น้อง'}
           </T>
         </Card>
@@ -158,7 +158,7 @@ export default function SummaryScreen() {
                   </T>
                 </View>
                 <T style={{ fontSize: 22, fontWeight: '600' }}>{on ? fmtShort(t.pay) : fmt(p.total)} ฿</T>
-                <T style={{ color: C.muted, fontSize: 11 }}>{on ? (t.tip > 0 ? `ยอดจริง ${fmt(p.total)} · ให้น้อง ${fmt(t.tip)}` : 'ลงตัวพอดี น้องอด') : 'ยอดจริง'}</T>
+                <T style={{ color: C.muted, fontSize: 11 }}>{on ? (t.tip > 0 ? `ยอดจริง ${fmt(p.total)}, ให้น้อง ${fmt(t.tip)}` : 'ลงตัวพอดี น้องอด') : 'ยอดจริง'}</T>
                 {!perms?.people[p.personId]?.tip ? (
                   perms?.people[p.personId]?.claim ? (
                     <Pressable accessibilityRole="button" onPress={() => claim(p.personId)} style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
@@ -242,7 +242,7 @@ export default function SummaryScreen() {
                 ? 'ใส่ยอดที่อยากให้ก่อนน้า'
                 : next.name !== level.name
                   ? `${fmtShort(amount)} ฿ → น้อง${next.does}!`
-                  : `${fmtShort(amount)} ฿ · โอนพร้อมเพย์${DONATE_PROMPTPAY ? ` ${DONATE_PROMPTPAY}` : ''} แล้วกด “โอนแล้ว”`}
+                  : `${fmtShort(amount)} ฿, โอนพร้อมเพย์${DONATE_PROMPTPAY ? ` ${DONATE_PROMPTPAY}` : ''} แล้วกด “โอนแล้ว”`}
             </T>
           </View>
         ) : null}

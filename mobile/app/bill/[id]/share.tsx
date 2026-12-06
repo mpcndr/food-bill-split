@@ -35,7 +35,7 @@ export default function ShareSheet() {
     ? 'ยังไม่มีใครกินเลย ใครกินบ้างคะ~'
     : over
       ? `รวม ${total} ส่วน เกินจำนวนจริง (${item.qty} ชิ้น) ใครแอบกินเพิ่ม?`
-      : `รวม ${total} ส่วน · หารให้แล้วน้า`;
+      : `รวม ${total} ส่วน, หารให้แล้วน้า`;
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 14 }}>
@@ -44,7 +44,7 @@ export default function ShareSheet() {
           <T style={{ fontSize: 22, fontWeight: '600' }} numberOfLines={2}>
             {item.name || item.nameTh}
           </T>
-          <T style={{ color: C.muted, fontSize: 13 }}>{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `${item.qty} ชิ้น` : ''].filter(Boolean).join(' · ')}</T>
+          <T style={{ color: C.muted, fontSize: 13 }}>{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `${item.qty} ชิ้น` : ''].filter(Boolean).join(', ')}</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, marginRight: 8 }}>
           {p?.edit && (
@@ -60,7 +60,7 @@ export default function ShareSheet() {
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T style={{ fontSize: 22 }}>{item.lineTotal === null ? '?' : `${fmt(item.lineTotal)} ฿`}</T>
-          <T style={{ color: C.muted, fontSize: 12 }}>ส่วนละ {total ? fmt(ppp) : '–'} ฿</T>
+          <T style={{ color: C.muted, fontSize: 12 }}>ส่วนละ {total ? fmt(ppp) : '-'} ฿</T>
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
