@@ -34,6 +34,11 @@ export function validateBill(input: unknown): string[] {
       }
     });
   }
+  if (b.currency !== undefined && b.currency !== null) {
+    const c = b.currency as unknown as Record<string, unknown>;
+    if (typeof c !== 'object' || !isStr(c.code) || !/^[A-Z]{3}$/.test(c.code) || typeof c.rate !== 'number' || !(c.rate > 0) || !isStr(c.rateDate) || (c.source !== 'auto' && c.source !== 'manual'))
+      errors.push('currency needs code (3 letters), rate > 0, rateDate and source auto|manual');
+  }
   if (!Array.isArray(b.charges)) errors.push('charges must be an array');
   else if (
     b.charges.some(

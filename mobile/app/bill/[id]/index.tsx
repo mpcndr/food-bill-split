@@ -3,11 +3,12 @@ import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-nati
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Archive, Camera, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react-native';
-import { computeSplit, formatDateTime, type SplitMode } from '@bill/shared';
+import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
+import { CurrencyField } from '../../../src/components/CurrencyField';
 import { SwipeRow } from '../../../src/components/SwipeRow';
 import { levelFor } from '../../../src/companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
@@ -23,6 +24,8 @@ export default function BillScreen() {
     router.push({ pathname: `/bill/[id]/${screen}`, params: { id: bill.id, ...extra } });
 
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
+  /** amounts in the receipt's own currency */
+  const money = (n: number) => (isForeign(bill.currency) ? `${currencyInfo(bill.currency.code).symbol}${fmt(n)}` : `${fmt(n)} ฿`);
   const drafts = Object.values(store.drafts).filter((d) => d.billId === bill.id).sort((a, b) => a.createdAt - b.createdAt);
   const unassigned = bill.items.filter((i) => split.items.find((s) => s.itemId === i.id && !s.ok));
   const ready = bill.people.length > 0 && bill.items.length > 0;
@@ -87,6 +90,7 @@ export default function BillScreen() {
             <TextInput value={bill.restaurant} onChangeText={(t) => update((b) => ({ ...b, restaurant: t }))} placeholder="ร้าน" placeholderTextColor={C.muted} accessibilityLabel="ร้าน" style={{ flex: 1, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
           </View>
           <DateTimeField value={bill.date} onChange={(v) => update((b) => ({ ...b, date: v }))} />
+          <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} />
         </Card>
 
         {drafts.length > 0 && (
@@ -118,8 +122,11 @@ export default function BillScreen() {
         {bill.items.length > 0 && (
           <Card tone="pink" style={{ gap: 4 }}>
             <T style={{ color: C.muted, fontSize: 12 }}>รวมทั้งบิล</T>
-            <T style={{ fontSize: 30, fontWeight: '700' }}>{fmt(split.grandTotal)} ฿</T>
-            {matched ? <Pill check label="ยอดตรงใบเสร็จ" /> : split.statedTotal !== null ? <Pill tone="white" label={`ใบเสร็จ ${fmt(split.statedTotal)} ฿`} /> : null}
+            <T style={{ fontSize: 30, fontWeight: '700' }}>
+              {money(split.grandTotal)}
+            </T>
+            {isForeign(bill.currency) ? <T style={{ color: C.muted, fontSize: 13 }}>ประมาณ {fmt(toThb(split.grandTotal, bill.currency))} ฿</T> : null}
+            {matched ? <Pill check label="ยอดตรงใบเสร็จ" /> : split.statedTotal !== null ? <Pill tone="white" label={`ใบเสร็จ ${money(split.statedTotal)}`} /> : null}
           </Card>
         )}
 

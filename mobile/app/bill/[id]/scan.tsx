@@ -4,13 +4,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw } from 'lucide-react-native';
-import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
+import { addParsedReceipt, currencyInfo, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { newDraftId, readPhoto, savePhoto } from '../../../src/drafts';
 import { ocrFeedback, ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
+import { CurrencyField } from '../../../src/components/CurrencyField';
 import { SwipeRow } from '../../../src/components/SwipeRow';
 import { ReceiptCropper, type Picked } from '../../../src/components/ReceiptCropper';
 import { C, fmt, R, shadow } from '../../../src/theme';
@@ -191,6 +192,16 @@ export default function ScanScreen() {
       ) : parsed ? (
         <>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 10 }} keyboardShouldPersistTaps="handled">
+            {!parsed.notReceipt && (parsed.currency || bill.currency) ? (
+              <Card tone="soft" style={{ gap: 6 }}>
+                {parsed.currency && parsed.currency !== (bill.currency?.code ?? 'THB') ? (
+                  <T style={{ fontSize: 13, color: C.accentInk }}>
+                    ใบนี้ดูเหมือนเป็นเงิน{currencyInfo(parsed.currency).name} ใช่ไหม เลือกให้ถูกแล้วหนูคิดเป็นบาทให้ตอนสรุปยอด
+                  </T>
+                ) : null}
+                <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} />
+              </Card>
+            ) : null}
             {parsed.warnings.map((w, i) => (
               <View key={`${i}-${w}`} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>

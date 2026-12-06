@@ -36,6 +36,8 @@ export const API_CODE = {
   TOO_LARGE: 'KT41300',
   /** เซิร์ฟเวอร์ผิดพลาด */
   SERVER_ERROR: 'KT50000',
+  /** ดึงอัตราแลกเปลี่ยนไม่ได้ (ให้ผู้ใช้ใส่เอง) */
+  FX_UNAVAILABLE: 'KT50201',
 } as const;
 
 export type ApiCode = (typeof API_CODE)[keyof typeof API_CODE];

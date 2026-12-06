@@ -4,6 +4,7 @@
  * so the UI can highlight it for the user to fill in.
  */
 import { parseNumber, round2 } from './money.ts';
+import { detectCurrency } from './currency.ts';
 import type { ItemField } from './types.ts';
 
 export interface OcrLine {
@@ -48,6 +49,8 @@ export interface ParsedReceipt {
   guests: number | null;
   /** "Items: 31" as printed — checked against the sum of quantities. */
   itemCount: number | null;
+  /** Currency the receipt seems to be in (ISO code), null = baht or unknown. Ask before using. */
+  currency: string | null;
   items: ParsedItem[];
   subtotal: ParsedField;
   serviceCharge: ParsedField & { rate: number | null };
@@ -131,6 +134,9 @@ const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙';
 function clean(text: string): string {
   return text
     .replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)))
+    // foreign receipts: "¥1,200", "₩12,000", "1,200円", "12,000원", "RM 12.50", "S$8.90"
+    .replace(/(?:[¥₩€£₫₱₭₹]|(?:HK|NT|S|A|US)?\$|\bRM|\bRp\.?)\s?(?=\d)/g, '')
+    .replace(/(\d)\s?(?:円|원|元|đ|₫)(?=\s|$)/g, '$1')
     .replace(/[\t ]+/g, ' ')
     .replace(/[.…·]{3,}/g, ' ')
     // a space before the decimal point ("682 .00", "89 ,00")
@@ -414,6 +420,7 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
   fillFromTotal(out);
   repairDigitByTotal(out);
   if (!opts.force && !looksLikeReceipt(out, lines)) return notAReceipt(out, lines);
+  out.currency = detectCurrency(lines.map((l) => l.text ?? '').join('\n'));
   validate(out);
   return out;
 }
@@ -719,6 +726,7 @@ function emptyReceipt(): ParsedReceipt {
     staff: null,
     guests: null,
     itemCount: null,
+    currency: null,
     items: [],
     subtotal: emptyField(),
     serviceCharge: { ...emptyField(), rate: null },

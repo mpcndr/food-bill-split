@@ -626,3 +626,23 @@ test('Google Vision response → rows: Thai words join without spaces, the price
   assert.equal(lines[0].confidence, 95);
   assert.throws(() => visionToLines({ responses: [{ error: { message: 'API key not valid' } }] }), /API key/);
 });
+
+test('foreign receipts: prices with currency signs, currency detected, conversion to baht', async () => {
+  const { detectCurrency, toThb, isForeign } = await import('../src/index.ts');
+  const jp = parseReceiptText(`ラーメン一蘭 渋谷店
+天然とんこつラーメン ¥980
+替玉 ¥210
+生ビール 600円
+合計 ¥1,790`);
+  assert.deepEqual(jp.items.map((i) => i.lineTotal), [980, 210, 600]);
+  assert.equal(jp.total.value, 1790);
+  assert.equal(jp.currency, 'JPY');
+  assert.equal(detectCurrency('김치찌개 9,000원\n합계 18,000원'), 'KRW');
+  assert.equal(detectCurrency('Nasi Lemak RM 12.50\nSST 6%'), 'MYR');
+  assert.equal(detectCurrency('ข้าวผัด 60.00\nรวมทั้งสิ้น 60.00'), null);
+  const c = { code: 'JPY', rate: 0.2265, rateDate: '2026-12-07', source: 'auto' as const };
+  assert.ok(isForeign(c));
+  assert.equal(toThb(1790, c), 405.44);
+  assert.equal(toThb(100, null), 100);
+  assert.equal(toThb(100, { ...c, code: 'THB' }), 100);
+});

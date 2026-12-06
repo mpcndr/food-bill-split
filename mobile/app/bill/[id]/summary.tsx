@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, MessageSquareText, QrCode } from 'lucide-react-native';
-import { computeSplit, normalizePromptPayId, roundUpForTip } from '@bill/shared';
+import { computeSplit, currencyInfo, isForeign, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, Pill, T } from '../../../src/components/ui';
 import { Companion, type BubbleAction, type Mood } from '../../../src/components/Companion';
@@ -29,9 +29,18 @@ export default function SummaryScreen() {
   const [sharing, setSharing] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
   const card = useRef<any>(null);
-  const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
+  // In baht: a foreign-currency bill is converted per person here, so tips, the LINE text and the
+  // PromptPay QR all work in baht. The bill itself keeps the receipt's currency.
+  const original = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
+  const split = useMemo(() => {
+    if (!bill || !original || !isForeign(bill.currency)) return original;
+    const people = original.people.map((p) => ({ ...p, total: toThb(p.total, bill.currency) }));
+    return { ...original, people, grandTotal: Math.round(people.reduce((a, p) => a + p.total, 0) * 100) / 100 };
+  }, [bill, original]);
   if (!bill || !split) return null;
 
+  const needsRate = !!bill.currency && bill.currency.code !== 'THB' && !(bill.currency.rate > 0);
+  const cur = isForeign(bill.currency) ? currencyInfo(bill.currency.code) : null;
   const tip = roundUpForTip(split, bill.tipBy ?? {});
   const tipById = new Map(tip.rows.map((r) => [r.personId, r]));
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
@@ -60,6 +69,9 @@ export default function SummaryScreen() {
           : `• ${name(p.personId)}: ${fmt(p.total)} ฿`;
       }),
       `รวม ${fmt(split.grandTotal)} ฿`,
+      ...(cur && original && bill.currency
+        ? [`(บิล ${cur.symbol}${fmt(original.grandTotal)} คิดที่ 1 ${cur.code} = ${bill.currency.rate} ฿)`]
+        : []),
     ];
     await Share.share({ message: lines.join('\n') }).catch(() => undefined);
     afterShare();
@@ -167,6 +179,19 @@ export default function SummaryScreen() {
           </View>
           <Pill check={clean} label={clean ? 'ตรงเป๊ะ' : 'ต้องตรวจ'} tone={clean ? 'soft' : 'pink'} />
         </Card>
+
+        {needsRate ? (
+          <View style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
+            <T style={{ color: C.accentInk, fontSize: 13 }}>บิลนี้เป็นเงินต่างประเทศ ใส่อัตราแลกเปลี่ยนในหน้าบิลก่อน หนูถึงคิดเป็นบาทได้</T>
+          </View>
+        ) : cur && original ? (
+          <View style={{ backgroundColor: C.soft, borderRadius: R.md, padding: 10 }}>
+            <T style={{ fontSize: 13 }}>
+              บิลเป็นเงิน{cur.name} {cur.symbol}
+              {fmt(original.grandTotal)} คิดเป็นบาทที่ 1 {cur.code} = {bill.currency!.rate} ฿
+            </T>
+          </View>
+        ) : null}
 
         {!clean &&
           split.issues
@@ -311,8 +336,8 @@ export default function SummaryScreen() {
       </Companion>
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
-        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} onPress={shareText} />
-        <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing} onPress={shareQr} />
+        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} disabled={needsRate} onPress={shareText} />
+        <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing || needsRate} onPress={shareQr} />
       </View>
 
       {/* รูปที่จะส่ง วาดไว้นอกจอ */}

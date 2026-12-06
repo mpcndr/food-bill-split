@@ -25,6 +25,7 @@ import {
 import { issueSession, requireUser } from './auth.ts';
 import { readReceipt, shutdownOcr } from './ocr.ts';
 import { learn, saveConfirmed } from './ocrStore.ts';
+import { rateToThb } from './fx.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
 import { deleteBill, getBill, listBills, saveBill } from './store.ts';
 import { validateBill } from './validate.ts';
@@ -108,6 +109,17 @@ app.post('/api/ocr/feedback', requireUser, async (req, res, next) => {
     ok(res, { learned, kept });
   } catch (err) {
     next(err);
+  }
+});
+
+// ── Exchange rates (foreign-currency bills) ─────────────────────────
+app.get('/api/fx', async (req, res) => {
+  const from = typeof req.query.from === 'string' ? req.query.from.trim().toUpperCase() : '';
+  if (!/^[A-Z]{3}$/.test(from)) return fail(res, 400, API_CODE.BAD_REQUEST, 'from ต้องเป็นรหัสสกุลเงิน 3 ตัว เช่น JPY');
+  try {
+    ok(res, await rateToThb(from));
+  } catch {
+    fail(res, 502, API_CODE.FX_UNAVAILABLE, 'ดึงอัตราแลกเปลี่ยนไม่ได้ตอนนี้ ใส่อัตราเองได้เลย');
   }
 });
 

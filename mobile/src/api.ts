@@ -99,3 +99,14 @@ export const billsApi = {
   put: (bill: Bill) => call<BillWithPerms>(`/api/bills/${encodeURIComponent(bill.id)}`, { method: 'PUT', body: JSON.stringify(bill) }),
   remove: (id: string) => call<void>(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
+
+/** Baht for 1 unit of a currency (server asks a free rate service). Throws ApiError when it can't. */
+export async function fetchRate(code: string): Promise<{ code: string; rate: number; rateDate: string; source: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/fx?from=${encodeURIComponent(code)}`, { headers: TUNNEL });
+  } catch {
+    throw new ApiError(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL})`, 0);
+  }
+  return unwrap(res);
+}

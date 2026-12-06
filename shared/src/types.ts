@@ -1,4 +1,5 @@
 // Core data model shared by the client and the server.
+import type { BillCurrency } from './currency.ts';
 // Money is stored in baht as plain numbers; all rounding happens in money.ts.
 
 /**
@@ -80,6 +81,8 @@ export interface Bill {
   splitMode: SplitMode;
   /** Spread the small gap between the calculated total and the printed receipt total. */
   matchStatedTotal: boolean;
+  /** Receipt currency and its rate to baht. Missing = baht. */
+  currency?: BillCurrency | null;
   /** ปัดเศษให้น้องขอทาน — แต่ละคนเลือกเอง: personId -> ปัดขึ้นทีละกี่บาท (1/5/10). ไม่มี = ไม่ปัด. */
   tipBy?: Record<string, number>;
   /** Creator of the bill. Set by the server. */
