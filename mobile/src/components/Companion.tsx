@@ -40,7 +40,7 @@ const LEVEL_IMG: ImageSourcePropType[] = [
 function imageFor(mood: Mood, level?: string): ImageSourcePropType {
   const i = Math.max(0, LEVELS.findIndex((l) => l.name === level));
   if (mood === 'levelup' || (mood === 'idle' && i > 0)) return LEVEL_IMG[i];
-  return MOOD_IMG[mood === 'levelup' ? 'idle' : mood];
+  return MOOD_IMG[mood];
 }
 
 function useMoodAnimation(mood: Mood) {
