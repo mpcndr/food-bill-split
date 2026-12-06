@@ -27,7 +27,8 @@ export default function SummaryScreen() {
   const [custom, setCustom] = useState<string | null>(null);
   const [leveled, setLeveled] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const card = useRef<View>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
+  const card = useRef<any>(null);
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
   if (!bill || !split) return null;
 
@@ -318,7 +319,7 @@ export default function SummaryScreen() {
       <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>
         {promptpay ? (
           <PayCard
-            ref={card}
+            shotRef={card}
             title={bill.title || bill.restaurant || 'หารค่าอาหาร'}
             when={[bill.restaurant && bill.title ? bill.restaurant : '', bill.date].filter(Boolean).join(', ')}
             promptpay={promptpay}
