@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   API_CODE,
+  type ConfirmedItem,
   buildTemplateSheet,
   computeSplit,
   importTemplateGrid,
@@ -23,6 +24,7 @@ import {
 } from '@bill/shared';
 import { issueSession, requireUser } from './auth.ts';
 import { readReceipt, shutdownOcr } from './ocr.ts';
+import { learn, saveConfirmed } from './ocrStore.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
 import { deleteBill, getBill, listBills, saveBill } from './store.ts';
 import { validateBill } from './validate.ts';
@@ -77,6 +79,36 @@ app.post('/api/ocr/base64', async (req, res, next) => {
 app.post('/api/ocr/parse', (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text : '';
   ok(res, { parsed: parseReceiptText(text) });
+});
+
+/**
+ * The person checked a scan and kept these items: learn the corrected names and prices for the
+ * next scans, and keep them as ground truth for training (scanId from the OCR reply).
+ */
+app.post('/api/ocr/feedback', requireUser, async (req, res, next) => {
+  try {
+    const body = req.body as { scanId?: unknown; items?: unknown };
+    const items = Array.isArray(body?.items) ? body.items : null;
+    const valid =
+      items &&
+      items.length <= 200 &&
+      items.every(
+        (it) =>
+          it &&
+          typeof it.ocrName === 'string' &&
+          typeof it.name === 'string' &&
+          it.name.length <= 200 &&
+          (it.qty === null || typeof it.qty === 'number') &&
+          (it.lineTotal === null || typeof it.lineTotal === 'number'),
+      );
+    if (!valid) return fail(res, 400, API_CODE.BAD_REQUEST, 'items ต้องเป็นรายการ { ocrName, name, qty, lineTotal }');
+    const confirmed = items as ConfirmedItem[];
+    const learned = await learn(confirmed);
+    const kept = await saveConfirmed(typeof body.scanId === 'string' ? body.scanId : null, confirmed);
+    ok(res, { learned, kept });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ── Import ───────────────────────────────────────────────────────────

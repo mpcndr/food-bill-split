@@ -13,6 +13,8 @@ export interface ScanDraft {
   photo: string;
   /** ผลที่อ่านได้และที่แก้ไว้แล้ว ยังไม่ได้อ่าน = null */
   review: ParsedReceipt | null;
+  /** id ของการอ่านบนเซิร์ฟเวอร์ ใช้ส่งรายการที่ยืนยันแล้วกลับไปสอน OCR */
+  scanId?: string | null;
 }
 
 function folder(): Directory {

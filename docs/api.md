@@ -103,7 +103,10 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
       "lines": [ { "text": "1 x ชาเขียวร้อน (รีฟิล)    39.00", "confidence": 86 } ],
       "confidence": 74,
       "langs": "tha+eng",
-      "mode": "column"
+      "mode": "column",
+      "provider": "tesseract",
+      "cropped": true,
+      "scanId": "s_1b2c3d4e-..."
     },
     "parsed": {
       "notReceipt": false,
@@ -143,6 +146,11 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 - `unparsed`: บรรทัดที่ไม่ใช่รายการ แอปแสดงพร้อมปุ่ม + ให้เพิ่มเอง
 - `notReceipt: true`: รูปไม่ใช่ใบเสร็จ (`items` ว่าง, `unparsed` มีทุกบรรทัด)
 - `warnings`: ข้อความให้ผู้ใช้อ่าน เช่น ยอดไม่ตรง หรือราคาที่แก้จากยอดรวม
+- `items[].ocrName`: มีเมื่อชื่อถูกเปลี่ยนจากสิ่งที่เคยเรียนรู้ เป็นชื่อที่ OCR อ่านได้จริง
+- `ocr.provider`: `tesseract` หรือ `google` / `ocr.mode`: `column`, `sparse` (Tesseract) หรือ `document` (Google)
+- `ocr.cropped`: ตัดพื้นโต๊ะออกก่อนอ่านแล้ว
+- `ocr.scanId`: ส่งกลับมาที่ `/api/ocr/feedback` หลังผู้ใช้ยืนยัน (เป็น `null` ถ้าปิดการเก็บรูป)
+- ทั้งหมดนี้ทำงานยังไง ดู `docs/ocr.md`
 
 ```json
 // 400 ไม่มี image, ไม่ใช่รูป หรือรูปเสีย
@@ -162,6 +170,25 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 { "text": "1 x ชาเขียวเย็น 39.00\n1 x โชยุราเมง 99.00\nรวมทั้งสิ้น 138.00" }
 // 200
 { "code": "KT00000", "message": "ok", "data": { "parsed": { "...": "เหมือนข้างบน" } } }
+```
+
+### `POST /api/ocr/feedback` (ต้องมี token)
+
+ส่งหลังผู้ใช้กด "ใช้รายการนี้" สอน OCR ว่าชื่อและราคาที่ถูกคืออะไร ใช้กับการสแกนครั้งต่อไป และเก็บเป็นข้อมูลเทรน
+
+```json
+// request
+{
+  "scanId": "s_1b2c3d4e-...",
+  "items": [
+    { "ocrName": "ขาเบียวเย็น(ร็ฟิล)", "name": "ชาเขียวเย็น (รีฟิล)", "qty": 1, "lineTotal": 39 },
+    { "ocrName": "หาโก้กุงหวานอาเจนติน่า", "name": "ทาโก้กุ้งหวานอาเจนติน่า", "qty": 1, "lineTotal": 99 }
+  ]
+}
+// 200 learned = จำนวนคำในความจำทั้งหมด, kept = เก็บเป็นข้อมูลเทรนแล้วไหม
+{ "code": "KT00000", "message": "ok", "data": { "learned": 14, "kept": true } }
+// 400
+{ "code": "KT40000", "message": "items ต้องเป็นรายการ { ocrName, name, qty, lineTotal }", "data": null }
 ```
 
 ---

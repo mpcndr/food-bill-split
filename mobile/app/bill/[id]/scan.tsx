@@ -7,7 +7,7 @@ import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw } from 'lucide-rea
 import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { newDraftId, readPhoto, savePhoto } from '../../../src/drafts';
-import { ocrReceipt } from '../../../src/api';
+import { ocrFeedback, ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
@@ -17,10 +17,11 @@ import { C, fmt, R, shadow } from '../../../src/theme';
 
 type Step = 'pick' | 'camera' | 'crop' | 'reading' | 'review';
 /** Each row gets a stable key so deleting one row never shifts another row's inputs. */
-type Row = ParsedItem & { key: string; priceText: string };
+type Row = ParsedItem & { key: string; priceText: string; learned?: boolean };
 type Review = Omit<ParsedReceipt, 'items'> & { items: Row[] };
 let rowSeq = 0;
-const toRow = (it: ParsedItem): Row => ({ ...it, key: `r${++rowSeq}`, priceText: it.lineTotal === null ? '' : String(it.lineTotal) });
+/** ocrName: what OCR read before anyone (or the learned memory) changed it, sent back as feedback. */
+const toRow = (it: ParsedItem): Row => ({ ...it, learned: (it as Partial<Row>).learned ?? (!!it.ocrName && it.ocrName !== it.name), ocrName: it.ocrName ?? it.name, key: `r${++rowSeq}`, priceText: it.lineTotal === null ? '' : String(it.lineTotal) });
 
 export default function ScanScreen() {
   const { id, draft: draftParam } = useLocalSearchParams<{ id: string; draft?: string }>();
@@ -37,6 +38,8 @@ export default function ScanScreen() {
   const draftId = useRef<string | null>(draftParam ?? null);
   /** เลิกรอผลอ่าน (กดเก็บไว้ก่อนระหว่างอ่าน) */
   const readSeq = useRef(0);
+  /** id of the server's read of this photo, for feedback */
+  const scanId = useRef<string | null>(null);
 
   const read = async (s: Captured) => {
     shot.current = s;
@@ -45,8 +48,9 @@ export default function ScanScreen() {
     setStep('reading');
     const seq = ++readSeq.current;
     try {
-      const r = await ocrReceipt(s.base64, 'image/jpeg');
+      const { parsed: r, scanId: sid } = await ocrReceipt(s.base64, 'image/jpeg');
       if (seq !== readSeq.current) return;
+      scanId.current = sid;
       setParsed({ ...r, items: r.items.map(toRow) });
       setStep('review');
     } catch (e) {
@@ -61,6 +65,7 @@ export default function ScanScreen() {
     const d = draftParam ? store.drafts[draftParam] : undefined;
     if (!d) return;
     setUri(d.photo);
+    scanId.current = d.scanId ?? null;
     if (d.review) {
       setParsed({ ...d.review, items: d.review.items.map(toRow) });
       setStep('review');
@@ -84,7 +89,7 @@ export default function ScanScreen() {
     const review: ParsedReceipt | null = parsed
       ? { ...parsed, items: parsed.items.map(({ key: _k, priceText: _p, ...it }) => it) }
       : (existing?.review ?? null);
-    store.saveDraft({ id: did, billId: bill.id, createdAt: existing?.createdAt ?? Date.now(), photo, review });
+    store.saveDraft({ id: did, billId: bill.id, createdAt: existing?.createdAt ?? Date.now(), photo, review, scanId: scanId.current ?? existing?.scanId ?? null });
     draftId.current = did;
     router.back();
   };
@@ -111,8 +116,13 @@ export default function ScanScreen() {
   const confirm = () => {
     if (!parsed) return;
     if (!perms?.create.item || !perms.create.receipt) return notAllowed(perms, 'เพิ่มรายการในบิลนี้');
-    const items: ParsedItem[] = parsed.items.map(({ key: _k, priceText: _p, ...it }) => it);
+    const items: ParsedItem[] = parsed.items.map(({ key: _k, priceText: _p, learned: _l, ...it }) => it);
     update((b) => addParsedReceipt(b, { ...parsed, items }));
+    // teach OCR: what it read vs what the person kept (rows added by hand have no OCR text)
+    const taught = items
+      .filter((it) => it.ocrName && it.name.trim())
+      .map((it) => ({ ocrName: it.ocrName!, name: it.name.trim(), qty: it.qty, lineTotal: it.lineTotal }));
+    if (taught.length) void ocrFeedback(scanId.current, taught);
     if (draftId.current) store.removeDraft(draftId.current);
     router.back();
   };
@@ -194,14 +204,21 @@ export default function ScanScreen() {
               return (
                 <SwipeRow key={it.key} onDelete={() => removeItem(it.key)} label="ลบรายการ" radius={R.md}>
                 <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
-                  <TextInput
-                    value={it.name}
-                    placeholder="อ่านชื่อไม่ออก ใส่ชื่อ"
-                    placeholderTextColor={C.accentInk}
-                    onChangeText={(t) => patchItem(it.key, { name: t }, 'name')}
-                    accessibilityLabel="ชื่อรายการ"
-                    style={{ flex: 1, color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
-                  />
+                  <View style={{ flex: 1 }}>
+                    <TextInput
+                      value={it.name}
+                      placeholder="อ่านชื่อไม่ออก ใส่ชื่อ"
+                      placeholderTextColor={C.accentInk}
+                      onChangeText={(t) => patchItem(it.key, { name: t, learned: false }, 'name')}
+                      accessibilityLabel="ชื่อรายการ"
+                      style={{ color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
+                    />
+                    {it.learned ? (
+                      <T style={{ fontSize: 11, color: C.muted, paddingHorizontal: 6 }} numberOfLines={1}>
+                        หนูจำจากที่เคยแก้ไว้ (อ่านได้ว่า {it.ocrName})
+                      </T>
+                    ) : null}
+                  </View>
                   <TextInput
                     value={it.priceText}
                     placeholder="?"

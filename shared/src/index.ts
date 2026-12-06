@@ -12,3 +12,6 @@ export * from './promptpay.ts';
 export * from './datetime.ts';
 export * from './ocrRows.ts';
 export * from './apiResponse.ts';
+export * from './ocrMemory.ts';
+export * from './paperCrop.ts';
+export * from './visionOcr.ts';

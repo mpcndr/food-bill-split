@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_CODE, type ApiCode, type ApiResponse, type Bill, type BillPermissions, type ParsedReceipt } from '@bill/shared';
+import { API_CODE, type ApiCode, type ApiResponse, type Bill, type BillPermissions, type ConfirmedItem, type ParsedReceipt } from '@bill/shared';
 
 /** ngrok-free shows a warning page instead of the API unless asked not to. Harmless elsewhere. */
 const TUNNEL = { 'ngrok-skip-browser-warning': '1' };
@@ -10,7 +10,7 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:300
  * ส่งรูปใบเสร็จให้เซิร์ฟเวอร์อ่านด้วย OCR (server/src/ocr.ts)
  * ส่งเป็น base64 JSON เพราะ fetch ของ Expo ไม่รองรับ FormData แบบ { uri, name, type } ของ React Native
  */
-export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promise<ParsedReceipt> {
+export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promise<{ parsed: ParsedReceipt; scanId: string | null }> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/ocr/base64`, {
@@ -21,7 +21,13 @@ export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promi
   } catch {
     throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) เช็กว่า server กับ ngrok/cloudflared ยังรันอยู่`);
   }
-  return (await unwrap<{ parsed: ParsedReceipt }>(res)).parsed;
+  const data = await unwrap<{ parsed: ParsedReceipt; ocr?: { scanId?: string | null } }>(res);
+  return { parsed: data.parsed, scanId: data.ocr?.scanId ?? null };
+}
+
+/** After the person checked a scan: teach the server the corrected names and prices. Best effort. */
+export function ocrFeedback(scanId: string | null, items: ConfirmedItem[]): Promise<unknown> {
+  return call('/api/ocr/feedback', { method: 'POST', body: JSON.stringify({ scanId, items }) }).catch(() => undefined);
 }
 
 /** Every reply is { code, message, data }: data when code is KT00000 (or KT00001), else an ApiError. */

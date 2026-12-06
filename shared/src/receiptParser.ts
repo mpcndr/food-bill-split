@@ -10,6 +10,8 @@ export interface OcrLine {
   text: string;
   /** 0-100 from the OCR engine, when available. */
   confidence?: number;
+  /** Where the line is in the image (pixels), when the engine gives it. */
+  bbox?: { x0: number; y0: number; x1: number; y1: number };
 }
 
 export interface ParsedField {
@@ -33,6 +35,8 @@ export interface ParsedItem {
   confidence: number | null;
   uncertain: ItemField[];
   raw: string;
+  /** Name as OCR read it, when it was replaced by a learned correction (ocrMemory.ts). */
+  ocrName?: string;
 }
 
 export interface ParsedReceipt {

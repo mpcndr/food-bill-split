@@ -90,7 +90,13 @@ npm start            # เซิร์ฟเวอร์ตัวเดียว
 | `PORT` | `3001` | พอร์ตของ API |
 | `OCR_LANGS` | `tha+eng` | ภาษาที่ OCR อ่าน เช่น `tha+eng+jpn` ถ้าใบเสร็จมีภาษาญี่ปุ่น |
 | `OCR_CACHE_DIR` | `.ocr-cache` | ที่เก็บไฟล์ภาษาของ Tesseract (ดาวน์โหลดอัตโนมัติครั้งแรก ต้องต่ออินเทอร์เน็ต) |
-| `DATA_DIR` | `data` | ที่เก็บบิลที่กดบันทึก (`bills.json`) |
+| `DATA_DIR` | `data` | ที่เก็บบิล (`bills.json`), สิ่งที่ OCR เรียนรู้ (`ocr-memory.json`) และรูปที่สแกน (`scans/`) |
+| `OCR_PROVIDER` | `auto` | `auto` = ใช้ Google Vision ถ้ามีคีย์ ไม่มีก็ใช้ Tesseract, `google`, `tesseract` |
+| `GOOGLE_VISION_API_KEY` | ไม่มี | คีย์ Google Cloud Vision (อ่านไทยแม่นกว่ามาก มีค่าใช้จ่ายต่อรูป) |
+| `OCR_LANG_PATH` | ไม่มี | โฟลเดอร์ `.traineddata` ที่เทรนเอง (ดู docs/ocr.md) |
+| `OCR_PREPROCESS` | `1` | `0` = ไม่ตัดพื้นโต๊ะและไม่ปรับรูปก่อนอ่าน |
+| `OCR_KEEP_SCANS` | `1` | `0` = ไม่เก็บรูปที่สแกนไว้เทรน (ยังจำคำที่แก้อยู่) |
+| `OCR_DEBUG` | `1` | `0` = ไม่เขียนข้อความที่อ่านได้ลง `.ocr-cache/last-ocr*.txt` |
 
 ## ฟีเจอร์
 

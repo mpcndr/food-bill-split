@@ -60,6 +60,12 @@ export function rowsFromWords(input: OcrWord[]): OcrLine[] {
         text += w.text.trim();
       });
       const confs = ws.map((w) => w.confidence).filter((c): c is number => typeof c === 'number');
-      return confs.length ? { text, confidence: Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) } : { text };
+      const bbox = {
+        x0: Math.min(...ws.map((w) => w.bbox.x0)),
+        y0: Math.min(...ws.map((w) => w.bbox.y0)),
+        x1: Math.max(...ws.map((w) => w.bbox.x1)),
+        y1: Math.max(...ws.map((w) => w.bbox.y1)),
+      };
+      return confs.length ? { text, confidence: Math.round(confs.reduce((a, b) => a + b, 0) / confs.length), bbox } : { text, bbox };
     });
 }

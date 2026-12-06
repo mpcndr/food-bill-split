@@ -569,3 +569,60 @@ test('AK Sushi column read #2: spaced decimals, "รวมทึ้งสิ้�
   assert.equal(r.total.value, 682);
   assert.equal(r.itemCount, 7);
 });
+
+test('OCR memory: a corrected name and a confirmed price are used on the next scan', async () => {
+  const { learnFromConfirmed, applyMemory, recall, memoryKey, oneLookalikeAway } = await import('../src/index.ts');
+  assert.equal(memoryKey('ขําเขียว (รีฟิล)'), memoryKey('ขำเขียว(รีฟิล)'));
+  assert.ok(oneLookalikeAway(89, 99) && oneLookalikeAway(59, 39) && !oneLookalikeAway(89, 100) && !oneLookalikeAway(12, 34));
+
+  let mem = learnFromConfirmed({}, [
+    { ocrName: 'ขําเขียวเย็น(ร็ฟิล)', name: 'ชาเขียวเย็น (รีฟิล)', qty: 1, lineTotal: 39 },
+    { ocrName: 'ทาโก้กั้งหวานอาเจนติน่า', name: 'ทาโก้กุ้งหวานอาเจนติน่า', qty: 1, lineTotal: 99 },
+  ]);
+  // a slightly different misread of the same dish is still recognised
+  assert.equal(recall(mem, 'ขาเขียวเย็น(ร็ฟิล)')?.name, 'ชาเขียวเย็น (รีฟิล)');
+  assert.equal(recall(mem, 'ข้าวผัดกุ้ง'), null);
+
+  const parsed = parseReceiptText(`TAX INVOICE
+1 x ขาเขียวเย็น(ร็ฟิล) 39.00
+1 x หาโก้กุงหวานอาเจนติน่า 89.00
+1 x ข้าวผัดกุ้ง 120.00
+รวมทั้งสิ้น 248.00`);
+  const r = applyMemory(parsed, mem);
+  assert.equal(r.items[0].name, 'ชาเขียวเย็น (รีฟิล)');
+  assert.equal(r.items[0].ocrName, 'ขาเขียวเย็น(ร็ฟิล)');
+  assert.ok(r.items[0].uncertain.includes('name')); // learned once: still highlighted
+  assert.equal(r.items[1].name, 'ทาโก้กุ้งหวานอาเจนติน่า');
+  assert.equal(r.items[1].lineTotal, 99); // 89 → 99, one look-alike digit from the confirmed price
+  assert.ok(r.warnings.some((w) => w.includes('89.00') && w.includes('99.00')));
+  assert.equal(r.items[2].name, 'ข้าวผัดกุ้ง'); // nothing learned: untouched
+
+  // confirmed twice: trusted, no longer highlighted
+  mem = learnFromConfirmed(mem, [{ ocrName: 'ขาเขียวเย็น(ร็ฟิล)', name: 'ชาเขียวเย็น (รีฟิล)', qty: 1, lineTotal: 39 }]);
+  assert.ok(!applyMemory(parsed, mem).items[0].uncertain.includes('name'));
+});
+
+test('Google Vision response → rows: Thai words join without spaces, the price block joins its row', async () => {
+  const { visionToLines } = await import('../src/index.ts');
+  const sym = (t: string, brk?: string) => ({ text: t, ...(brk ? { property: { detectedBreak: { type: brk } } } : {}) });
+  const word = (text: string, x0: number, y0: number, x1: number, y1: number, brk?: string) => ({
+    confidence: 0.95,
+    boundingBox: { vertices: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] },
+    symbols: [...text].map((c, i, a) => sym(c, i === a.length - 1 ? brk : undefined)),
+  });
+  const lines = visionToLines({
+    responses: [{
+      fullTextAnnotation: { pages: [{ blocks: [
+        { paragraphs: [{ words: [
+          word('1', 20, 100, 35, 130, 'SPACE'), word('x', 45, 100, 60, 130, 'SPACE'),
+          word('ชาเขียว', 70, 96, 200, 134), word('เย็น', 200, 96, 260, 134, 'LINE_BREAK'),
+          word('รวมทั้งสิ้น', 20, 300, 260, 340, 'LINE_BREAK'),
+        ] }] },
+        { paragraphs: [{ words: [word('39.00', 900, 102, 1000, 132, 'LINE_BREAK'), word('39.00', 900, 304, 1000, 336, 'LINE_BREAK')] }] },
+      ] }] },
+    }],
+  });
+  assert.deepEqual(lines.map((l) => l.text), ['1 x ชาเขียวเย็น    39.00', 'รวมทั้งสิ้น    39.00']);
+  assert.equal(lines[0].confidence, 95);
+  assert.throws(() => visionToLines({ responses: [{ error: { message: 'API key not valid' } }] }), /API key/);
+});
