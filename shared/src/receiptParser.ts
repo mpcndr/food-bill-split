@@ -72,8 +72,8 @@ const KW = {
   vat: /\b(vat|tax)\b|ภาษี/i,
   discount: /\b(discount|disc\.?|coupon)\b|ส่วนลด/i,
   // OCR often garbles ชำระ (ช่าระ, ซำระ…), so match loosely and also on สุทธิ alone.
-  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
-  skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?)\b|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
+  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|^รวมท[ั้ง]*\S{0,3}\s|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
+  skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?)\b|^จ[ำา]นวน\s*$|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
 };
 
 /** Header / footer lines that hold no money: branch, tax id, address, guests, invoice no. */
@@ -85,7 +85,7 @@ const AFTER_ROUNDING = /หลังปัดเศษ|after\s*round/i;
 const ITEM_COUNT = /^(?:items?|qty|จ[ำา]นวนรายการ|จ[ำา]นวน)\s*[:：]?\s*(\d+)\s*$/i;
 const NOTE_LINE = /^(?:โน้ต|โน๊ต|โนต|note|หมายเหตุ|remark)\s*[:：]\s*(.*)$/i;
 /** Add-ons printed under an item whose dash OCR lost: "เพิ่มอโวคาโด้", "ไม่ใส่ผัก". */
-const ADDON_LINE = /^(?:เพิ่ม|ไม่ใส่|ไม่เอา|แยก|extra|add|no)\s*\S/i;
+const ADDON_LINE = /^(?:เ[พหฟ]ิ[่้]?ม|ไม่ใส่|ไม่เอา|แยก|extra|add|no)\s*\S/i;
 const OPTION_LINE = /^(?:[-+*>•~]\s*|(?:\d{1,2}|[Il|d])\s*[xX×]\s+)/;
 const CATEGORY = /^(เครื่องดื่ม|อาหาร|ของหวาน|ของทานเล่น|drinks?|beverages?|foods?|desserts?)$/i;
 
@@ -151,7 +151,9 @@ function clean(text: string): string {
 function dropJunkChunks(raw: string): string {
   return raw
     .replace(/^\s*\S{1,4}\s{3,}(?=(?:\d{1,2}|[Il|])?\s*[xX×]\s)/, '')
-    .replace(/(\d[.,]\s?\d{2}\]?)\s{3,}[^\s\d]{1,6}\s*$/, '$1');
+    // "re    ps    : เหิ่มอโวคาโต้": Latin specks in front of a Thai line
+    .replace(/^\s*(?:[A-Za-z]{1,3}\s{3,})+(?=[^A-Za-z]*[\u0E00-\u0E7F])/, '')
+    .replace(/(\d[.,]\s?\d{2}\]?|\d)\s{3,}[^\s\d]{1,6}\s*$/, '$1');
 }
 
 function stripLeadJunk(text: string): string {
@@ -191,7 +193,7 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
   lines.slice(0, 14).forEach((l, i) => {
     if ((firstPriced === -1 || i < firstPriced) && /tax\s*(?:invoice|[i1l]d)|pos\s*id|ใบกำกับภาษี|เลขประจำตัวผู้เสียภาษี/i.test(l.text ?? '')) headerEnd = i;
   });
-  const headerCut = Math.max(firstX, headerEnd + 1);
+  const headerCut = headerEnd >= 0 ? headerEnd + 1 : Math.max(firstX, 0);
 
   for (const [lineNo, line] of lines.entries()) {
     const text = stripLeadJunk(stripEdgeJunk(clean(fixDigits(dropJunkChunks(line.text ?? '')))));
@@ -267,8 +269,8 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
       const isItemX = QTY_X.test(text) && (xFormat || QTY_X.test(stripLeadJunk(prev.raw.trim())));
       if ((OPTION_LINE.test(text) && !isItemX) || (!num && ADDON_LINE.test(text) && prev.lineTotal !== null)) {
         const label = text.replace(OPTION_LINE, '').replace(PRICE_AT_END, '').trim();
-        if (label) prev.options.push(label);
-        if (num && num.value > 0) {
+        if (label && /\p{L}/u.test(label)) prev.options.push(label);
+        if (num && num.value > 0 && (!receiptHasDecimals || /\d[.,]\d{2}\s*$/.test(text))) {
           // A set item prints 0.00 on its own line and the price on the option line.
           prev.lineTotal = round2((prev.lineTotal ?? 0) + num.value);
           prev.uncertain = prev.uncertain.filter((f) => f !== 'lineTotal');
@@ -348,6 +350,11 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
     if (KW.skip.test(text)) continue;
 
 
+    // On a "1 x" receipt with satang prices, a dish line has "1 x" or a "39.00" price: "go 7" is noise
+    if (num && !reachedTotals && xFormat && receiptHasDecimals && !QTY_X.test(text) && !/\d[.,]\d{2}\s*$/.test(text)) {
+      out.unparsed.push(line.text.trim());
+      continue;
+    }
     if (num && !reachedTotals) {
       const item = parseItemLine(text, conf, line.text, receiptHasDecimals);
       const grossSoFar = out.items.reduce((sum, i) => sum + (i.lineTotal ?? 0), 0);
@@ -392,6 +399,7 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
   });
   recoverTotal(out);
   fillFromTotal(out);
+  repairDigitByTotal(out);
   if (!opts.force && !looksLikeReceipt(out, lines)) return notAReceipt(out, lines);
   validate(out);
   return out;
@@ -598,6 +606,39 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
  * With a trusted receipt total, a single unreadable line can be derived as "total − everything else".
  * It stays flagged as uncertain and a warning says where the number came from.
  */
+/** Digits OCR mixes up on thermal paper. */
+const LOOKALIKE: Record<string, string[]> = { '3': ['5', '8'], '5': ['3', '6'], '6': ['5', '8'], '8': ['3', '6', '0'], '0': ['8'], '1': ['7'], '7': ['1'] };
+
+/**
+ * The items add up to more or less than the printed total, and exactly one price becomes right by
+ * changing a single look-alike digit (59.00 → 39.00): use that, but flag it for the user to check.
+ * Only prices OCR read with low confidence are candidates, and never when more than one would fit.
+ */
+function repairDigitByTotal(out: ParsedReceipt): void {
+  if (out.total.value === null || !out.items.length) return;
+  const gap = receiptCheck(out).gap;
+  if (gap === null || Math.abs(gap) < 0.01) return;
+  const fixes: { item: ParsedItem; value: number }[] = [];
+  for (const item of out.items) {
+    // only a price OCR itself was unsure about (thermal print, low contrast): never a confident one
+    if (item.lineTotal === null || item.confidence === null || item.confidence >= 60) continue;
+    const digits = item.lineTotal.toFixed(2);
+    for (let i = 0; i < digits.length; i++) {
+      for (const alt of LOOKALIKE[digits[i]] ?? []) {
+        const value = Number(digits.slice(0, i) + alt + digits.slice(i + 1));
+        // gap = total - items: the new price must close it exactly
+        if (value > 0 && Math.abs(item.lineTotal + gap - value) < 0.01) fixes.push({ item, value });
+      }
+    }
+  }
+  if (fixes.length !== 1) return;
+  const { item, value } = fixes[0];
+  out.warnings.push(`ราคา "${item.name || item.raw}" อ่านได้ ${item.lineTotal!.toFixed(2)} หนูแก้เป็น ${value.toFixed(2)} ให้ตรงกับยอดรวม ช่วยดูใบจริงอีกที`);
+  item.lineTotal = value;
+  if (item.qty) item.unitPrice = round2(value / item.qty);
+  if (!item.uncertain.includes('lineTotal')) item.uncertain.push('lineTotal');
+}
+
 function fillFromTotal(r: ParsedReceipt) {
   if (r.total.value === null || r.subtotal.value !== null) return;
   if (r.serviceCharge.value || r.vat.value || r.discount.value) return;

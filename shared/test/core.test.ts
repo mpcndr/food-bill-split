@@ -533,3 +533,21 @@ test('AK Sushi sparse read: junk chunks around rows rebuilt by position', async 
   assert.equal(r.itemCount, 7);
   assert.equal(receiptCheck(r).gap, 0);
 });
+
+test('AK Sushi real sparse read (with OCR confidence): 7 items, add-on, 59→39 repaired by the total and flagged', async () => {
+  const { receiptCheck } = await import('../src/index.ts');
+  const lines = readFileSync(new URL('./fixtures/receipt-aksushi.sparse-real.tsv', import.meta.url), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => {
+      const [conf, ...rest] = l.split('\t');
+      return { text: rest.join('\t'), confidence: Number(conf) };
+    });
+  const r = parseReceiptText(lines);
+  assert.deepEqual(r.items.map((i) => i.lineTotal), [39, 39, 179, 99, 69, 99, 158]);
+  assert.ok(r.items[0].uncertain.includes('lineTotal'));
+  assert.ok(r.warnings.some((w) => w.includes('59.00') && w.includes('39.00')));
+  assert.deepEqual(r.items[6].options, ['เหิ่มอโวคาโต้']);
+  assert.equal(r.total.value, 682);
+  assert.equal(receiptCheck(r).gap, 0);
+});
