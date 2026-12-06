@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Bill, BillPermissions, ParsedReceipt } from '@bill/shared';
 
+/** ngrok-free shows a warning page instead of the API unless asked not to. Harmless elsewhere. */
+const TUNNEL = { 'ngrok-skip-browser-warning': '1' };
+
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
 
 /**
@@ -12,11 +15,11 @@ export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promi
   try {
     res = await fetch(`${API_URL}/api/ocr/base64`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...TUNNEL, 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: base64, mimeType }),
     });
   } catch {
-    throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) เช็กว่า server รันอยู่ และมือถืออยู่ Wi-Fi เดียวกับคอม`);
+    throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) เช็กว่า server กับ ngrok/cloudflared ยังรันอยู่`);
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? `เซิร์ฟเวอร์ตอบ ${res.status}`);
@@ -34,7 +37,7 @@ function session(): Promise<string> {
     tokenPromise = (async () => {
       const saved = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
       if (saved) return saved;
-      const res = await fetch(`${API_URL}/api/session`, { method: 'POST' });
+      const res = await fetch(`${API_URL}/api/session`, { method: 'POST', headers: TUNNEL });
       if (!res.ok) throw new Error(`เซิร์ฟเวอร์ตอบ ${res.status}`);
       const { token } = (await res.json()) as { token: string };
       await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => undefined);
@@ -60,7 +63,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await session();
     res = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
+      headers: { ...TUNNEL, 'Content-Type': 'application/json', ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
     });
   } catch {
     throw new ApiError(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL})`, 0);

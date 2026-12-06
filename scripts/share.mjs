@@ -3,7 +3,9 @@
  * ให้เพื่อนลองแอปผ่าน Expo Go ด้วยคำสั่งเดียว: npm run share
  *
  * 1. รัน backend (server/) ที่พอร์ต 3001
- * 2. เปิดอุโมงค์ cloudflared ให้ backend แล้วจับลิงก์ https://xxxx.trycloudflare.com
+ * 2. เปิดอุโมงค์ให้ backend
+ *    - ตั้ง NGROK_DOMAIN=xxx.ngrok-free.dev ไว้ = ใช้ ngrok โดเมนคงที่ของเรา
+ *    - ไม่ตั้ง = ใช้ cloudflared แล้วจับลิงก์ https://xxxx.trycloudflare.com
  * 3. เขียนลิงก์ลง mobile/.env (EXPO_PUBLIC_API_URL) โดยเก็บค่าอื่นในไฟล์ไว้เหมือนเดิม
  * 4. รัน Expo แบบ --tunnel ให้เพื่อนสแกน QR ได้จากคนละ Wi-Fi
  *
@@ -55,7 +57,13 @@ function withApiUrl(text, url) {
   return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`;
 }
 
-const has = spawnSync('cloudflared', ['--version'], { shell: true, stdio: 'ignore' });
+const NGROK_DOMAIN = (process.env.NGROK_DOMAIN ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+const tool = NGROK_DOMAIN ? 'ngrok' : 'cloudflared';
+const has = spawnSync(tool, ['--version'], { shell: true, stdio: 'ignore' });
+if (has.status !== 0 && NGROK_DOMAIN) {
+  console.error('ไม่เจอ ngrok ติดตั้งก่อนนะ: brew install ngrok แล้ว ngrok config add-authtoken <token>');
+  process.exit(1);
+}
 if (has.status !== 0) {
   console.error('ไม่เจอ cloudflared ติดตั้งก่อนนะ');
   console.error('  Mac:     brew install cloudflared');
@@ -66,15 +74,10 @@ if (has.status !== 0) {
 console.log(`1/3 รัน backend ที่พอร์ต ${PORT}`);
 run('backend', 'npm', ['run', 'dev', '-w', '@bill/server'], { cwd: root, stdio: 'inherit', env: { ...process.env, PORT } });
 
-console.log('2/3 เปิดอุโมงค์ให้ backend (รอลิงก์สักครู่)');
-const tunnel = run('cloudflared', 'cloudflared', ['tunnel', '--url', `http://localhost:${PORT}`], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
-
 let started = false;
-const onTunnelOutput = (chunk) => {
-  const m = String(chunk).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
-  if (!m || started) return;
+const start = (url) => {
+  if (started) return;
   started = true;
-  const url = m[0];
   const base = existsSync(envFile) ? readFileSync(envFile, 'utf8') : existsSync(`${envFile}.example`) ? readFileSync(`${envFile}.example`, 'utf8') : '';
   writeFileSync(envFile, withApiUrl(base, url));
   console.log(`\nลิงก์ backend: ${url}`);
@@ -82,12 +85,26 @@ const onTunnelOutput = (chunk) => {
   console.log('3/3 รันแอปแบบ --tunnel ส่ง QR หรือลิงก์ exp:// ให้เพื่อนได้เลย\n');
   run('expo', 'npx', ['expo', 'start', '--tunnel', '--clear'], { cwd: mobile, stdio: 'inherit', env: { ...process.env, [KEY]: url } });
 };
-tunnel.stdout.on('data', onTunnelOutput);
-tunnel.stderr.on('data', onTunnelOutput);
+
+if (NGROK_DOMAIN) {
+  console.log(`2/3 เปิด ngrok ที่ ${NGROK_DOMAIN}`);
+  run('ngrok', 'ngrok', ['http', `--url=${NGROK_DOMAIN}`, `127.0.0.1:${PORT}`, '--log=stdout'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  // the domain is fixed: no need to wait for a link
+  setTimeout(() => start(`https://${NGROK_DOMAIN}`), 1500);
+} else {
+  console.log('2/3 เปิดอุโมงค์ให้ backend (รอลิงก์สักครู่)');
+  const tunnel = run('cloudflared', 'cloudflared', ['tunnel', '--url', `http://localhost:${PORT}`], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  const onTunnelOutput = (chunk) => {
+    const m = String(chunk).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+    if (m) start(m[0]);
+  };
+  tunnel.stdout.on('data', onTunnelOutput);
+  tunnel.stderr.on('data', onTunnelOutput);
+}
 
 setTimeout(() => {
   if (!started) {
-    console.error('รอลิงก์จาก cloudflared เกิน 60 วินาที ลองเช็กเน็ตแล้วรันใหม่');
+    console.error(`รอลิงก์จาก ${tool} เกิน 60 วินาที ลองเช็กเน็ตแล้วรันใหม่`);
     stop(1);
   }
 }, 60_000);

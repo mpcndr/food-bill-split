@@ -45,6 +45,12 @@ npm run share
 
 สคริปต์ `scripts/share.mjs` จะรัน backend, เปิด cloudflared, เขียนลิงก์ลง `mobile/.env` ให้เอง (ค่าอื่นในไฟล์อยู่เหมือนเดิม) แล้วเปิด Expo แบบ `--tunnel` กด Ctrl+C ครั้งเดียวปิดทั้งหมด
 
+มีโดเมน ngrok คงที่อยู่แล้ว (ลิงก์ไม่เปลี่ยน) ใช้ ngrok แทน cloudflared ได้:
+
+```bash
+NGROK_DOMAIN=xxxx.ngrok-free.dev npm run share
+```
+
 ถ้าอยากรันเองทีละหน้าต่าง:
 
 ```bash
