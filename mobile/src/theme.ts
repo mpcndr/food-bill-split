@@ -19,6 +19,19 @@ export const C = {
   accentSoft: '#EEE9FE',
   accentInk: '#4936A6',
   overlay: 'rgba(36,30,58,0.45)',
+  border: '#C4BFD0', // เส้นประ / เส้นขอบที่ต้องเห็นชัดกว่า line
+} as const;
+
+/** สีบนหน้ากล้องและหน้าตัดรูป: พื้นดำโปร่งให้รูปเด่น ไม่ขึ้นกับธีม */
+export const CAM = {
+  bg: '#000000',
+  shade: 'rgba(0,0,0,0.55)', // มืดนอกกรอบ
+  chip: 'rgba(0,0,0,0.6)', // ป้ายคำแนะนำ
+  button: 'rgba(0,0,0,0.45)', // ปุ่มกลมบนกล้อง
+  glass: 'rgba(255,255,255,0.25)', // วงปุ่มชัตเตอร์
+  glassSoft: 'rgba(255,255,255,0.15)',
+  panel: 'rgba(255,255,255,0.1)',
+  label: 'rgba(255,255,255,0.75)',
 } as const;
 
 export const R = { sm: 12, md: 18, lg: 22, xl: 28, pill: 999 } as const;

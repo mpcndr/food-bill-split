@@ -187,7 +187,7 @@ export const styles = StyleSheet.create({
   card: { borderRadius: R.lg, padding: 14 },
   btn: { minHeight: 56, borderRadius: R.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   btnText: { fontSize: 15 },
-  dashed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9C4CC', minHeight: 48 },
+  dashed: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.border, minHeight: 48 },
   primaryShadow: { shadowColor: C.strong, shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   iconBtn: { borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', backgroundColor: C.line, borderRadius: R.pill, padding: 4 },

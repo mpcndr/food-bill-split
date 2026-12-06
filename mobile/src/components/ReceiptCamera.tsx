@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleHelp, Flashlight, FlashlightOff, Image as ImageIcon, X } from 'lucide-react-native';
 import { frameToPhotoRect, ocrWidth } from '../cropMath';
-import { C, R } from '../theme';
+import { C, CAM, R } from '../theme';
 import { Button, T } from './ui';
 
 export interface Captured {
@@ -153,7 +153,7 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
   const corner = (pos: object) => <View style={[styles.corner, { borderColor: frameColor }, pos]} />;
 
   return (
-    <View style={[styles.fill, { backgroundColor: '#000' }]} onLayout={(e) => setView(e.nativeEvent.layout)}>
+    <View style={[styles.fill, { backgroundColor: CAM.bg }]} onLayout={(e) => setView(e.nativeEvent.layout)}>
       <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} />
 
       {frame && (
@@ -179,9 +179,9 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
             {corner({ bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 })}
             {corner({ bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 })}
             <View style={[styles.center, { flex: 1 }]}>
-              <T style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13 }}>หัวใบเสร็จ ↑</T>
+              <T style={{ color: CAM.label, fontSize: 13 }}>หัวใบเสร็จ ↑</T>
               <View style={{ flex: 1 }} />
-              <T style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13 }}>ยอดรวมท้ายใบ ↓</T>
+              <T style={{ color: CAM.label, fontSize: 13 }}>ยอดรวมท้ายใบ ↓</T>
             </View>
           </Animated.View>
         </>
@@ -192,7 +192,7 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
         <Pressable accessibilityRole="button" accessibilityLabel="ปิดกล้อง" onPress={onCancel} style={styles.roundBtn}>
           <X size={22} color={C.surface} />
         </Pressable>
-        <View style={[styles.hint, { backgroundColor: hint.ready ? C.accent : 'rgba(0,0,0,0.6)' }]} accessibilityLiveRegion="polite">
+        <View style={[styles.hint, { backgroundColor: hint.ready ? C.accent : CAM.chip }]} accessibilityLiveRegion="polite">
           <T style={{ color: hint.ready ? C.ink : C.surface, fontSize: 13, textAlign: 'center' }} numberOfLines={2}>
             {error ?? hint.text}
           </T>
@@ -247,13 +247,13 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  shade: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.55)' },
+  shade: { position: 'absolute', backgroundColor: CAM.shade },
   corner: { position: 'absolute', width: 34, height: 34 },
   topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   hint: { flex: 1, borderRadius: R.pill, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40, justifyContent: 'center' },
   bottomBar: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly' },
-  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.25)' },
+  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: CAM.button, alignItems: 'center', justifyContent: 'center' },
+  shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: CAM.glass },
   shutterIn: { width: 60, height: 60, borderRadius: 30 },
   num: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

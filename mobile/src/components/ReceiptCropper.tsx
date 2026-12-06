@@ -4,7 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RotateCw, X } from 'lucide-react-native';
 import { clampRect, containBox, ocrWidth, shownRectToPhoto, type Rect } from '../cropMath';
-import { C, R } from '../theme';
+import { C, CAM, R } from '../theme';
 import { Button, T } from './ui';
 import type { Captured } from './ReceiptCamera';
 
@@ -112,7 +112,7 @@ export function ReceiptCropper({ photo: initial, onDone, onCancel }: { photo: Pi
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000', paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
+    <View style={{ flex: 1, backgroundColor: CAM.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
       <View style={styles.topBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="ยกเลิก" onPress={onCancel} style={styles.roundBtn}>
           <X size={22} color={C.surface} />
@@ -150,7 +150,7 @@ export function ReceiptCropper({ photo: initial, onDone, onCancel }: { photo: Pi
       </View>
 
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
-        <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: R.md, padding: 10, gap: 2 }}>
+        <View style={{ backgroundColor: CAM.panel, borderRadius: R.md, padding: 10, gap: 2 }}>
           <T style={{ color: C.surface, fontSize: 12 }}>• เอาแค่ใบเสร็จ ตัดโต๊ะ เมนู และมือออก</T>
           <T style={{ color: C.surface, fontSize: 12 }}>• รูปตะแคงอยู่ กดหมุนให้ตัวหนังสือตั้งตรงก่อน</T>
           <T style={{ color: C.surface, fontSize: 12 }}>• รูปถ่ายจากจอคอมหรือรูปเบลอ หนูอาจอ่านพลาดเยอะ</T>
@@ -166,9 +166,9 @@ export function ReceiptCropper({ photo: initial, onDone, onCancel }: { photo: Pi
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 10 },
-  hint: { flex: 1, borderRadius: R.pill, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
-  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  shade: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.55)' },
+  hint: { flex: 1, borderRadius: R.pill, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40, justifyContent: 'center', backgroundColor: CAM.chip },
+  roundBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: CAM.glassSoft, alignItems: 'center', justifyContent: 'center' },
+  shade: { position: 'absolute', backgroundColor: CAM.shade },
   frame: { position: 'absolute', borderWidth: 1.5, borderColor: C.accent },
   handle: { position: 'absolute', width: HANDLE, height: HANDLE },
   cornerMark: { position: 'absolute', width: 26, height: 26, borderColor: C.accent, marginLeft: -2, marginTop: -2 },
