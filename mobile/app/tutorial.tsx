@@ -22,7 +22,8 @@ const PAGES: { img: ImageSourcePropType; title: string; body: string }[] = [
 export default function Tutorial() {
   const store = useStore();
   const { width } = useWindowDimensions();
-  const scroller = useRef<ScrollView>(null);
+  // only what we call on it (RN 0.88's ScrollView ref type is not a plain class)
+  const scroller = useRef<{ scrollTo: (o: { x: number; animated?: boolean }) => void } | null>(null);
   const [page, setPage] = useState(0);
   const last = page === PAGES.length - 1;
 
@@ -46,7 +47,9 @@ export default function Tutorial() {
         ) : null}
       </View>
       <ScrollView
-        ref={scroller}
+        ref={(r) => {
+          scroller.current = r as unknown as typeof scroller.current;
+        }}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
