@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import { emptyBill, formatDateTime, type Bill, type BillPermissions } from '@bill/shared';
 import { ApiError, billsApi } from './api';
+import { removePhoto, type ScanDraft } from './drafts';
 
 const KEY = 'khotan:v1';
 
@@ -16,6 +17,8 @@ interface Persisted {
   lastDonate: number;
   /** normal = คุยได้, quiet = ไม่พูดเองและไม่ขอโดเนท (แตะแล้วค่อยพูด), hidden = ซ่อนน้อง */
   companion: CompanionMode;
+  /** ใบเสร็จที่ถ่ายเก็บไว้ก่อน ยังไม่ได้เอาเข้าบิล */
+  drafts: Record<string, ScanDraft>;
   /** พร้อมเพย์ของเราไว้รับเงินจากเพื่อน (เบอร์ / เลขบัตร) ใส่ใน QR ตอนส่งยอดเข้าไลน์ */
   payout: string;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
@@ -24,7 +27,7 @@ interface Persisted {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', payout: '', onboarded: false };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', onboarded: false };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -41,6 +44,8 @@ interface Store extends Persisted {
   markBeg: () => void;
   setCompanion: (mode: CompanionMode) => void;
   setPayout: (id: string) => void;
+  saveDraft: (d: ScanDraft) => void;
+  removeDraft: (id: string) => void;
   /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
   flash: string | null;
   setFlash: (say: string | null) => void;
@@ -151,7 +156,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     clearTimeout(timers.current[id]);
     setState((s) => {
       const { [id]: _gone, ...rest } = s.bills;
-      return { ...s, bills: rest };
+      // its drafts go too
+      const drafts = Object.fromEntries(Object.entries(s.drafts).filter(([, d]) => d.billId !== id));
+      for (const d of Object.values(s.drafts)) if (d.billId === id) removePhoto(d.photo);
+      return { ...s, bills: rest, drafts };
     });
     return true;
   }, []);
@@ -170,6 +178,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
       setCompanion: (companion) => setState((s) => ({ ...s, companion })),
       setPayout: (payout) => setState((s) => ({ ...s, payout })),
+      saveDraft: (d) => setState((s) => ({ ...s, drafts: { ...s.drafts, [d.id]: d } })),
+      removeDraft: (id) =>
+        setState((s) => {
+          const d = s.drafts[id];
+          if (!d) return s;
+          removePhoto(d.photo);
+          const { [id]: _gone, ...drafts } = s.drafts;
+          return { ...s, drafts };
+        }),
       flash,
       setFlash,
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),

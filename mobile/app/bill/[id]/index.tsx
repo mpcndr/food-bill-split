@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react-native';
-import { computeSplit, type SplitMode } from '@bill/shared';
+import { Archive, Camera, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { computeSplit, formatDateTime, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
@@ -23,6 +23,7 @@ export default function BillScreen() {
     router.push({ pathname: `/bill/[id]/${screen}`, params: { id: bill.id, ...extra } });
 
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
+  const drafts = Object.values(store.drafts).filter((d) => d.billId === bill.id).sort((a, b) => a.createdAt - b.createdAt);
   const unassigned = bill.items.filter((i) => split.items.find((s) => s.itemId === i.id && !s.ok));
   const ready = bill.people.length > 0 && bill.items.length > 0;
   const matched = split.statedTotal !== null && Math.abs(split.grandTotal - split.statedTotal) < 0.005;
@@ -87,6 +88,32 @@ export default function BillScreen() {
           </View>
           <DateTimeField value={bill.date} onChange={(v) => update((b) => ({ ...b, date: v }))} />
         </Card>
+
+        {drafts.length > 0 && (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Archive size={16} color={C.muted} />
+              <T style={{ color: C.muted, fontSize: 13 }}>ใบเสร็จที่ถ่ายเก็บไว้ {drafts.length} ใบ แตะเพื่อตรวจแล้วเอาเข้าบิล</T>
+            </View>
+            {drafts.map((d) => (
+              <SwipeRow key={d.id} onDelete={() => store.removeDraft(d.id)} label="ลบรูปที่เก็บไว้" radius={R.md}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`ใบเสร็จที่เก็บไว้ ${d.review ? `อ่านแล้ว ${d.review.items.length} รายการ` : 'ยังไม่ได้อ่าน'}`}
+                  onPress={() => router.push({ pathname: '/bill/[id]/scan', params: { id: bill.id, draft: d.id } })}
+                  style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: R.md, padding: 10 }, shadow]}
+                >
+                  <Image source={{ uri: d.photo }} style={{ width: 48, height: 64, borderRadius: 8, backgroundColor: C.soft }} />
+                  <View style={{ flex: 1 }}>
+                    <T style={{ fontWeight: '600' }}>{d.review ? `อ่านแล้ว ${d.review.items.length} รายการ` : 'ยังไม่ได้อ่าน'}</T>
+                    <T style={{ color: C.muted, fontSize: 12 }}>เก็บไว้ {formatDateTime(new Date(d.createdAt))}</T>
+                  </View>
+                  <ChevronRight size={20} color={C.muted} />
+                </Pressable>
+              </SwipeRow>
+            ))}
+          </View>
+        )}
 
         {bill.items.length > 0 && (
           <Card tone="pink" style={{ gap: 4 }}>

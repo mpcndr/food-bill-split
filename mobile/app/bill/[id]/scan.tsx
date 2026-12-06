@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Image as ImageIcon, Plus } from 'lucide-react-native';
+import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw } from 'lucide-react-native';
 import { addParsedReceipt, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
-import { notAllowed, useBill } from '../../../src/store';
+import { notAllowed, useBill, useStore } from '../../../src/store';
+import { newDraftId, readPhoto, savePhoto } from '../../../src/drafts';
 import { ocrReceipt } from '../../../src/api';
 import { Button, Card, Header, IconButton, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
@@ -22,26 +23,70 @@ let rowSeq = 0;
 const toRow = (it: ParsedItem): Row => ({ ...it, key: `r${++rowSeq}`, priceText: it.lineTotal === null ? '' : String(it.lineTotal) });
 
 export default function ScanScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, draft: draftParam } = useLocalSearchParams<{ id: string; draft?: string }>();
   const { bill, update, perms } = useBill(id);
+  const store = useStore();
   const [step, setStep] = useState<Step>('pick');
   const [uri, setUri] = useState<string | null>(null);
   const [parsed, setParsed] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
-  if (!bill) return null;
+  /** รูปล่าสุด เก็บไว้เผื่อกด "เก็บไว้ก่อน" */
+  const shot = useRef<Captured | null>(null);
+  /** ร่างที่กำลังเปิดอยู่ (เปิดจากหน้าบิล หรือเพิ่งเก็บ) */
+  const draftId = useRef<string | null>(draftParam ?? null);
+  /** เลิกรอผลอ่าน (กดเก็บไว้ก่อนระหว่างอ่าน) */
+  const readSeq = useRef(0);
 
-  const read = async (shot: Captured) => {
-    setUri(shot.uri);
+  const read = async (s: Captured) => {
+    shot.current = s;
+    setUri(s.uri);
+    setError(null);
     setStep('reading');
+    const seq = ++readSeq.current;
     try {
-      const r = await ocrReceipt(shot.base64, 'image/jpeg');
+      const r = await ocrReceipt(s.base64, 'image/jpeg');
+      if (seq !== readSeq.current) return;
       setParsed({ ...r, items: r.items.map(toRow) });
       setStep('review');
     } catch (e) {
+      if (seq !== readSeq.current) return;
       setError(e instanceof Error ? e.message : String(e));
       setStep('pick');
     }
+  };
+
+  // เปิดร่างที่ถ่ายเก็บไว้: อ่านแล้วไปหน้าตรวจเลย ยังไม่อ่านก็อ่านจากรูปในเครื่อง
+  useEffect(() => {
+    const d = draftParam ? store.drafts[draftParam] : undefined;
+    if (!d) return;
+    setUri(d.photo);
+    if (d.review) {
+      setParsed({ ...d.review, items: d.review.items.map(toRow) });
+      setStep('review');
+      return;
+    }
+    readPhoto(d.photo)
+      .then((base64) => read({ uri: d.photo, base64 }))
+      .catch(() => setError('เปิดรูปที่เก็บไว้ไม่ได้'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open once
+  }, [draftParam]);
+
+  if (!bill) return null;
+
+  /** เก็บรูป (และผลที่อ่าน/แก้ไว้ ถ้ามี) ไว้ก่อน แล้วกลับหน้าบิล */
+  const keepForLater = () => {
+    const existing = draftId.current ? store.drafts[draftId.current] : undefined;
+    if (!existing && !shot.current) return;
+    readSeq.current++; // stop waiting for the reader
+    const did = existing?.id ?? newDraftId();
+    const photo = existing?.photo ?? savePhoto(did, shot.current!.base64);
+    const review: ParsedReceipt | null = parsed
+      ? { ...parsed, items: parsed.items.map(({ key: _k, priceText: _p, ...it }) => it) }
+      : (existing?.review ?? null);
+    store.saveDraft({ id: did, billId: bill.id, createdAt: existing?.createdAt ?? Date.now(), photo, review });
+    draftId.current = did;
+    router.back();
   };
 
   /** From the photo library: no guide frame, so the user frames the receipt on the crop screen. */
@@ -68,6 +113,7 @@ export default function ScanScreen() {
     if (!perms?.create.item || !perms.create.receipt) return notAllowed(perms, 'เพิ่มรายการในบิลนี้');
     const items: ParsedItem[] = parsed.items.map(({ key: _k, priceText: _p, ...it }) => it);
     update((b) => addParsedReceipt(b, { ...parsed, items }));
+    if (draftId.current) store.removeDraft(draftId.current);
     router.back();
   };
 
@@ -101,6 +147,7 @@ export default function ScanScreen() {
         : error
           ? `อ่านไม่ได้: ${error}`
           : 'วางใบเสร็จบนพื้นเรียบ แสงพอ ไม่เอียงนะคะ';
+  const sayNow = step === 'reading' ? 'แป๊บนะ หนูกำลังอ่าน~ ไม่อยากรอก็กดเก็บไว้ก่อนได้น้า' : say;
 
   if (step === 'crop' && picked) {
     return <ReceiptCropper photo={picked} onDone={read} onCancel={() => setStep('pick')} />;
@@ -118,6 +165,14 @@ export default function ScanScreen() {
             {uri ? <Image source={{ uri }} style={{ width: '100%', height: '100%', opacity: step === 'reading' ? 0.5 : 1 }} resizeMode="contain" /> : <Camera size={56} color={C.dim} />}
             {step === 'reading' && <ActivityIndicator size="large" color={C.accent} style={{ position: 'absolute' }} />}
           </View>
+          {(step === 'reading' || (error && (shot.current || draftId.current))) && (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {error && shot.current ? (
+                <Button kind="secondary" style={{ flex: 1 }} label="อ่านอีกครั้ง" icon={<RotateCcw size={20} />} onPress={() => read(shot.current!)} />
+              ) : null}
+              <Button kind="ink" style={{ flex: 1 }} label="เก็บไว้ก่อน" icon={<Archive size={20} />} onPress={keepForLater} />
+            </View>
+          )}
           <View style={{ flexDirection: 'row', gap: 10, paddingBottom: 90 }}>
             <Button style={{ flex: 1 }} label="ถ่ายรูป" icon={<Camera size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => { setError(null); setStep('camera'); }} />
             <Button kind="secondary" style={{ flex: 1 }} label="คลังรูป" icon={<ImageIcon size={20} color={C.ink} />} disabled={step === 'reading'} onPress={pickLibrary} />
@@ -170,6 +225,7 @@ export default function ScanScreen() {
                 setParsed({ ...parsed, items: [...parsed.items, toRow({ code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, discount: null, options: [], confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' })] })
               }
             />
+            <Button kind="dashed" label="ถ่ายใบนี้ใหม่" icon={<Camera size={18} />} onPress={() => setStep('pick')} />
             {gap !== null && (
               <View style={{ backgroundColor: Math.abs(gap) < 0.01 ? C.soft : C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: Math.abs(gap) < 0.01 ? C.ink : C.accentInk, fontSize: 14 }}>
@@ -236,14 +292,14 @@ export default function ScanScreen() {
               <Button style={{ flex: 1 }} label="ถ่ายใบเสร็จใหม่" icon={<Camera size={20} color={C.ink} />} onPress={() => { setError(null); setStep('camera'); }} />
             ) : (
               <>
-                <Button kind="secondary" style={{ width: 110 }} label="สแกนใหม่" onPress={() => setStep('pick')} />
+                <Button kind="secondary" style={{ width: 130 }} label="เก็บไว้ก่อน" icon={<Archive size={18} />} onPress={keepForLater} />
                 <Button style={{ flex: 1 }} label="ใช้รายการนี้" onPress={confirm} disabled={!parsed.items.length} />
               </>
             )}
           </View>
         </>
       ) : null}
-      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error || missing || parsed?.notReceipt ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={say} />
+      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error || missing || parsed?.notReceipt ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={sayNow} />
     </SafeAreaView>
   );
 }

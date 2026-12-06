@@ -125,6 +125,7 @@ export default function Home() {
               <View style={{ alignItems: 'flex-end', gap: 2 }}>
                 <T style={{ fontWeight: '600' }}>{fmt(s.grandTotal)}</T>
                 {unassigned ? <Pill tone="pink" label={`เหลือ ${unassigned} รายการ`} /> : b.items.length ? <Pill check label="หารครบ" /> : null}
+                {Object.values(store.drafts).some((d) => d.billId === b.id) ? <Pill tone="white" label={`เก็บไว้ ${Object.values(store.drafts).filter((d) => d.billId === b.id).length} ใบ`} /> : null}
               </View>
             </Pressable>
             </SwipeRow>
