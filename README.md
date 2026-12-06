@@ -23,6 +23,32 @@ npx expo start            # สแกน QR ด้วย Expo Go หรือร
 หน้าที่มีแล้ว: หน้าแรก (ครั้งแรก + บิลล่าสุด), บิล, เพิ่มคน, เพิ่ม/แก้รายการ, ใครกินรายการนี้, ค่าบริการ/ภาษี, สรุปยอด (ปัดเศษให้น้องรายคน + น้องขอโดเนทในบับเบิล), สแกนใบเสร็จ (OCR ผ่าน server)
 ข้อมูลเก็บในเครื่องด้วย AsyncStorage · ยังไม่มี: ห้องหารบิลออนไลน์, จ่ายเงิน/ตรวจสลิป, ใบรับเงิน, Login, export ไฟล์จากมือถือ
 
+### ให้เพื่อนลองผ่าน Expo Go (ไม่ต้องอยู่ Wi-Fi เดียวกัน)
+
+ต้องเปิดอุโมงค์ 2 อัน: อันแรกให้ตัวแอป (`--tunnel` ของ Expo) อันที่สองให้เซิร์ฟเวอร์ (cloudflared) คอมต้องเปิดค้างไว้ตอนเพื่อนใช้
+
+ติดตั้ง cloudflared ครั้งเดียว:
+
+| เครื่อง | คำสั่ง |
+| --- | --- |
+| Mac | `brew install cloudflared` |
+| Windows | `winget install --id Cloudflare.cloudflared` (แล้วปิดเปิด terminal ใหม่) |
+| Linux | ดาวน์โหลดจากหน้า releases ของ github.com/cloudflare/cloudflared |
+
+เช็กว่าติดตั้งแล้ว: `cloudflared --version`
+
+รันทีละหน้าต่าง:
+
+```bash
+npm run dev -w @bill/server                       # 1) เซิร์ฟเวอร์ ที่โฟลเดอร์หลัก
+cloudflared tunnel --url http://localhost:3001    # 2) ได้ลิงก์ https://xxxx.trycloudflare.com
+cd mobile && EXPO_PUBLIC_API_URL=https://xxxx.trycloudflare.com npx expo start --tunnel   # 3)
+```
+
+Windows PowerShell ข้อ 3: `$env:EXPO_PUBLIC_API_URL="https://xxxx.trycloudflare.com"; npx expo start --tunnel`
+
+ส่ง QR หรือลิงก์ `exp://...` ให้เพื่อน (Android สแกนในแอป Expo Go, iPhone สแกนด้วยกล้อง) ลิงก์ trycloudflare เปลี่ยนทุกครั้งที่เปิดใหม่ ต้องแก้ข้อ 3 ตาม และบิลทั้งหมดเก็บอยู่บนคอมเรา ใช้ลองในกลุ่มเพื่อนเท่านั้น
+
 ## เริ่มใช้งาน (เว็บ + เซิร์ฟเวอร์)
 
 ต้องใช้ Node.js 22.18 ขึ้นไป
