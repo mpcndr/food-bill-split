@@ -37,7 +37,7 @@ export function Card({ children, style, tone = 'white' }: { children: ReactNode;
   return <View style={[styles.card, { backgroundColor: bg }, tone === 'white' && shadow, style]}>{children}</View>;
 }
 
-type BtnKind = 'primary' | 'secondary' | 'ink' | 'dashed';
+type BtnKind = 'primary' | 'secondary' | 'ink' | 'dashed' | 'danger';
 
 export function Button({
   label,
@@ -54,8 +54,8 @@ export function Button({
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const bg = disabled ? C.line : { primary: C.strong, secondary: C.line, ink: C.ink, dashed: 'transparent' }[kind];
-  const fg = disabled ? C.muted : kind === 'ink' ? C.bg : kind === 'primary' ? C.onStrong : C.ink;
+  const bg = disabled ? C.line : { primary: C.strong, secondary: C.line, ink: C.ink, dashed: 'transparent', danger: C.accentInk }[kind];
+  const fg = disabled ? C.muted : kind === 'ink' ? C.bg : kind === 'primary' || kind === 'danger' ? C.onStrong : C.ink;
   return (
     <Pressable
       accessibilityRole="button"

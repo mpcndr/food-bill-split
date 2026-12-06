@@ -15,6 +15,7 @@ export default function RootLayout() {
           <Stack.Screen name="bill/[id]/people" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="bill/[id]/item" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.85, 1] }} />
           <Stack.Screen name="bill/[id]/share" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.85, 1] }} />
+          <Stack.Screen name="bill/[id]/delete" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.8, 1] }} />
           <Stack.Screen name="bill/[id]/charges" />
           <Stack.Screen name="bill/[id]/summary" />
           <Stack.Screen name="bill/[id]/scan" />

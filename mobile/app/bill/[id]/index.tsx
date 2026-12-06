@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ChevronRight, Pencil, Plus } from 'lucide-react-native';
+import { Camera, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { computeSplit, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '../../../src/components/ui';
@@ -18,7 +18,7 @@ export default function BillScreen() {
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
   if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
 
-  const go = (screen: 'people' | 'item' | 'share' | 'charges' | 'summary' | 'scan', extra: Record<string, string> = {}) =>
+  const go = (screen: 'people' | 'item' | 'share' | 'charges' | 'summary' | 'scan' | 'delete', extra: Record<string, string> = {}) =>
     router.push({ pathname: `/bill/[id]/${screen}`, params: { id: bill.id, ...extra } });
 
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
@@ -44,7 +44,17 @@ export default function BillScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header title={bill.title || 'บิลใหม่'} subtitle={[bill.restaurant, bill.date, bill.people.length ? `${bill.people.length} คน` : ''].filter(Boolean).join(' · ')} />
+      <Header
+        title={bill.title || 'บิลใหม่'}
+        subtitle={[bill.restaurant, bill.date, bill.people.length ? `${bill.people.length} คน` : ''].filter(Boolean).join(' · ')}
+        right={
+          perms?.bill.delete ? (
+            <IconButton label="ลบบิลนี้" onPress={() => go('delete')} bg={C.surface}>
+              <Trash2 size={20} color={C.accentInk} />
+            </IconButton>
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 14 }} keyboardShouldPersistTaps="handled">
         {(syncError || perms?.role !== 'owner') && (
           <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>

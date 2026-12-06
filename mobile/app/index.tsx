@@ -1,10 +1,11 @@
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, ChevronRight, Plus } from 'lucide-react-native';
 import { computeSplit } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
 import { Button, Card, Pill, T } from '../src/components/ui';
+import { SwipeRow } from '../src/components/SwipeRow';
 import { Companion, CompanionBody } from '../src/components/Companion';
 import { levelFor } from '../src/companion';
 import { C, fmt, R, shadow } from '../src/theme';
@@ -86,23 +87,24 @@ export default function Home() {
           </View>
         </Pressable>
 
-        {bills.length > 0 && <T style={{ fontWeight: '600' }}>บิลล่าสุด</T>}
+        {bills.length > 0 && (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <T style={{ fontWeight: '600' }}>บิลล่าสุด</T>
+            {bills.some((b) => store.perms[b.id]?.bill.delete) && <T style={{ color: C.muted, fontSize: 12 }}>ปัดซ้ายเพื่อลบ</T>}
+          </View>
+        )}
         {bills.map((b) => {
           const s = computeSplit(b);
           const unassigned = s.issues.filter((i) => i.itemId).length;
+          const canDelete = !!store.perms[b.id]?.bill.delete;
+          const openDelete = () => router.push({ pathname: '/bill/[id]/delete', params: { id: b.id } });
           return (
+            <SwipeRow key={b.id} enabled={canDelete} onDelete={openDelete} label="ลบบิล">
             <Pressable
-              key={b.id}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/bill/[id]', params: { id: b.id } })}
-              onLongPress={() =>
-                store.perms[b.id]?.bill.delete
-                  ? Alert.alert('ลบบิลนี้?', b.title || 'บิลไม่มีชื่อ', [
-                      { text: 'ยกเลิก', style: 'cancel' },
-                      { text: 'ลบ', style: 'destructive', onPress: () => void store.deleteBill(b.id) },
-                    ])
-                  : Alert.alert('ลบไม่ได้', store.perms[b.id] ? 'ลบบิลได้เฉพาะคนที่สร้างบิล' : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ลองใหม่อีกครั้ง')
-              }
+              onLongPress={() => (canDelete ? openDelete() : undefined)}
+              accessibilityHint={canDelete ? 'ปัดไปทางซ้ายเพื่อลบบิล' : undefined}
               style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, shadow]}
             >
               <View style={{ flex: 1 }}>
@@ -118,6 +120,7 @@ export default function Home() {
                 {unassigned ? <Pill tone="pink" label={`เหลือ ${unassigned} รายการ`} /> : b.items.length ? <Pill check label="หารครบ" /> : null}
               </View>
             </Pressable>
+            </SwipeRow>
           );
         })}
       </ScrollView>
