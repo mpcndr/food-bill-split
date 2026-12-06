@@ -6,7 +6,7 @@
 import path from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createWorker, PSM, type Worker } from 'tesseract.js';
-import type { OcrLine } from '@bill/shared';
+import { rowsFromWords, type OcrLine, type OcrWord } from '@bill/shared';
 
 const LANGS = process.env.OCR_LANGS || 'tha+eng';
 const CACHE = process.env.OCR_CACHE_DIR || path.resolve(process.cwd(), '.ocr-cache');
@@ -42,6 +42,7 @@ export interface OcrResult {
 interface TLine {
   text: string;
   confidence: number;
+  words?: OcrWord[];
 }
 interface TBlock {
   paragraphs?: { lines?: TLine[] }[];
@@ -53,11 +54,13 @@ export function recognize(image: Buffer): Promise<OcrResult> {
     const worker = await getWorker();
     const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
     const blocks = (data as unknown as { blocks?: TBlock[] | null }).blocks ?? [];
-    let lines: OcrLine[] = blocks.flatMap((b) =>
-      (b.paragraphs ?? []).flatMap((p) =>
-        (p.lines ?? []).map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence) })),
-      ),
-    );
+    const tLines = blocks.flatMap((b) => (b.paragraphs ?? []).flatMap((p) => p.lines ?? []));
+    // Rebuild rows by position: Tesseract often puts the price column in its own block,
+    // which separates "1 x ชาเขียว" from its "39.00". Falls back to Tesseract's own lines.
+    const words = tLines.flatMap((l) => l.words ?? []);
+    let lines: OcrLine[] = words.length
+      ? rowsFromWords(words)
+      : tLines.map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence) }));
     if (!lines.length) {
       lines = (data.text ?? '').split(/\r?\n/).map((text) => ({ text }));
     }

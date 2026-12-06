@@ -494,3 +494,18 @@ test('AK Sushi real OCR: junk before "1 x", add-on without its dash, misread ite
   assert.equal(r.time, '15:18');
   assert.equal(receiptCheck(r).gap, 0);
 });
+
+test('OCR rows: a price column read as its own block goes back on its row', async () => {
+  const { rowsFromWords } = await import('../src/index.ts');
+  const w = (text: string, x0: number, y0: number, x1: number, y1 = y0 + 30) => ({ text, confidence: 80, bbox: { x0, y0, x1, y1 } });
+  // Tesseract order: all names first, then the price column
+  const rows = rowsFromWords([
+    w('1', 20, 100, 35), w('x', 45, 102, 60), w('ชาเขียวเย็น(รีฟิล)', 70, 96, 400, 136),
+    w('1', 20, 150, 35), w('x', 45, 152, 60), w('ข้าวคัตสึด้ง', 70, 147, 330, 186),
+    w('39.00', 900, 104, 1000), // slightly lower, as on a tilted photo
+    w('179.00', 880, 146, 1000),
+  ]);
+  assert.deepEqual(rows.map((r) => r.text), ['1 x ชาเขียวเย็น(รีฟิล)    39.00', '1 x ข้าวคัตสึด้ง    179.00']);
+  const r = parseReceiptText(rows, { force: true });
+  assert.deepEqual(r.items.map((i) => [i.qty, i.lineTotal]), [[1, 39], [1, 179]]);
+});
