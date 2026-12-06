@@ -405,3 +405,32 @@ price = 99.00`,
   // a real receipt with code-looking bits (prices with satang + total) is still a receipt
   assert.equal(parseReceiptText('ข้าวผัด 1 60.00 60.00\nน้ำ 1 15.00 15.00\nรวม 75.00').notReceipt, false);
 });
+
+test('AK Sushi: every item printed "1 x name price" is its own item, not an option of the first', async () => {
+  const { receiptCheck } = await import('../src/index.ts');
+  const clean = readFileSync(new URL('./fixtures/receipt-aksushi.txt', import.meta.url), 'utf8');
+  // OCR noise: 1 read as "l", the "1" lost entirely, a comma decimal
+  const noisy = clean.replace('1 x ชาเขียวร้อน', 'l x ชาเขียวร้อน').replace('1 x โชยุ', 'x โชยุ').replace('179.00', '179,00');
+  for (const text of [clean, noisy]) {
+    const r = parseReceiptText(text);
+    assert.equal(r.notReceipt, false);
+    assert.deepEqual(
+      r.items.map((i) => [i.qty, i.name.replace(/\s+/g, ''), i.lineTotal]),
+      [
+        [1, 'ชาเขียวเย็น(รีฟิล)', 39],
+        [1, 'ชาเขียวร้อน(รีฟิล)', 39],
+        [1, 'ข้าวคัตสึด้ง(เดี่ยว)', 179],
+        [1, 'โชยุราเมง', 99],
+        [1, 'คู่หูแซลมอนซูชิ2คำ', 69],
+        [1, 'หาโก้กุ้งหวานอาเจนติน่า', 99],
+        [1, 'หาโก้สไปซี่แซลมอน', 158],
+      ],
+    );
+    assert.deepEqual(r.items[6].options, ['เพิ่มอโวคาโด้']);
+    assert.equal(r.total.value, 682);
+    assert.equal(receiptCheck(r).gap, 0);
+  }
+  // a guessed quantity is flagged for review
+  const n = parseReceiptText(noisy);
+  assert.ok(n.items[3].uncertain.includes('qty'));
+});

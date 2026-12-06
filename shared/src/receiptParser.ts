@@ -209,7 +209,9 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
         continue;
       }
       // "1x แก้วน้ำแข็ง 0.00", "- Teri", "- 3L (Tower) Asahi 1,576.00"
-      if (OPTION_LINE.test(text)) {
+      // When the items themselves are printed "1 x ชาเขียว 39.00", the next "1 x …" line is another item, not an option.
+      const qtyX = /^(?:\d{1,2}|[Il|])\s*[xX×]\s+/;
+      if (OPTION_LINE.test(text) && !(qtyX.test(text) && qtyX.test(prev.raw.trim()))) {
         const label = text.replace(OPTION_LINE, '').replace(PRICE_AT_END, '').trim();
         if (label) prev.options.push(label);
         if (num && num.value > 0) {
@@ -478,9 +480,14 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
 
   let body = rawName.trim();
   let code = '';
-  const lead = /^(\d{1,2})\s*[xX×]\s+/.exec(body);
-  if (lead && qty === null) {
-    qty = Number(lead[1]);
+  // "1 x ชาเขียว"; OCR often turns the 1 into "l" or "|" or drops it ("x โชยุราเมง"): read as 1, flagged
+  const lead = /^(\d{1,2}|[Il|])?\s*[xX×]\s+(?=\S)/.exec(body);
+  if (lead && (lead[1] || /^\p{L}/u.test(body.slice(lead[0].length)))) {
+    const guessed = !lead[1] || !/\d/.test(lead[1]);
+    if (qty === null) {
+      qty = guessed ? 1 : Number(lead[1]);
+      if (guessed) uncertain.add('qty');
+    }
     body = body.slice(lead[0].length);
   }
   // Quantity printed first: "1 A20 : แตงกวารสเผ็ด", "7 88 Pro Salmon", "398 (55)Special menu"
