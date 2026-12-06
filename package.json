@@ -16,6 +16,7 @@
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @bill/server\" \"npm run dev -w @bill/client\"",
     "build": "npm run build -w @bill/client",
     "start": "npm run start -w @bill/server",
+    "share": "node scripts/share.mjs",
     "test": "npm test -w @bill/shared",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },

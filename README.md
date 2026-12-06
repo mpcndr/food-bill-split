@@ -37,7 +37,15 @@ npx expo start            # สแกน QR ด้วย Expo Go หรือร
 
 เช็กว่าติดตั้งแล้ว: `cloudflared --version`
 
-รันทีละหน้าต่าง:
+รันคำสั่งเดียวที่โฟลเดอร์หลัก (ติดตั้ง `npm install` ที่โฟลเดอร์หลักและใน `mobile/` ไว้ก่อน):
+
+```bash
+npm run share
+```
+
+สคริปต์ `scripts/share.mjs` จะรัน backend, เปิด cloudflared, เขียนลิงก์ลง `mobile/.env` ให้เอง (ค่าอื่นในไฟล์อยู่เหมือนเดิม) แล้วเปิด Expo แบบ `--tunnel` กด Ctrl+C ครั้งเดียวปิดทั้งหมด
+
+ถ้าอยากรันเองทีละหน้าต่าง:
 
 ```bash
 npm run dev -w @bill/server                       # 1) เซิร์ฟเวอร์ ที่โฟลเดอร์หลัก
