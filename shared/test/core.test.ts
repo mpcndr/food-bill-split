@@ -551,3 +551,21 @@ test('AK Sushi real sparse read (with OCR confidence): 7 items, add-on, 59→39 
   assert.equal(r.total.value, 682);
   assert.equal(receiptCheck(r).gap, 0);
 });
+
+test('AK Sushi column read #2: spaced decimals, "รวมทึ้งสิ้น", junk before rows, "2 คำ" stays in the name', () => {
+  const lines = readFileSync(new URL('./fixtures/receipt-aksushi.column2.tsv', import.meta.url), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => {
+      const [conf, ...rest] = l.split('\t');
+      return { text: rest.join('\t'), confidence: Number(conf) };
+    });
+  const r = parseReceiptText(lines);
+  // OCR printed 99.00 as "89 ,00" with high confidence: kept as read, and the gap tells the user
+  assert.deepEqual(r.items.map((i) => [i.qty, i.lineTotal]), [[1, 39], [1, 39], [1, 179], [1, 99], [1, 69], [1, 89], [1, 158]]);
+  assert.ok(r.items[2].uncertain.includes('qty'));
+  assert.ok(r.items[4].name.includes('2'));
+  assert.deepEqual(r.items[6].options, ['เพิ่มอโวคาโต้']);
+  assert.equal(r.total.value, 682);
+  assert.equal(r.itemCount, 7);
+});

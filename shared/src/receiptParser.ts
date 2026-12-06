@@ -72,7 +72,7 @@ const KW = {
   vat: /\b(vat|tax)\b|ภาษี/i,
   discount: /\b(discount|disc\.?|coupon)\b|ส่วนลด/i,
   // OCR often garbles ชำระ (ช่าระ, ซำระ…), so match loosely and also on สุทธิ alone.
-  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|^รวมท[ั้ง]*\S{0,3}\s|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
+  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|^รวมท\S*\s|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
   skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?)\b|^จ[ำา]นวน\s*$|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
 };
 
@@ -129,6 +129,8 @@ function clean(text: string): string {
     .replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)))
     .replace(/[\t ]+/g, ' ')
     .replace(/[.…·]{3,}/g, ' ')
+    // a space before the decimal point ("682 .00", "89 ,00")
+    .replace(/(\d) ([.,]\d{2})(?=\s|$|\])/g, '$1$2')
     // "179,00" — OCR read the decimal point as a comma (thousands groups have 3 digits, so they are safe)
     .replace(/(\d),(\d{2})(?=\s|$)/g, '$1.$2')
     .trim()
@@ -157,7 +159,8 @@ function dropJunkChunks(raw: string): string {
 }
 
 function stripLeadJunk(text: string): string {
-  const m = /^(?:[=|:#;~*]+\s*)+/.exec(text);
+  // also a speck or two in front of the symbols: "e= | ข้าว", "me — 1 x ชาเขียว"
+  const m = /^(?:[A-Za-z]{1,2}\s*(?=[=|:#;~*—]))?(?:[=|:#;~*—]+\s*)+/.exec(text);
   if (!m) return text;
   let rest = text.slice(m[0].length);
   rest = rest.replace(/^\d{1,2}\s+(?=\d{1,2}\s*[xX×]\s)/, '');
@@ -397,6 +400,12 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
     }
     return true;
   });
+  // a "1 x" receipt whose "1 x" OCR lost on one line: that line is 1 too, flagged
+  if (xFormat) for (const it of out.items) if (it.qty === null && it.lineTotal !== null) {
+    it.qty = 1;
+    it.unitPrice = it.lineTotal;
+    if (!it.uncertain.includes('qty')) it.uncertain.push('qty');
+  }
   recoverTotal(out);
   fillFromTotal(out);
   repairDigitByTotal(out);
@@ -475,7 +484,8 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
       uncertain.add('lineTotal');
       continue;
     }
-    if (nums.length < 3 && /^\d{1,2}$/.test(last) && nameTokens.length > 1 && !/\d/.test(nameTokens[nameTokens.length - 2])) {
+    // ...unless the line already starts with its quantity: "1 x แซลมอนซูชิ 2 คำ 69.00" keeps the 2 in the name
+    if (!/^(?:\d{1,2}|[Il|])?\s*[xX×]\s+\S/.test(split.name) && nums.length < 3 && /^\d{1,2}$/.test(last) && nameTokens.length > 1 && !/\d/.test(nameTokens[nameTokens.length - 2])) {
       nums.unshift({ value: Number(last), hasDecimals: false });
       nameTokens.pop();
     }
