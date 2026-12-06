@@ -38,6 +38,9 @@ const LEVEL_IMG: ImageSourcePropType[] = [
   require('../../assets/mascot/level-4.png'),
 ];
 
+/** ภาพอารมณ์ของน้อง (ไม่มีชุดตามระดับ) ใช้ในหน้าที่ไม่ใช่ตัวน้องมุมจอ เช่น วิธีใช้ */
+export const mascotSource = (mood: Exclude<Mood, 'levelup'>): ImageSourcePropType => MOOD_IMG[mood];
+
 /** ภาพที่ใช้: ตอนว่าง ๆ ถ้ารวยแล้วจะใส่ชุดตามระดับ ตอนเลื่อนระดับโชว์ชุดใหม่ */
 function imageFor(mood: Mood, level?: string): ImageSourcePropType {
   const i = Math.max(0, LEVELS.findIndex((l) => l.name === level));

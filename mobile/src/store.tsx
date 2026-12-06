@@ -23,11 +23,13 @@ interface Persisted {
   payout: string;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
   onboarded: boolean;
+  /** ดูวิธีใช้ (tutorial) จบหรือกดข้ามแล้ว */
+  tutorialSeen: boolean;
 }
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', onboarded: false };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', onboarded: false, tutorialSeen: false };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -50,6 +52,7 @@ interface Store extends Persisted {
   flash: string | null;
   setFlash: (say: string | null) => void;
   setOnboarded: () => void;
+  setTutorialSeen: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -190,6 +193,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       flash,
       setFlash,
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
+      setTutorialSeen: () => setState((s) => ({ ...s, tutorialSeen: true })),
     }),
     [state, ready, perms, syncError, flash, syncNow, createBill, updateBill, deleteBill],
   );

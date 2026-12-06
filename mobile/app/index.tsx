@@ -2,14 +2,14 @@ import { useEffect } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ChevronRight, Plus } from 'lucide-react-native';
+import { Camera, Plus } from 'lucide-react-native';
 import { computeSplit } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
-import { Button, Card, Pill, T } from '../src/components/ui';
+import { Button, Pill, T } from '../src/components/ui';
 import { SwipeRow } from '../src/components/SwipeRow';
-import { Companion, CompanionBody } from '../src/components/Companion';
+import { Companion } from '../src/components/Companion';
 import { levelFor } from '../src/companion';
-import { C, fmt, R, shadow } from '../src/theme';
+import { C, fmt, shadow } from '../src/theme';
 
 export default function Home() {
   const store = useStore();
@@ -22,6 +22,11 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [store.flash]);
 
+  // first open: the tutorial, once
+  useEffect(() => {
+    if (store.ready && !store.tutorialSeen) router.push('/tutorial');
+  }, [store.ready, store.tutorialSeen]);
+
   const newBill = (then?: 'scan') => {
     const b = store.createBill();
     store.setOnboarded();
@@ -31,68 +36,20 @@ export default function Home() {
 
   if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
 
-  if (!bills.length && !store.onboarded) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 16, flexGrow: 1 }}>
-          <View>
-            <T style={{ color: C.muted, fontSize: 13 }}>ยินดีต้อนรับ~</T>
-            <T style={{ fontSize: 26, fontWeight: '700' }}>หารค่าข้าว ไม่ต้องคิดเลข</T>
-          </View>
-          <Card style={{ alignItems: 'center', gap: 10, padding: 20 }}>
-            <CompanionBody mood="hero" size={120} />
-            <T style={{ fontSize: 18, fontWeight: '600' }}>หนูชื่อ “มอมๆ” ค่ะ</T>
-            <T style={{ color: C.muted, textAlign: 'center' }}>ถ่ายรูปใบเสร็จมา เดี๋ยวหนูอ่านให้ แล้วช่วยหารให้ทุกคนจ่ายเท่าที่กินจริง</T>
-          </Card>
-          {['ใส่ชื่อเพื่อนที่มากินด้วยกัน', 'สแกนใบเสร็จ หรือกรอกรายการเอง', 'แตะว่าใครกินอะไร แล้วส่งยอดเข้าไลน์'].map((s, i) => (
-            <View key={s} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: C.surface, borderRadius: R.md, padding: 12 }}>
-              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ fontWeight: '700' }}>{i + 1}</T>
-              </View>
-              <T>{s}</T>
-            </View>
-          ))}
-          <View style={{ flex: 1 }} />
-          <Button label="เริ่มบิลแรก" onPress={() => newBill()} />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
-        <View>
-          <T style={{ color: C.muted, fontSize: 13 }}>สวัสดีจ้า~</T>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/tutorial')} style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}>
+            <T style={{ color: C.accentInk, fontSize: 14 }}>วิธีใช้</T>
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => newBill()}
-          style={({ pressed }) => [{ backgroundColor: C.accent, borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.85 : 1 }]}
-        >
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Plus size={22} color={C.ink} />
-              <T style={{ fontSize: 20, fontWeight: '600' }}>บิลใหม่</T>
-            </View>
-            <T style={{ fontSize: 13 }}>ใส่ชื่อเพื่อน แล้วกรอกรายการเอง</T>
-          </View>
-          <ChevronRight size={26} color={C.ink} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => newBill('scan')}
-          style={({ pressed }) => [{ backgroundColor: C.surface, borderRadius: R.lg, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center', opacity: pressed ? 0.85 : 1 }, shadow]}
-        >
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
-            <Camera size={20} color={C.bg} />
-          </View>
-          <View>
-            <T style={{ fontWeight: '600' }}>สแกนใบเสร็จ</T>
-            <T style={{ color: C.muted, fontSize: 12 }}>ถ่ายรูป ระบบอ่านให้</T>
-          </View>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button style={{ flex: 1 }} label="สแกนใบเสร็จ" icon={<Camera size={20} />} onPress={() => newBill('scan')} />
+          <Button kind="secondary" style={{ width: 130 }} label="กรอกเอง" icon={<Plus size={20} />} onPress={() => newBill()} />
+        </View>
+        {!bills.length ? <T style={{ color: C.muted, textAlign: 'center', marginTop: 24 }}>ยังไม่มีบิล ถ่ายใบเสร็จแรกได้เลย</T> : null}
 
         {bills.length > 0 && (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
