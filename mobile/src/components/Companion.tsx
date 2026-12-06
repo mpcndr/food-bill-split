@@ -17,6 +17,10 @@ export const MASCOT_NAME = 'น้องมอมๆ';
 const BUBBLE_MS = 4000;
 /** ความสูงตัวน้องที่มุมจอ ชุดตามระดับความรวยต้องเห็นชัด */
 const SIZE = 84;
+/** ตำแหน่งน้องบนทุกหน้า (ให้ของที่ลอยไปหาน้อง เช่นเหรียญทิป เล็งถูกจุด) */
+export const COMPANION_SIZE = SIZE;
+export const COMPANION_RIGHT = 12;
+export const COMPANION_BOTTOM = 96;
 
 const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   hero: require('../../assets/mascot/main.png'),
@@ -134,7 +138,7 @@ export function Companion({
   mood = 'idle',
   say,
   level,
-  bottom = 96,
+  bottom = COMPANION_BOTTOM,
   actions,
   children,
   onPress,
@@ -210,7 +214,7 @@ export function Companion({
 }
 
 const styles = StyleSheet.create({
-  anchor: { position: 'absolute', right: 12 },
+  anchor: { position: 'absolute', right: COMPANION_RIGHT },
   note: { flex: 1, backgroundColor: C.surface, borderRadius: 16, borderBottomLeftRadius: 6, paddingHorizontal: 12, paddingVertical: 10 },
   bubble: {
     position: 'absolute',
