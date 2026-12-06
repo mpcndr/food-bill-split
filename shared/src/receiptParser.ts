@@ -210,7 +210,7 @@ export function parseReceiptText(input: string | OcrLine[]): ParsedReceipt {
       }
       // "1x แก้วน้ำแข็ง 0.00", "- Teri", "- 3L (Tower) Asahi 1,576.00"
       // When the items themselves are printed "1 x ชาเขียว 39.00", the next "1 x …" line is another item, not an option.
-      const qtyX = /^(?:\d{1,2}|[Il|])\s*[xX×]\s+/;
+      const qtyX = /^(?:\d{1,2}|[Il|])?\s*[xX×]\s+/;
       if (OPTION_LINE.test(text) && !(qtyX.test(text) && qtyX.test(prev.raw.trim()))) {
         const label = text.replace(OPTION_LINE, '').replace(PRICE_AT_END, '').trim();
         if (label) prev.options.push(label);
