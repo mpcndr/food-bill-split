@@ -151,7 +151,7 @@ app.get('/api/bills/:id', async (req, res, next) => {
     if (!stored) return void res.status(404).json({ error: 'ไม่พบบิล' });
     const bill = adopt(stored, req.userId!);
     if (bill !== stored) await saveBill(bill);
-    if (!roleOf(bill, req.userId!)) return void res.status(403).json({ error: 'คุณไม่ได้อยู่ในบิลนี้ — ขอเข้าร่วมก่อน' });
+    if (!roleOf(bill, req.userId!)) return void res.status(403).json({ error: 'คุณไม่ได้อยู่ในบิลนี้ ขอเข้าร่วมก่อน' });
     if (!can(bill, req.userId!, 'bill', 'view')) return void res.status(403).json({ error: 'รอเจ้าของบิลอนุมัติก่อนนะ', pending: true });
     res.json(withPerms(bill, req.userId!));
   } catch (err) {
