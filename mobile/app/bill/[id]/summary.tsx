@@ -15,7 +15,7 @@ import { savePayQr } from '../../../src/drafts';
 import { Companion, COMPANION_BOTTOM, type BubbleAction, type Mood } from '../../../src/components/Companion';
 import { PayCard } from '../../../src/components/PayCard';
 import { CoinFlow, type CoinShot } from '../../../src/components/CoinFlow';
-import { canBeg, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useWealth } from '../../../src/companion';
+import { canBeg, countOpen, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
 
 /** ทิปน้อง: แต่ละคนเลือกเอง ปัดยอดขึ้นเป็นหลักสิบ ส่วนที่เกินคือทิป */
@@ -51,6 +51,11 @@ export default function SummaryScreen() {
     const people = original.people.map((p) => ({ ...p, total: toThb(p.total, bill.currency) }));
     return { ...original, people, grandTotal: Math.round(people.reduce((a, p) => a + p.total, 0) * 100) / 100 };
   }, [bill, original]);
+  // cheeky poses (once a day each): totals that don't add up, or opening the same summary again and again
+  const addsUp = !!split && split.issues.every((i) => i.level === 'info');
+  const opens = useMemo(() => countOpen(`summary:${id}`), [id]);
+  const laugh = useCheeky('laugh', !!split && !addsUp);
+  const eyeroll = useCheeky('eyeroll', !!split && addsUp && opens >= 3);
   if (!bill || !split) return null;
 
   const needsRate = !!bill.currency && bill.currency.code !== 'THB' && !(bill.currency.rate > 0);
@@ -79,12 +84,17 @@ export default function SummaryScreen() {
         () =>
           setThank(
             gain > 0.004
-              ? { say: `${name(pid)} ทิปมา ${fmt(gain)} บาท\n${g.say}`, mood: g.levelUp ? 'levelup' : 'cheer' }
+              ? { say: `${name(pid)} ทิปมา ${fmt(gain)} บาท\n${g.say}`, mood: g.levelUp ? 'levelup' : 'money' }
               : { say: `ยอดลงตัวพอดี\nขอบคุณ${name(pid)}นะคะ`, mood: 'cheer' },
           ),
         900,
       );
       setTimeout(() => setThank(null), 3600);
+    } else if (t && t.step > 0 && store.cheekyOk('tease')) {
+      // took the tip back: a little tease, once a day
+      store.markCheeky('tease');
+      setThank({ say: 'อ้าว ปัดแล้วถอนเหรอ แบร่~', mood: 'tease' });
+      setTimeout(() => setThank(null), 3000);
     }
     update((b) => {
       const next = { ...(b.tipBy ?? {}) };
@@ -210,10 +220,14 @@ export default function SummaryScreen() {
   const next = tierFor(wealth + amount);
   const flow: Record<Phase, { mood: Mood; say: string | null; actions?: BubbleAction[] }> = {
     cheer: {
-      mood: 'cheer',
+      mood: laugh ? 'laugh' : eyeroll ? 'eyeroll' : 'cheer',
       // the tip invite lives in นังหนู's bubble now, not in a card of its own
       say: !clean
-        ? 'ยังมีจุดที่ต้องดูนิดนึงน้า'
+        ? laugh
+          ? 'คิกคิก ยอดไม่ตรงอ่ะ ใครพิมพ์เนี่ย~\nลองดูจุดที่หนูทำสีไว้น้า'
+          : 'ยังมีจุดที่ต้องดูนิดนึงน้า'
+        : eyeroll
+          ? 'เปิดดูอีกแล้ว…\nยอดเท่าเดิมแหละค่ะคุณ'
         : tip.totalTip > 0
           ? `ยอดตรงเป๊ะ! ได้ทิป ${fmt(tip.totalTip)} บาทแล้ว\nขอบคุณน้าา`
           : 'ยอดตรงเป๊ะ! ใครอยากทิปหนู\nกดปัดเศษในการ์ดตัวเองได้นะ',
@@ -243,7 +257,7 @@ export default function SummaryScreen() {
         { label: 'ไม่ก็คือไม่', onPress: () => setPhase('giveup') },
       ],
     },
-    giveup: { mood: 'giveup', say: 'ก็ได้ค่ะ… ไว้ครั้งหน้านะ' },
+    giveup: { mood: 'broke', say: 'ก็ได้ค่ะ… หนูถังแตกต่อไป\nไว้ครั้งหน้านะ' },
     pick: {
       mood: 'shy',
       say: 'ให้หนูเท่าไหร่ดีคะ~',

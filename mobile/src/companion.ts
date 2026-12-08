@@ -2,7 +2,7 @@
  * นังหนู: ชุดตาม "เงินของน้อง" กติกาการขอโดเนท และคำขอบคุณ
  * ตัวเลข ชื่อ รูป และคำพูดทั้งหมดอยู่ในไฟล์นี้ที่เดียว ทั้งแอปอ่านจากตรงนี้
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 import { computeSplit, isForeign, roundUpForTip, toThb, type Bill } from '@bill/shared';
 import { useStore } from './store';
@@ -17,6 +17,8 @@ import { useStore } from './store';
 //   20 บาทขึ้นไป    สายช้อป    level-2.png  หมวก ถุงช้อปปิ้ง
 //   100 บาทขึ้นไป   คุณหนู     level-3.png
 //   500 บาทขึ้นไป   รถหรู      level-4.png  มงกุฎ ขับรถ
+//   1,000 บาทขึ้นไป เสี่ยสาว   level-5.png  สูทม่วง แว่นดำ ทองแท่ง
+//   2,000 บาทขึ้นไป เจ้าแม่    level-6.png  บัลลังก์กองเหรียญ ปืนยิงแบงก์
 //
 // ท่าว่าง ๆ ใส่ชุดตามระดับเสมอ ส่วนตอนดีใจ ร้องไห้ ขอเงิน ใช้ภาพอารมณ์ (ไม่มีชุด)
 
@@ -34,6 +36,8 @@ export const WEALTH_TIERS: WealthTier[] = [
   { name: 'สายช้อป', does: 'ได้ไปช้อปปิ้ง', min: 20, image: require('../assets/mascot/level-2.png') },
   { name: 'คุณหนู', does: 'ได้เป็นคุณหนู', min: 100, image: require('../assets/mascot/level-3.png') },
   { name: 'รถหรู', does: 'ได้ขับรถหรู', min: 500, image: require('../assets/mascot/level-4.png') },
+  { name: 'เสี่ยสาว', does: 'ได้เป็นเสี่ยสาว', min: 1000, image: require('../assets/mascot/level-5.png') },
+  { name: 'เจ้าแม่', does: 'ได้เป็นเจ้าแม่', min: 2000, image: require('../assets/mascot/level-6.png') },
 ];
 
 /** นับทิปจากการปัดเศษเป็นเงินของน้องด้วยไหม */
@@ -123,4 +127,28 @@ export function giftMessage(amount: number, before: number, after: number): { sa
   const next = nextTier(after);
   const progress = next ? `อีก ${baht(next.min - after)} บาท หนูจะ${next.does}` : 'หนูรวยสุด ๆ แล้ว';
   return { say: `${reaction.say}\n${progress}`, levelUp, tier };
+}
+
+// ─── ท่ากวน ───────────────────────────────────────────────────────────────────
+// กวนแบบน่ารัก: แต่ละท่าโผล่วันละครั้ง เฉพาะโหมด "คุยได้ตามปกติ" ไม่ใส่ในรูปหรือข้อความที่ส่งเข้าไลน์
+// และไม่โผล่ตอนกำลังสแกน กำลังจ่าย หรือแอปมีปัญหา
+
+/** Show a cheeky pose on this screen? Decided once per visit, then remembered for today. */
+export function useCheeky(key: string, want: boolean): boolean {
+  const store = useStore();
+  const [granted] = useState(() => store.cheekyOk(key));
+  const show = granted && want && store.companion === 'normal';
+  useEffect(() => {
+    if (show) store.markCheeky(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, key]);
+  return show;
+}
+
+const opened = new Map<string, number>();
+/** How many times this screen was opened for this bill since the app started. */
+export function countOpen(key: string): number {
+  const n = (opened.get(key) ?? 0) + 1;
+  opened.set(key, n);
+  return n;
 }

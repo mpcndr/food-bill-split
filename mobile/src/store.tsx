@@ -17,6 +17,8 @@ interface Persisted {
   lastDonate: number;
   /** normal = คุยได้, quiet = ไม่พูดเองและไม่ขอโดเนท (แตะแล้วค่อยพูด), hidden = ซ่อนน้อง */
   companion: CompanionMode;
+  /** ท่ากวนที่โผล่ไปแล้ววันไหน (key -> toDateString) แต่ละท่าวันละครั้ง */
+  cheeky: Record<string, string>;
   /** ใบเสร็จที่ถ่ายเก็บไว้ก่อน ยังไม่ได้เอาเข้าบิล */
   drafts: Record<string, ScanDraft>;
   /** พร้อมเพย์ของเราไว้รับเงินจากเพื่อน (เบอร์ / เลขบัตร) ใส่ใน QR ตอนส่งยอดเข้าไลน์ */
@@ -33,7 +35,7 @@ interface Persisted {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {} };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -56,6 +58,9 @@ interface Store extends Persisted {
   /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
   flash: string | null;
   setFlash: (say: string | null) => void;
+  /** ท่ากวนนี้โผล่ได้ไหม: โหมดคุยได้ปกติ และวันนี้ยังไม่โผล่ */
+  cheekyOk: (key: string) => boolean;
+  markCheeky: (key: string) => void;
   setOnboarded: () => void;
   setTutorialSeen: () => void;
 }
@@ -202,6 +207,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       flash,
       setFlash,
+      cheekyOk: (key) => state.companion === 'normal' && state.cheeky?.[key] !== new Date().toDateString(),
+      markCheeky: (key) => setState((s) => ({ ...s, cheeky: { ...s.cheeky, [key]: new Date().toDateString() } })),
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
       setTutorialSeen: () => setState((s) => ({ ...s, tutorialSeen: true })),
     }),

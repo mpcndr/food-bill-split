@@ -10,7 +10,7 @@ import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
 import { FEATURES } from '../../../src/features';
-import { tierFor, useWealth } from '../../../src/companion';
+import { tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
 export default function BillScreen() {
@@ -19,6 +19,8 @@ export default function BillScreen() {
   const store = useStore();
   const wealth = useWealth();
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
+  // cheeky pose: a dish nobody ate yet (once a day)
+  const inspect = useCheeky('inspect', !!bill && !!split && bill.splitMode === 'by-item' && split.items.some((s) => !s.ok));
   if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
 
   const go = (screen: 'people' | 'item' | 'share' | 'charges' | 'summary' | 'scan' | 'delete', extra: Record<string, string> = {}) =>
@@ -37,8 +39,10 @@ export default function BillScreen() {
   if (!bill.people.length) say = 'เริ่มจากใส่ชื่อเพื่อนก่อนน้า แล้วค่อยเอาใบเสร็จมาให้หนูดู~';
   else if (!bill.items.length) say = 'สแกนใบเสร็จหรือกรอกรายการได้เลย หนูรออยู่~';
   else if (unassigned.length && bill.splitMode === 'by-item') {
-    mood = 'worry';
-    say = `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
+    mood = inspect ? 'inspect' : 'worry';
+    say = inspect
+      ? `${unassigned[0].name || 'จานนี้'} ใครแอบกินแล้วไม่บอก ฮึ\nแตะเพื่อเลือกคนกินได้เลย`
+      : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
   } else if (matched) {
     mood = 'cheer';
     say = 'ตรงเป๊ะ! พร้อมดูยอดแล้ว';

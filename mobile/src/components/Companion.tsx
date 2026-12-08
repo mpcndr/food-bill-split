@@ -20,7 +20,11 @@ import { T } from './ui';
  *   touched 16 ตาแป๋วน้ำตาซึ้ง หัวใจเต็ม (ขอบคุณหลังโดเนท)
  *   ชุดตามระดับ 10 ถึง 13 อยู่ใน WEALTH_TIERS (src/companion.ts)
  */
-export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'tired' | 'giveup' | 'shy' | 'touched' | 'levelup';
+/*
+ * ท่ากวน (ชุดที่สอง): laugh หัวเราะเยาะ, tease แลบลิ้น แบร่, eyeroll มองบน, inspect แว่นขยายจับผิด,
+ *   money ตาเป็นเงิน, deaf ปิดหูไม่ได้ยิน, collect ทวงหนี้ (ไว้เฟสหน้า), broke ถังแตก (โดนปฏิเสธโดเนทครบ)
+ */
+export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'tired' | 'giveup' | 'shy' | 'touched' | 'laugh' | 'tease' | 'eyeroll' | 'inspect' | 'money' | 'deaf' | 'collect' | 'broke' | 'levelup';
 
 export const MASCOT_NAME = 'นังหนู';
 const BUBBLE_MS = 4000;
@@ -44,6 +48,14 @@ const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   giveup: require('../../assets/mascot/giveup.png'),
   shy: require('../../assets/mascot/shy.png'),
   touched: require('../../assets/mascot/touched.png'),
+  laugh: require('../../assets/mascot/laugh.png'),
+  tease: require('../../assets/mascot/tease.png'),
+  eyeroll: require('../../assets/mascot/eyeroll.png'),
+  inspect: require('../../assets/mascot/inspect.png'),
+  money: require('../../assets/mascot/money.png'),
+  deaf: require('../../assets/mascot/deaf.png'),
+  collect: require('../../assets/mascot/collect.png'),
+  broke: require('../../assets/mascot/broke.png'),
 };
 
 
@@ -83,6 +95,14 @@ function useMoodAnimation(mood: Mood) {
       giveup: loop(3000),
       shy: loop(1600),
       touched: loop(900, 3),
+      laugh: loop(220, 8),
+      tease: loop(600, 3),
+      eyeroll: Animated.timing(v, { toValue: 1, duration: 900, useNativeDriver: true }),
+      inspect: loop(1400),
+      money: loop(350, 6),
+      deaf: loop(1000),
+      collect: loop(700, 3),
+      broke: Animated.timing(v, { toValue: 1, duration: 1200, useNativeDriver: true }),
       levelup: Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.spring(v, { toValue: 0, friction: 3, useNativeDriver: true }),
@@ -110,6 +130,19 @@ function useMoodAnimation(mood: Mood) {
       return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-2deg', '2deg'] }) }] };
     case 'touched':
       return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] };
+    case 'laugh':
+    case 'money':
+      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] };
+    case 'tease':
+    case 'deaf':
+      return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) }] };
+    case 'inspect':
+      return { transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-4, 4] }) }] };
+    case 'collect':
+      return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] };
+    case 'eyeroll':
+    case 'broke':
+      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 4] }) }] };
     case 'levelup':
       return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-6deg'] }) }] };
     case 'peek':
@@ -169,6 +202,8 @@ export function Companion({
   const store = useStore();
   const asking = !!actions?.length || !!children;
   const [open, setOpen] = useState(true);
+  /** a short reaction to a settings change; shown over whatever the screen says */
+  const [reaction, setReaction] = useState<{ mood: Mood; say: string } | null>(null);
 
   // เปิดบับเบิลใหม่ทุกครั้งที่น้องพูดเรื่องใหม่ แล้วปิดเองใน 4 วินาที (ยกเว้นตอนรอคำตอบ)
   useEffect(() => {
@@ -180,11 +215,21 @@ export function Companion({
 
   if (store.companion === 'hidden') return null;
 
+  /** a last word before going quiet or hiding, then the change */
+  const react = (m: Mood, line: string, then: () => void) => {
+    setReaction({ mood: m, say: line });
+    setOpen(true);
+    setTimeout(() => {
+      setReaction(null);
+      then();
+    }, 2200);
+  };
+
   const settings = () =>
     Alert.alert(MASCOT_NAME, 'อยากให้นังหนูทำตัวยังไงดี', [
       { text: 'คุยได้ตามปกติ', onPress: () => store.setCompanion('normal') },
-      { text: 'ให้นังหนูเงียบ', onPress: () => store.setCompanion('quiet') },
-      { text: 'ซ่อนนังหนู', style: 'destructive', onPress: () => store.setCompanion('hidden') },
+      { text: 'ให้นังหนูเงียบ', onPress: () => react('deaf', 'ลา ลา ลา~ ไม่ได้ยิน ไม่ได้ยิน', () => store.setCompanion('quiet')) },
+      { text: 'ซ่อนนังหนู', style: 'destructive', onPress: () => react('giveup', 'วิญญาณหลุด… ไปก่อนนะ', () => store.setCompanion('hidden')) },
       { text: 'ปิด', style: 'cancel' },
     ]);
 
@@ -193,15 +238,19 @@ export function Companion({
     else onPress?.();
   };
 
+  const shownSay = reaction ? reaction.say : say;
+  const shownMood = reaction ? reaction.mood : mood;
+  const shownActions = reaction ? undefined : actions;
+
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {say && open ? (
+      {shownSay && open ? (
         <View style={[styles.bubble, { bottom: bottom + 4, right: 16 + SIZE * 1.3 }]} accessibilityLiveRegion="polite">
-          <T style={{ fontSize: 14 }}>{say}</T>
-          {children}
-          {actions?.length ? (
+          <T style={{ fontSize: 14 }}>{shownSay}</T>
+          {reaction ? null : children}
+          {shownActions?.length ? (
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-              {actions.map((a) => (
+              {shownActions.map((a) => (
                 <Pressable
                   key={a.label}
                   accessibilityRole="button"
@@ -222,7 +271,7 @@ export function Companion({
         onLongPress={settings}
         style={[styles.anchor, { bottom }]}
       >
-        <CompanionBody mood={mood} level={level} size={SIZE} />
+        <CompanionBody mood={shownMood} level={level} size={SIZE} />
       </Pressable>
     </View>
   );
