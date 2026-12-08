@@ -646,3 +646,27 @@ test('foreign receipts: prices with currency signs, currency detected, conversio
   assert.equal(toThb(100, null), 100);
   assert.equal(toThb(100, { ...c, code: 'THB' }), 100);
 });
+
+test('bank QR: add or remove an amount in a Thai QR', async () => {
+  const { promptPayPayload, isThaiQr, setQrAmount } = await import('../src/index.ts');
+  const plain = promptPayPayload('0812345678')!;
+  assert.ok(isThaiQr(plain));
+  // adding an amount to the static QR gives exactly the QR we build with that amount
+  assert.equal(setQrAmount(plain, 230), promptPayPayload('0812345678', 230));
+  assert.equal(setQrAmount(promptPayPayload('0812345678', 99)!, null), plain);
+  // a broken checksum or a non-Thai QR is left alone
+  assert.equal(isThaiQr(plain.slice(0, -1) + (plain.endsWith('0') ? '1' : '0')), false);
+  assert.equal(setQrAmount('https://example.com', 10), null);
+  // a merchant QR with a name keeps its other fields
+  const merchant = (() => {
+    const t = (a: string, v: string) => a + String(v.length).padStart(2, '0') + v;
+    const body = t('00', '01') + t('01', '11') + t('30', t('00', 'A000000677010112') + t('01', '0123456789012')) + t('53', '764') + t('58', 'TH') + t('59', 'AK SUSHI') + '6304';
+    return body;
+  })();
+  const { crc16 } = await import('../src/index.ts');
+  const m = merchant + crc16(merchant);
+  const withAmt = setQrAmount(m, 682)!;
+  assert.ok(isThaiQr(withAmt));
+  assert.ok(withAmt.includes('5406682.00'));
+  assert.ok(withAmt.includes('5908AK SUSHI'));
+});

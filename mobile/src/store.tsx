@@ -23,6 +23,8 @@ interface Persisted {
   payout: string;
   /** รูป QR จากแอปธนาคารที่เราเซฟไว้ ใช้แทน QR ที่แอปสร้าง (file://) */
   payQr: string | null;
+  /** ข้อความใน QR ธนาคารที่อ่านได้จากรูป (null = อ่านไม่ได้ ส่งรูปเดิม) */
+  payQrData: string | null;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
   onboarded: boolean;
   /** ดูวิธีใช้ (tutorial) จบหรือกดข้ามแล้ว */
@@ -31,7 +33,7 @@ interface Persisted {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, onboarded: false, tutorialSeen: false };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -48,7 +50,7 @@ interface Store extends Persisted {
   markBeg: () => void;
   setCompanion: (mode: CompanionMode) => void;
   setPayout: (id: string) => void;
-  setPayQr: (uri: string | null) => void;
+  setPayQr: (uri: string | null, data?: string | null) => void;
   saveDraft: (d: ScanDraft) => void;
   removeDraft: (id: string) => void;
   /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
@@ -184,10 +186,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
       setCompanion: (companion) => setState((s) => ({ ...s, companion })),
       setPayout: (payout) => setState((s) => ({ ...s, payout })),
-      setPayQr: (payQr) =>
+      setPayQr: (payQr, data = null) =>
         setState((s) => {
           if (s.payQr && s.payQr !== payQr) removePhoto(s.payQr);
-          return { ...s, payQr };
+          return { ...s, payQr, payQrData: payQr ? data : null };
         }),
       saveDraft: (d) => setState((s) => ({ ...s, drafts: { ...s.drafts, [d.id]: d } })),
       removeDraft: (id) =>

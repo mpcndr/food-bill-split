@@ -7,7 +7,7 @@ import type { ReactNode, Ref } from 'react';
 import { Image, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { QrCode } from 'lucide-react-native';
-import { formatPromptPayId, promptPayPayload } from '@bill/shared';
+import { formatPromptPayId, isThaiQr, promptPayPayload, setQrAmount } from '@bill/shared';
 import { C, fmt, ON_DARK, R, tintFor } from '../theme';
 import { Avatar, T } from './ui';
 
@@ -80,7 +80,10 @@ function Caption({ children }: { children: string }) {
  * more people: one QR for the whole group, no amount in it. The amounts go out as a separate text message,
  * so nobody has to pick the right QR out of many (a bank app reading a saved picture takes only one).
  */
-export function PayCard({ shotRef, title, when, promptpay, qrImage, payee, rows, total }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; payee: string | null; rows: PayRow[]; total: number }) {
+export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, payee, rows, total }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; qrData?: string | null; payee: string | null; rows: PayRow[]; total: number }) {
+  // bank QR read from the picture: drawn again so it is sharp; a Thai QR can carry each person's amount
+  const thai = !!qrData && isThaiQr(qrData);
+  const bankFor = (amount: number | null) => (qrData ? (thai ? setQrAmount(qrData, amount) : qrData) : null);
   const personal = rows.length === 1 ? rows[0] : null;
   return (
     <View ref={shotRef} collapsable={false} style={{ width: WIDTH, backgroundColor: C.accentSoft, padding: 12 }}>
@@ -103,7 +106,12 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, payee, rows,
         {/* QR: กลุ่มได้ QR อันเดียว (ยอดอยู่ในข้อความที่ส่งแยก) ส่งรายคนได้ QR ที่ใส่ยอดของคนนั้น */}
         <View style={{ padding: 16, gap: 12, alignItems: 'center' }}>
           {personal ? (
-            qrImage ? (
+            qrData ? (
+              <>
+                <PersonQr row={personal} payload={bankFor(personal.amount)} />
+                <Caption>{thai ? 'QR ใส่ยอดไว้แล้ว เปิดแอปธนาคาร สแกน กดจ่ายได้เลย' : `สแกนจ่าย${payee ? ` ให้ ${payee}` : ''} แล้วใส่ยอดนี้`}</Caption>
+              </>
+            ) : qrImage ? (
               <>
                 <QrPlate>
                   <Image source={{ uri: qrImage }} resizeMode="contain" style={{ width: 240, height: 240 }} />
@@ -117,11 +125,13 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, payee, rows,
                 <Caption>QR ใส่ยอดไว้แล้ว เปิดแอปธนาคาร สแกน กดจ่ายได้เลย</Caption>
               </>
             ) : null
-          ) : qrImage || promptpay ? (
+          ) : qrData || qrImage || promptpay ? (
             <>
-              <PayeeLine promptpay={promptpay} payee={payee} />
+              <PayeeLine promptpay={qrData || qrImage ? null : promptpay} payee={payee} />
               <QrPlate>
-                {qrImage ? (
+                {qrData ? (
+                  <QRCode value={bankFor(null) ?? qrData} size={220} color={C.ink} backgroundColor={C.surface} />
+                ) : qrImage ? (
                   <Image source={{ uri: qrImage }} resizeMode="contain" style={{ width: 240, height: 240 }} />
                 ) : (
                   <QRCode value={promptPayPayload(promptpay!) ?? ''} size={220} color={C.ink} backgroundColor={C.surface} />

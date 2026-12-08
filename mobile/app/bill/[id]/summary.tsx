@@ -2,11 +2,13 @@ import { useMemo, useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { captureRef } from 'react-native-view-shot';
+import { scanFromURLAsync } from 'expo-camera';
+import QRCode from 'react-native-qrcode-svg';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, CircleCheck, Coins, ImagePlus, MessageSquareText, QrCode, Share2, X } from 'lucide-react-native';
-import { computeSplit, currencyInfo, formatPromptPayId, isForeign, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
+import { computeSplit, currencyInfo, formatPromptPayId, isForeign, isThaiQr, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, T } from '../../../src/components/ui';
 import { savePayQr } from '../../../src/drafts';
@@ -176,7 +178,18 @@ export default function SummaryScreen() {
     if (!perm.granted) return;
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, base64: true });
     const a = res.canceled ? null : res.assets?.[0];
-    if (a?.base64) store.setPayQr(savePayQr(a.base64));
+    if (!a?.base64) return;
+    const uri = savePayQr(a.base64);
+    // read the QR in the picture, so the picture we send has a clean QR (and amounts, for a Thai QR)
+    let data: string | null = null;
+    try {
+      const found = await scanFromURLAsync(uri, ['qr']);
+      data = found[0]?.data ?? null;
+    } catch {
+      data = null;
+    }
+    store.setPayQr(uri, data);
+    if (!data) Alert.alert('หา QR ในรูปไม่เจอ', 'หนูจะส่งรูปนี้ไปทั้งรูปแทน ถ้าอยากได้ QR คม ๆ ลองใช้รูปที่เห็น QR ชัด ไม่โดนตัด');
   };
 
   const confirmDonate = () => {
@@ -312,8 +325,16 @@ export default function SummaryScreen() {
         )}
         {store.payQr ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
-            <Image source={{ uri: store.payQr }} style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: C.soft }} />
-            <T style={{ flex: 1, fontSize: 14 }}>ส่งรูป QR จากแอปธนาคารของเรา</T>
+            {store.payQrData ? (
+              <View style={{ backgroundColor: C.surface, borderRadius: 8, padding: 3 }}>
+                <QRCode value={store.payQrData} size={38} color={C.ink} backgroundColor={C.surface} />
+              </View>
+            ) : (
+              <Image source={{ uri: store.payQr }} style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: C.soft }} />
+            )}
+            <T style={{ flex: 1, fontSize: 14 }}>
+              {!store.payQrData ? 'ส่งรูป QR จากแอปธนาคารทั้งรูป' : isThaiQr(store.payQrData) ? 'ใช้ QR ธนาคาร ใส่ยอดให้แต่ละคนได้' : 'ใช้ QR ธนาคาร'}
+            </T>
             <Pressable accessibilityRole="button" onPress={pickBankQr} style={{ minHeight: 44, justifyContent: 'center' }}>
               <T style={{ color: C.accentInk, fontSize: 14 }}>เปลี่ยน</T>
             </Pressable>
@@ -455,6 +476,7 @@ export default function SummaryScreen() {
             when={[bill.restaurant && bill.title ? bill.restaurant : '', bill.date].filter(Boolean).join(', ')}
             promptpay={promptpay}
             qrImage={store.payQr}
+            qrData={store.payQrData}
             payee={me?.name ?? null}
             rows={only ? payRows.filter((r) => r.id === only) : payRows}
             total={split.grandTotal}
