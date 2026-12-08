@@ -2,15 +2,15 @@ import { useMemo, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Camera, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Archive, Camera, ChevronRight, CircleCheck, Pencil, Percent, Plus, Store, Trash2, Users, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
-import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '../../../src/components/ui';
+import { Avatar, AvatarStack, Button, Card, Header, IconButton, IconTile, Segmented, SectionTitle, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
 import { tierFor, useWealth } from '../../../src/companion';
-import { C, fmt, R, shadow } from '../../../src/theme';
+import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
 export default function BillScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -74,6 +74,36 @@ export default function BillScreen() {
             </T>
           </View>
         )}
+        <View style={{ backgroundColor: C.ink, borderRadius: R.xl, padding: 18, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>รวมทั้งบิล</T>
+              <T style={{ color: C.onStrong, fontSize: 30, fontWeight: '700' }}>{money(split.grandTotal)}</T>
+              {isForeign(bill.currency) ? <T style={{ color: ON_DARK.muted, fontSize: 13 }}>ประมาณ {fmt(toThb(split.grandTotal, bill.currency))} ฿</T> : null}
+            </View>
+            {matched ? (
+              <View accessibilityLabel="ยอดตรงกับใบเสร็จ">
+                <CircleCheck size={40} color={C.surface} fill={C.ok} strokeWidth={2.2} />
+              </View>
+            ) : split.statedTotal !== null ? (
+              <View style={{ backgroundColor: ON_DARK.line, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <T style={{ color: C.onStrong, fontSize: 12 }}>ใบเสร็จ {money(split.statedTotal)}</T>
+              </View>
+            ) : null}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            {bill.people.length ? <AvatarStack names={bill.people.map((p) => p.name)} size={24} max={5} ring={C.ink} /> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Users size={14} color={ON_DARK.muted} />
+              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{bill.people.length} คน</T>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <UtensilsCrossed size={14} color={ON_DARK.muted} />
+              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{bill.items.length} รายการ</T>
+            </View>
+          </View>
+        </View>
+
         <Card style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Pencil size={16} color={C.muted} />
@@ -86,7 +116,10 @@ export default function BillScreen() {
               style={{ flex: 1, fontSize: 20, fontWeight: '600', color: C.ink, paddingVertical: 4 }}
             />
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <IconTile size={40} tint={TINTS[1]}>
+              <Store size={18} color={C.ink} />
+            </IconTile>
             <TextInput value={bill.restaurant} onChangeText={(t) => update((b) => ({ ...b, restaurant: t }))} placeholder="ร้าน" placeholderTextColor={C.muted} accessibilityLabel="ร้าน" style={{ flex: 1, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
           </View>
           <DateTimeField value={bill.date} onChange={(v) => update((b) => ({ ...b, date: v }))} />
@@ -121,16 +154,6 @@ export default function BillScreen() {
           </View>
         )}
 
-        {bill.items.length > 0 && (
-          <Card tone="pink" style={{ gap: 4 }}>
-            <T style={{ color: C.muted, fontSize: 12 }}>รวมทั้งบิล</T>
-            <T style={{ fontSize: 30, fontWeight: '700' }}>
-              {money(split.grandTotal)}
-            </T>
-            {isForeign(bill.currency) ? <T style={{ color: C.muted, fontSize: 13 }}>ประมาณ {fmt(toThb(split.grandTotal, bill.currency))} ฿</T> : null}
-            {matched ? <Pill check label="ยอดตรงใบเสร็จ" /> : split.statedTotal !== null ? <Pill tone="white" label={`ใบเสร็จ ${money(split.statedTotal)}`} /> : null}
-          </Card>
-        )}
 
         <Segmented<SplitMode>
           label="วิธีหาร"
@@ -143,7 +166,7 @@ export default function BillScreen() {
         />
 
         <View style={{ gap: 8 }}>
-          <T style={{ fontWeight: '600' }}>ใครมาบ้าง</T>
+          <SectionTitle icon={<Users size={16} color={C.accentInk} />} title="ใครมาบ้าง" right={bill.people.length ? `${bill.people.length} คน` : undefined} />
           {bill.people.length === 0 ? (
             <Button kind="dashed" label="เพิ่มคนหาร" icon={<Plus size={20} color={C.ink} />} onPress={() => go('people')} />
           ) : (
@@ -161,7 +184,10 @@ export default function BillScreen() {
           )}
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => go('charges')} style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center' }, shadow]}>
+        <Pressable accessibilityRole="button" onPress={() => go('charges')} style={[{ backgroundColor: C.surface, borderRadius: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }, shadow]}>
+          <IconTile size={40} tint={TINTS[3]}>
+            <Percent size={18} color={C.ink} />
+          </IconTile>
           <View style={{ flex: 1 }}>
             <T style={{ fontWeight: '600' }}>ค่าบริการ / ภาษี / ส่วนลด</T>
             <T style={{ color: C.muted, fontSize: 12 }}>{chargeText}</T>
@@ -170,14 +196,17 @@ export default function BillScreen() {
         </Pressable>
 
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <T style={{ fontWeight: '600' }}>รายการ ({bill.items.length})</T>
-            {bill.splitMode === 'by-item' && bill.items.length > 0 && (
-              <T style={{ color: unassigned.length ? C.accentInk : C.muted, fontSize: 12 }}>
-                หารแล้ว {bill.items.length - unassigned.length} / {bill.items.length}
-              </T>
-            )}
-          </View>
+          <SectionTitle
+            icon={<UtensilsCrossed size={16} color={C.accentInk} />}
+            title={`รายการ ${bill.items.length}`}
+            right={
+              bill.splitMode === 'by-item' && bill.items.length > 0 ? (
+                <T style={{ color: unassigned.length ? C.accentInk : C.muted, fontSize: 12 }}>
+                  หารแล้ว {bill.items.length - unassigned.length} / {bill.items.length}
+                </T>
+              ) : undefined
+            }
+          />
           {bill.items.length === 0 ? (
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable accessibilityRole="button" onPress={() => go('scan')} style={{ flex: 1, backgroundColor: C.ink, borderRadius: R.lg, padding: 16, minHeight: 110, justifyContent: 'space-between' }}>
@@ -190,7 +219,7 @@ export default function BillScreen() {
               </Pressable>
             </View>
           ) : (
-            bill.items.map((it) => {
+            bill.items.map((it, idx) => {
               const sp = split.items.find((s) => s.itemId === it.id);
               const bad = !sp?.ok;
               const who = Object.entries(it.shares)
@@ -216,8 +245,11 @@ export default function BillScreen() {
                   accessibilityRole="button"
                   onPress={() => (it.lineTotal === null || bill.splitMode === 'equal' ? go('item', { itemId: it.id }) : go('share', { itemId: it.id }))}
                   onLongPress={() => go('item', { itemId: it.id })}
-                  style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, paddingLeft: 14, paddingRight: 4, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }, shadow]}
+                  style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, paddingLeft: 10, paddingRight: 4, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
                 >
+                  <IconTile size={40} tint={bad && bill.splitMode === 'by-item' ? C.surface : TINTS[idx % TINTS.length]}>
+                    <T style={{ fontWeight: '700', fontSize: 13 }}>{it.qty === null ? '?' : `${it.qty}x`}</T>
+                  </IconTile>
                   <View style={{ flex: 1 }}>
                     <T style={{ fontWeight: '600' }} numberOfLines={1}>
                       {it.name || it.nameTh || 'ไม่มีชื่อ'}

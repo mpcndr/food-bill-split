@@ -2,13 +2,13 @@ import { useEffect, Fragment } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Plus, Trash2 } from 'lucide-react-native';
+import { Camera, CircleHelp, Coins, Pencil, Receipt, Trash2, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
-import { Button, IconButton, T } from '../src/components/ui';
+import { AvatarStack, IconButton, IconTile, SectionTitle, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
-import { tierFor, useWealth } from '../src/companion';
-import { C, fmt, shadow } from '../src/theme';
+import { nextTier, splitInThb, tierFor, useWealth } from '../src/companion';
+import { C, fmt, fmtShort, ON_DARK, R, shadow, TINTS } from '../src/theme';
 
 export default function Home() {
   const store = useStore();
@@ -36,27 +36,82 @@ export default function Home() {
 
   if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
 
+  // ภาพรวมเดือนนี้ (แค่แสดงผล ไม่มีปุ่มพาไปไหน)
+  const now = new Date();
+  const thisMonth = bills.filter((b) => {
+    const d = new Date(b.createdAt);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const monthTotal = thisMonth.reduce((a, b) => a + (b.currency && b.currency.code !== 'THB' && !(b.currency.rate > 0) ? 0 : splitInThb(b).grandTotal), 0);
+  const friends = new Set(thisMonth.flatMap((b) => b.people.map((p) => p.name.trim()).filter(Boolean))).size;
+  const tier = tierFor(wealth);
+  const next = nextTier(wealth);
+  const progress = next ? Math.min(1, (wealth - tier.min) / (next.min - tier.min)) : 1;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/tutorial')} style={{ minHeight: 44, justifyContent: 'center', paddingLeft: 12 }}>
-            <T style={{ color: C.accentInk, fontSize: 14 }}>วิธีใช้</T>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View>
+            <T style={{ color: C.muted, fontSize: 13 }}>ขอทาน</T>
+            <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
+          </View>
+          <IconButton label="วิธีใช้" onPress={() => router.push('/tutorial')}>
+            <CircleHelp size={22} color={C.ink} />
+          </IconButton>
+        </View>
+
+        <View style={{ backgroundColor: C.strong, borderRadius: R.xl, padding: 18, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>เดือนนี้หารไป</T>
+              <T style={{ color: C.onStrong, fontSize: 30, fontWeight: '700' }}>{fmt(monthTotal)} ฿</T>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 2 }}>
+              <T style={{ color: C.onStrong, fontWeight: '600' }}>{thisMonth.length} บิล</T>
+              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{friends} คน</T>
+            </View>
+          </View>
+          <View style={{ height: 1, backgroundColor: ON_DARK.line }} />
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Coins size={16} color={C.coin} />
+              <T style={{ color: C.onStrong, fontSize: 13, flex: 1 }}>
+                น้องมอมๆ ชุด{tier.name}
+              </T>
+              <T style={{ color: ON_DARK.muted, fontSize: 12 }}>{next ? `อีก ${fmtShort(Math.ceil((next.min - wealth) * 100) / 100)} ฿ ได้ชุด${next.name}` : 'ชุดสุดท้ายแล้ว'}</T>
+            </View>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: ON_DARK.track, overflow: 'hidden' }} accessibilityLabel={`ความคืบหน้าไปชุดถัดไป ${Math.round(progress * 100)} เปอร์เซ็นต์`}>
+              <View style={{ width: `${Math.max(4, progress * 100)}%`, height: 8, borderRadius: 4, backgroundColor: C.coin }} />
+            </View>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Pressable accessibilityRole="button" onPress={() => newBill('scan')} style={{ flex: 1.4, backgroundColor: C.ink, borderRadius: R.lg, padding: 16, minHeight: 112, justifyContent: 'space-between' }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: ON_DARK.line, alignItems: 'center', justifyContent: 'center' }}>
+              <Camera size={22} color={C.onStrong} />
+            </View>
+            <T style={{ color: C.onStrong, fontWeight: '700', fontSize: 16 }}>สแกนใบเสร็จ</T>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => newBill()} style={[{ flex: 1, backgroundColor: C.surface, borderRadius: R.lg, padding: 16, minHeight: 112, justifyContent: 'space-between' }, shadow]}>
+            <IconTile size={44} tint={TINTS[3]}>
+              <Pencil size={20} color={C.ink} />
+            </IconTile>
+            <T style={{ fontWeight: '700', fontSize: 16 }}>กรอกเอง</T>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button style={{ flex: 1 }} label="สแกนใบเสร็จ" icon={<Camera size={20} />} onPress={() => newBill('scan')} />
-          <Button kind="secondary" style={{ width: 130 }} label="กรอกเอง" icon={<Plus size={20} />} onPress={() => newBill()} />
-        </View>
-        {!bills.length ? <T style={{ color: C.muted, textAlign: 'center', marginTop: 24 }}>ยังไม่มีบิล ถ่ายใบเสร็จแรกได้เลย</T> : null}
 
-        {bills.length > 0 && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <T style={{ fontWeight: '600' }}>บิลล่าสุด</T>
+        <SectionTitle icon={<Receipt size={16} color={C.accentInk} />} title="บิลล่าสุด" right={bills.length ? `${bills.length} บิล` : undefined} />
+        {!bills.length ? (
+          <View style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.border, borderRadius: R.lg, padding: 20, alignItems: 'center', gap: 10 }}>
+            <IconTile size={52} tint={TINTS[0]}>
+              <Receipt size={24} color={C.ink} />
+            </IconTile>
+            <T style={{ color: C.muted, textAlign: 'center' }}>ยังไม่มีบิล ถ่ายใบเสร็จแรกได้เลย</T>
           </View>
-        )}
-        {bills.map((b) => {
+        ) : null}
+        {bills.map((b, i) => {
           const s = computeSplit(b);
           const canDelete = !!store.perms[b.id]?.bill.delete;
           const openDelete = () => router.push({ pathname: '/bill/[id]/delete', params: { id: b.id } });
@@ -66,17 +121,23 @@ export default function Home() {
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/bill/[id]', params: { id: b.id } })}
               onLongPress={() => (canDelete ? openDelete() : undefined)}
-              style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 14, paddingRight: 6, height: 76, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
+              style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 12, paddingRight: 6, height: 76, flexDirection: 'row', alignItems: 'center', gap: 12 }, shadow]}
             >
-              <View style={{ flex: 1 }}>
+              <IconTile size={48} tint={TINTS[i % TINTS.length]}>
+                <UtensilsCrossed size={22} color={C.ink} />
+              </IconTile>
+              <View style={{ flex: 1, gap: 4 }}>
                 <T style={{ fontWeight: '600' }} numberOfLines={1}>
                   {b.title || b.restaurant || 'บิลไม่มีชื่อ'}
                 </T>
-                <T style={{ color: C.muted, fontSize: 12 }} numberOfLines={1}>
-                  {[b.date, `${b.people.length} คน`].filter(Boolean).join(', ')}
-                </T>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {b.people.length ? <AvatarStack names={b.people.map((p) => p.name)} size={18} max={3} /> : null}
+                  <T style={{ color: C.muted, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                    {b.date || `${b.people.length} คน`}
+                  </T>
+                </View>
               </View>
-              <T style={{ fontWeight: '600' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.grandTotal)}` : fmt(s.grandTotal)}</T>
+              <T style={{ fontWeight: '700' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.grandTotal)}` : fmt(s.grandTotal)}</T>
               {canDelete ? (
                 <IconButton label={`ลบบิล ${b.title || ''}`} onPress={openDelete} size={40} bg={C.surface}>
                   <Trash2 size={18} color={C.muted} />

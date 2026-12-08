@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type Text
 import { router } from 'expo-router';
 import { Check, ChevronLeft, Minus, Plus } from 'lucide-react-native';
 import { parseNumber } from '@bill/shared';
-import { C, R, shadow } from '../theme';
+import { C, R, shadow, tintFor } from '../theme';
 
 export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number }) {
   return (
@@ -107,8 +107,44 @@ export function Segmented<V extends string>({ value, options, onChange, label }:
 
 export function Avatar({ name, size = 40, on = false }: { name: string; size?: number; on?: boolean }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: on ? C.ink : C.line, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: on ? C.ink : tintFor(name), alignItems: 'center', justifyContent: 'center' }}>
       <T style={{ fontWeight: '600', fontSize: size * 0.38, color: on ? C.bg : C.ink }}>{name.slice(0, 1)}</T>
+    </View>
+  );
+}
+
+/** รูปย่อคนซ้อนกัน เกิน max แสดงเป็น +n */
+export function AvatarStack({ names, size = 22, max = 4, ring = C.surface }: { names: string[]; size?: number; max?: number; ring?: string }) {
+  const shown = names.slice(0, max);
+  const more = names.length - shown.length;
+  return (
+    <View style={{ flexDirection: 'row' }} accessibilityLabel={names.join(', ')}>
+      {shown.map((n, i) => (
+        <View key={`${n}-${i}`} style={{ marginLeft: i ? -size * 0.3 : 0, borderRadius: size, borderWidth: 2, borderColor: ring }}>
+          <Avatar name={n} size={size} />
+        </View>
+      ))}
+      {more > 0 ? (
+        <View style={{ marginLeft: -size * 0.3, width: size + 4, height: size + 4, borderRadius: size, borderWidth: 2, borderColor: ring, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+          <T style={{ fontSize: size * 0.42, fontWeight: '600' }}>+{more}</T>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** กล่องไอคอนพื้นสีอ่อน ใช้หน้ารายการและหัวข้อ */
+export function IconTile({ children, tint = C.accentSoft, size = 40 }: { children: ReactNode; tint?: string; size?: number }) {
+  return <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
+}
+
+/** หัวข้อส่วน: ไอคอนเล็ก ชื่อ และข้อความด้านขวา */
+export function SectionTitle({ icon, title, right }: { icon?: ReactNode; title: string; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 }}>
+      {icon ? <IconTile size={28}>{icon}</IconTile> : null}
+      <T style={{ fontWeight: '700', fontSize: 16, flex: 1 }}>{title}</T>
+      {typeof right === 'string' ? <T style={{ color: C.muted, fontSize: 12 }}>{right}</T> : right}
     </View>
   );
 }

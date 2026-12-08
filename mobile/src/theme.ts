@@ -39,6 +39,22 @@ export const CAM = {
   label: 'rgba(255,255,255,0.75)',
 } as const;
 
+/**
+ * พื้นสีอ่อนสำหรับไอคอนบิล หัวข้อ และรูปย่อคน สลับกันให้หน้าไม่จืด
+ * ตัวหนังสือและไอคอนบนสีพวกนี้ใช้ ink เสมอ (เกิน 11:1 ทุกสี)
+ */
+export const TINTS = ['#E6DFFF', '#FFE1EA', '#D9F2E6', '#FFEFC7', '#DCEBFF', '#F3E3FF'] as const;
+
+/** สีพื้นประจำชื่อ ชื่อเดิมได้สีเดิมทุกหน้า */
+export function tintFor(key: string): string {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+  return TINTS[Math.abs(h) % TINTS.length];
+}
+
+/** บนการ์ดสีเข้ม (strong / ink): ตัวหนังสือรองกับรางของแถบความคืบหน้า */
+export const ON_DARK = { muted: 'rgba(255,255,255,0.78)', track: 'rgba(255,255,255,0.22)', line: 'rgba(255,255,255,0.18)' } as const;
+
 export const R = { sm: 12, md: 18, lg: 22, xl: 28, pill: 999 } as const;
 
 export const shadow = {
