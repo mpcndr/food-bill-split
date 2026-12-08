@@ -13,7 +13,7 @@ import { savePayQr } from '../../../src/drafts';
 import { Companion, COMPANION_BOTTOM, type BubbleAction, type Mood } from '../../../src/components/Companion';
 import { PayCard } from '../../../src/components/PayCard';
 import { CoinFlow, type CoinShot } from '../../../src/components/CoinFlow';
-import { canBeg, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, levelFor } from '../../../src/companion';
+import { canBeg, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useWealth } from '../../../src/companion';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
 
 /** ทิปน้อง: แต่ละคนเลือกเอง ปัดยอดขึ้นเป็นหลักสิบ ส่วนที่เกินคือทิป */
@@ -25,15 +25,18 @@ export default function SummaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { bill, update, perms } = useBill(id);
   const store = useStore();
+  const wealth = useWealth();
   const [phase, setPhase] = useState<Phase>('cheer');
   const [amount, setAmount] = useState<number>(DONATE_DEFAULT);
   const [custom, setCustom] = useState<string | null>(null);
   const [leveled, setLeveled] = useState(false);
+  /** คำขอบคุณหลังโดเนท คิดตอนกดโอนแล้ว (ก่อนเงินของน้องเปลี่ยน) */
+  const [donateSay, setDonateSay] = useState('');
   const [sharing, setSharing] = useState(false);
   const [editPay, setEditPay] = useState(false);
   /** เหรียญที่กำลังลอยไปหาน้อง และคำขอบคุณสั้น ๆ หลังเหรียญถึง */
   const [coinShot, setCoinShot] = useState<CoinShot | null>(null);
-  const [thank, setThank] = useState<string | null>(null);
+  const [thank, setThank] = useState<{ say: string; mood: Mood } | null>(null);
   /** picture for one person only (share from their card) */
   const [only, setOnly] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
@@ -53,7 +56,7 @@ export default function SummaryScreen() {
   const tip = roundUpForTip(split, bill.tipBy ?? {});
   const tipById = new Map(tip.rows.map((r) => [r.personId, r]));
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
-  const level = levelFor(store.wealth);
+  const level = tierFor(wealth);
   const clean = split.issues.every((i) => i.level === 'info');
 
   /** "นี่คือฉัน" — the server checks it is really you and that you haven't picked someone else. */
@@ -69,7 +72,16 @@ export default function SummaryScreen() {
       const gain = Math.ceil(p.total / TIP_STEP) * TIP_STEP - p.total;
       setThank(null);
       setCoinShot({ key: Date.now(), ...at });
-      setTimeout(() => setThank(gain > 0.004 ? `ได้ทิป ${fmt(gain)} บาท\nขอบคุณ${name(pid)}น้าา` : `ยอดลงตัวพอดี\nขอบคุณ${name(pid)}นะคะ`), 900);
+      const g = giftMessage(gain, wealth, wealth + gain);
+      setTimeout(
+        () =>
+          setThank(
+            gain > 0.004
+              ? { say: `${name(pid)} ทิปมา ${fmt(gain)} บาท\n${g.say}`, mood: g.levelUp ? 'levelup' : 'cheer' }
+              : { say: `ยอดลงตัวพอดี\nขอบคุณ${name(pid)}นะคะ`, mood: 'cheer' },
+          ),
+        900,
+      );
       setTimeout(() => setThank(null), 3600);
     }
     update((b) => {
@@ -155,19 +167,20 @@ export default function SummaryScreen() {
 
   const confirmDonate = () => {
     if (!amount) return;
-    const before = levelFor(store.wealth).name;
+    const g = giftMessage(amount, wealth, wealth + amount);
     store.addWealth(amount);
-    const up = levelFor(store.wealth + amount).name !== before;
+    const up = g.levelUp;
     setLeveled(up);
+    setDonateSay(g.say);
     setPhase('thanks');
     // โชว์ขอบคุณ (หรือชุดใหม่) แป๊บนึง แล้วพากลับหน้าแรก
     setTimeout(() => {
-      store.setFlash(up ? `เย้! ตอนนี้หนู${levelFor(store.wealth + amount).does}แล้ว\nขอบคุณที่ใช้บริการหนูนะค้า` : 'ขอบคุณที่ใช้บริการหนูนะค้า~');
+      store.setFlash(`${g.say}\nขอบคุณที่ใช้บริการหนูนะค้า`);
       router.dismissAll();
     }, 1800);
   };
 
-  const next = levelFor(store.wealth + amount);
+  const next = tierFor(wealth + amount);
   const flow: Record<Phase, { mood: Mood; say: string | null; actions?: BubbleAction[] }> = {
     cheer: {
       mood: 'cheer',
@@ -214,7 +227,7 @@ export default function SummaryScreen() {
     },
     thanks: {
       mood: leveled ? 'levelup' : 'cheer',
-      say: leveled ? `เย้! ตอนนี้หนู${level.does}แล้ว\nขอบคุณน้าา` : `ขอบคุณ ${fmtShort(amount)} บาทน้าา\nขอให้รวย ๆ เฮง ๆ`,
+      say: donateSay || `ขอบคุณ ${fmtShort(amount)} บาทน้าา`,
     },
   };
   const f = flow[phase];
@@ -352,8 +365,8 @@ export default function SummaryScreen() {
 
       <Companion
         bottom={COMPANION_BOTTOM}
-        mood={thank ? 'cheer' : f.mood}
-        say={thank ?? f.say}
+        mood={thank ? thank.mood : f.mood}
+        say={thank ? thank.say : f.say}
         level={level.name}
         actions={thank ? undefined : f.actions}
         onPress={() => setPhase((p) => (p === 'idle' || p === 'cheer' || p === 'giveup' || p === 'thanks' ? 'beg' : 'idle'))}

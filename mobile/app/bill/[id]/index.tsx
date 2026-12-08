@@ -9,13 +9,14 @@ import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '..
 import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
-import { levelFor } from '../../../src/companion';
+import { tierFor, useWealth } from '../../../src/companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function BillScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { bill, update, perms, syncError } = useBill(id);
   const store = useStore();
+  const wealth = useWealth();
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
   if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
 
@@ -245,7 +246,7 @@ export default function BillScreen() {
         </View>
       </ScrollView>
 
-      <Companion bottom={96} mood={mood} say={say} level={levelFor(store.wealth).name} />
+      <Companion bottom={96} mood={mood} say={say} level={tierFor(wealth).name} />
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
         <Button style={{ flex: 1 }} label={ready ? 'ดูว่าใครจ่ายเท่าไหร่' : 'ใส่คนกับรายการก่อน'} disabled={!ready} onPress={() => go('summary')} />

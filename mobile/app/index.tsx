@@ -7,13 +7,14 @@ import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
 import { Button, IconButton, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
-import { levelFor } from '../src/companion';
+import { tierFor, useWealth } from '../src/companion';
 import { C, fmt, shadow } from '../src/theme';
 
 export default function Home() {
   const store = useStore();
   const bills = sortedBills(store.bills);
-  const level = levelFor(store.wealth).name;
+  const wealth = useWealth();
+  const level = tierFor(wealth).name;
   // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ
   useEffect(() => {
     if (!store.flash) return;

@@ -2,11 +2,11 @@
  * น้องมอมๆ companion: อยู่มุมขวาล่างทุกหน้า สูง 84 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
  * - บับเบิลหายเองใน 4 วินาที ยกเว้นตอนที่มีปุ่มให้ตอบ (ขอโดเนท)
  * - แตะน้องเพื่อเรียกบับเบิลกลับมา กดค้างเพื่อตั้งค่า "ให้น้องเงียบ" หรือ "ซ่อนน้อง"
- * - ท่าว่าง ๆ ใช้ชุดตามระดับความรวย ส่วนอารมณ์อื่นใช้ภาพอารมณ์ของน้อง
+ * - ท่าว่าง ๆ ใส่ชุดตามเงินของน้อง (ตั้งค่าใน WEALTH_TIERS, src/companion.ts) ส่วนอารมณ์อื่นใช้ภาพอารมณ์
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Animated, Easing, Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
-import { LEVELS, levelFor } from '../companion';
+import { tierFor, useWealth, WEALTH_TIERS } from '../companion';
 import { useStore } from '../store';
 import { C } from '../theme';
 import { T } from './ui';
@@ -34,21 +34,15 @@ const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   giveup: require('../../assets/mascot/giveup.png'),
 };
 
-/** ชุดตามระดับ เรียงตาม LEVELS ใน companion.ts */
-const LEVEL_IMG: ImageSourcePropType[] = [
-  require('../../assets/mascot/level-1.png'),
-  require('../../assets/mascot/level-2.png'),
-  require('../../assets/mascot/level-3.png'),
-  require('../../assets/mascot/level-4.png'),
-];
 
 /** ภาพอารมณ์ของน้อง (ไม่มีชุดตามระดับ) ใช้ในหน้าที่ไม่ใช่ตัวน้องมุมจอ เช่น วิธีใช้ */
 export const mascotSource = (mood: Exclude<Mood, 'levelup'>): ImageSourcePropType => MOOD_IMG[mood];
 
 /** ภาพที่ใช้: ตอนว่าง ๆ ถ้ารวยแล้วจะใส่ชุดตามระดับ ตอนเลื่อนระดับโชว์ชุดใหม่ */
 function imageFor(mood: Mood, level?: string): ImageSourcePropType {
-  const i = Math.max(0, LEVELS.findIndex((l) => l.name === level));
-  if (mood === 'levelup' || (mood === 'idle' && i > 0)) return LEVEL_IMG[i];
+  // ชุดกับรูปของแต่ละระดับตั้งไว้ใน WEALTH_TIERS (src/companion.ts)
+  const tier = WEALTH_TIERS.find((l) => l.name === level) ?? WEALTH_TIERS[0];
+  if (mood === 'levelup' || mood === 'idle') return tier.image;
   return MOOD_IMG[mood];
 }
 
@@ -107,8 +101,8 @@ function useMoodAnimation(mood: Mood) {
 /** ตัวน้อง (ไม่มีบับเบิล) size คือความสูงเป็น px ภาพกว้างกว่าสูงเล็กน้อย */
 export function CompanionBody({ mood, level, size = 64 }: { mood: Mood; level?: string; size?: number }) {
   const anim = useMoodAnimation(mood);
-  const { wealth } = useStore();
-  level ??= levelFor(wealth).name;
+  const wealth = useWealth();
+  level ??= tierFor(wealth).name;
   return (
     <Animated.View style={[{ width: size * 1.3, height: size }, anim]}>
       <Image source={imageFor(mood, level)} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
