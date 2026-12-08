@@ -129,14 +129,6 @@ export default function ItemSheet() {
         {!existing && <Button kind="secondary" label="+ เพิ่มอีก" style={{ width: 120 }} onPress={() => save(true)} />}
         <Button label="บันทึก" style={{ flex: 1 }} onPress={() => save(false)} />
       </View>
-      {existing ? (
-        <Button
-          kind="secondary"
-          label="ลบรายการนี้"
-          icon={<Trash2 size={18} />}
-          onPress={perms?.items[existing.id]?.delete ? remove : () => notAllowed(perms, 'ลบรายการนี้ (ลบได้เฉพาะคนที่เพิ่ม)')}
-        />
-      ) : null}
     </ScrollView>
   );
 }
