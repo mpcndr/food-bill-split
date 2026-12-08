@@ -1,9 +1,9 @@
 /**
- * รูปที่ส่งเข้าไลน์: ยอดของแต่ละคน + QR พร้อมเพย์ที่ใส่ยอดไว้แล้ว เพื่อนสแกนจากแอปธนาคารได้เลย
+ * รูปที่ส่งเข้าไลน์: กลุ่มได้ QR อันเดียว ส่งรายคนได้ QR ที่ใส่ยอดของคนนั้น
  * หน้าตาเป็นของแอปเราเอง (หัวม่วง น้องมอมๆ ท้ายรูปบอกชื่อแอป) คนที่ได้รูปจะรู้ว่าหารมาจากไหน
  * วาดไว้นอกจอ แล้วถ่ายเป็นรูปด้วย react-native-view-shot
  */
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Image, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { QrCode } from 'lucide-react-native';
@@ -24,33 +24,64 @@ const APP_ICON = require('../../assets/icon.png');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the native view handle view-shot captures
 type ViewHandle = any;
 
-/** กล่องของแต่ละคน: ชื่อ, QR บนพื้นขาว (ให้สแกนติดง่าย), ยอด */
-function PersonQr({ row, payload, big }: { row: PayRow; payload: string | null; big: boolean }) {
-  const qr = big ? 210 : 120;
+/** กล่องของคนเดียว: ชื่อ, QR บนพื้นขาว (ให้สแกนติดง่าย), ยอด */
+function PersonQr({ row, payload }: { row: PayRow; payload: string | null }) {
   return (
-    <View style={{ width: big ? 280 : 157, backgroundColor: tintFor(row.name), borderRadius: R.lg, padding: 10, gap: 8, alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' }}>
-        <Avatar name={row.name} size={26} on />
-        <T style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
+    <View style={{ width: 290, backgroundColor: tintFor(row.name), borderRadius: R.lg, padding: 12, gap: 10, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' }}>
+        <Avatar name={row.name} size={28} on />
+        <T style={{ fontWeight: '700', fontSize: 16, flex: 1 }} numberOfLines={1}>
           {row.name}
         </T>
       </View>
       {payload ? (
-        <View style={{ backgroundColor: C.surface, borderRadius: 14, padding: 8 }}>
-          <QRCode value={payload} size={qr} color={C.ink} backgroundColor={C.surface} />
-        </View>
+        <QrPlate>
+          <QRCode value={payload} size={210} color={C.ink} backgroundColor={C.surface} />
+        </QrPlate>
       ) : null}
-      <T style={[{ fontSize: big ? 26 : 19, fontWeight: '700' }, NUM]}>{fmt(row.amount)} ฿</T>
+      <T style={[{ fontSize: 28, fontWeight: '700' }, NUM]}>{fmt(row.amount)} ฿</T>
     </View>
   );
 }
 
+function QrPlate({ children }: { children: ReactNode }) {
+  return <View style={{ backgroundColor: C.surface, borderRadius: 16, padding: 10, borderWidth: 1, borderColor: C.line }}>{children}</View>;
+}
+
+function AmountRow({ row }: { row: PayRow }) {
+  return (
+    <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tintFor(row.name), borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
+      <Avatar name={row.name} size={28} on />
+      <T style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
+        {row.name}
+      </T>
+      <T style={[{ fontSize: 22, fontWeight: '700' }, NUM]}>{fmt(row.amount)} ฿</T>
+    </View>
+  );
+}
+
+function PayeeLine({ promptpay, payee }: { promptpay: string | null; payee: string | null }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+      <QrCode size={16} color={C.accentInk} />
+      <T style={{ fontSize: 13, color: C.muted }}>
+        {promptpay ? `พร้อมเพย์${payee ? ` ${payee}` : ''} ${formatPromptPayId(promptpay)}` : `จ่ายให้${payee ? ` ${payee}` : 'คนออกเงิน'}`}
+      </T>
+    </View>
+  );
+}
+
+function Caption({ children }: { children: string }) {
+  return <T style={{ textAlign: 'center', color: C.muted, fontSize: 12 }}>{children}</T>;
+}
+
 /**
- * promptpay: QR made per person with their amount in it.
- * qrImage: the payee's own QR saved from their bank app (no amount): one big QR, amounts listed.
+ * rows with one person: that person's picture (QR with their amount, or the bank QR plus their amount).
+ * more people: one QR for the whole group, no amount in it. The amounts go out as a separate text message,
+ * so nobody has to pick the right QR out of many (a bank app reading a saved picture takes only one).
  */
 export function PayCard({ shotRef, title, when, promptpay, qrImage, payee, rows, total }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; payee: string | null; rows: PayRow[]; total: number }) {
-  const big = rows.length === 1;
+  const personal = rows.length === 1 ? rows[0] : null;
   return (
     <View ref={shotRef} collapsable={false} style={{ width: WIDTH, backgroundColor: C.accentSoft, padding: 12 }}>
       <View style={{ backgroundColor: C.surface, borderRadius: R.xl, overflow: 'hidden' }}>
@@ -69,40 +100,34 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, payee, rows,
           <Image source={MASCOT} resizeMode="contain" style={{ width: 104, height: 90, marginBottom: -14 }} />
         </View>
 
-        {/* QR */}
-        <View style={{ padding: 16, gap: 12 }}>
-          {qrImage ? (
+        {/* QR: กลุ่มได้ QR อันเดียว (ยอดอยู่ในข้อความที่ส่งแยก) ส่งรายคนได้ QR ที่ใส่ยอดของคนนั้น */}
+        <View style={{ padding: 16, gap: 12, alignItems: 'center' }}>
+          {personal ? (
+            qrImage ? (
+              <>
+                <QrPlate>
+                  <Image source={{ uri: qrImage }} resizeMode="contain" style={{ width: 240, height: 240 }} />
+                </QrPlate>
+                <AmountRow row={personal} />
+                <Caption>{`สแกนจ่าย${payee ? ` ให้ ${payee}` : ''} แล้วใส่ยอดนี้`}</Caption>
+              </>
+            ) : promptpay ? (
+              <>
+                <PersonQr row={personal} payload={promptPayPayload(promptpay, personal.amount)} />
+                <Caption>QR ใส่ยอดไว้แล้ว เปิดแอปธนาคาร สแกน กดจ่ายได้เลย</Caption>
+              </>
+            ) : null
+          ) : qrImage || promptpay ? (
             <>
-              <T style={{ textAlign: 'center', fontSize: 13, color: C.muted }}>สแกนจ่าย{payee ? ` ให้ ${payee}` : ''} แล้วใส่ยอดของตัวเอง</T>
-              <View style={{ backgroundColor: C.bg, borderRadius: R.lg, padding: 10 }}>
-                <Image source={{ uri: qrImage }} resizeMode="contain" style={{ width: '100%', height: 290, borderRadius: 12 }} />
-              </View>
-              <View style={{ gap: 6 }}>
-                {rows.map((r) => (
-                  <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tintFor(r.name), borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8 }}>
-                    <Avatar name={r.name} size={26} on />
-                    <T style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                      {r.name}
-                    </T>
-                    <T style={[{ fontSize: 17, fontWeight: '700' }, NUM]}>{fmt(r.amount)} ฿</T>
-                  </View>
-                ))}
-              </View>
-            </>
-          ) : promptpay ? (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <QrCode size={16} color={C.accentInk} />
-                <T style={{ fontSize: 13, color: C.muted }}>
-                  พร้อมเพย์{payee ? ` ${payee}` : ''} {formatPromptPayId(promptpay)}
-                </T>
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: big ? 'center' : 'space-between', rowGap: 12 }}>
-                {rows.map((r) => (
-                  <PersonQr key={r.name} row={r} payload={promptPayPayload(promptpay, r.amount)} big={big} />
-                ))}
-              </View>
-              <T style={{ textAlign: 'center', color: C.muted, fontSize: 12 }}>QR ใส่ยอดไว้แล้ว เปิดแอปธนาคาร สแกน กดจ่ายได้เลย</T>
+              <PayeeLine promptpay={promptpay} payee={payee} />
+              <QrPlate>
+                {qrImage ? (
+                  <Image source={{ uri: qrImage }} resizeMode="contain" style={{ width: 240, height: 240 }} />
+                ) : (
+                  <QRCode value={promptPayPayload(promptpay!) ?? ''} size={220} color={C.ink} backgroundColor={C.surface} />
+                )}
+              </QrPlate>
+              <Caption>สแกนแล้วใส่ยอดของตัวเอง ดูยอดในข้อความด้านบน</Caption>
             </>
           ) : null}
         </View>

@@ -92,7 +92,7 @@ export default function SummaryScreen() {
     });
   };
 
-  const shareText = async () => {
+  const shareText = async (after = true) => {
     // LINE shows plain text: one person per line, the amount first so it lines up, PromptPay at the end
     const rows = split.people.map((p) => {
       const t = tipById.get(p.personId)!;
@@ -114,8 +114,9 @@ export default function SummaryScreen() {
       '',
       'หารด้วยแอปขอทาน',
     ];
-    await Share.share({ message: lines.join('\n') }).catch(() => undefined);
-    afterShare();
+    const res = await Share.share({ message: lines.join('\n') }).catch(() => null);
+    if (after) afterShare();
+    return !!res && res.action !== Share.dismissedAction;
   };
 
   const afterShare = () => {
@@ -134,12 +135,25 @@ export default function SummaryScreen() {
   const shareQr = async (onlyId: string | null = null) => {
     if (!promptpay && !store.payQr) {
       Alert.alert('ใส่พร้อมเพย์ก่อนน้า', 'ใส่เบอร์หรือเลขบัตรที่ผูกพร้อมเพย์ไว้ หรือใช้รูป QR จากแอปธนาคาร', [
-        { text: 'ส่งเป็นข้อความแทน', onPress: shareText },
+        { text: 'ส่งเป็นข้อความแทน', onPress: () => void shareText() },
         { text: 'โอเค', style: 'cancel' },
       ]);
       return;
     }
     if (!(await Sharing.isAvailableAsync())) return shareText();
+    if (!onlyId) {
+      // group: the amounts first as a text message, then one QR picture right under it
+      await shareText(false);
+      Alert.alert('ส่งรายชื่อกับยอดแล้ว', 'ต่อด้วยรูป QR ให้เพื่อนสแกนจ่าย', [
+        { text: 'ส่งรูป QR', onPress: () => void sharePicture(null) },
+        { text: 'ไม่ต้อง', style: 'cancel', onPress: afterShare },
+      ]);
+      return;
+    }
+    await sharePicture(onlyId);
+  };
+
+  const sharePicture = async (onlyId: string | null) => {
     setSharing(true);
     setOnly(onlyId);
     try {
@@ -149,7 +163,7 @@ export default function SummaryScreen() {
       await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: onlyId ? `ส่งยอดให้ ${name(onlyId)}` : 'ส่งยอดเข้าไลน์กลุ่ม' });
       if (!onlyId) afterShare();
     } catch {
-      Alert.alert('สร้างรูป QR ไม่ได้', 'ลองส่งเป็นข้อความแทนนะ', [{ text: 'ส่งเป็นข้อความ', onPress: shareText }, { text: 'ปิด', style: 'cancel' }]);
+      Alert.alert('สร้างรูป QR ไม่ได้', 'ลองส่งเป็นข้อความแทนนะ', [{ text: 'ส่งเป็นข้อความ', onPress: () => void shareText() }, { text: 'ปิด', style: 'cancel' }]);
     } finally {
       setSharing(false);
       setOnly(null);
@@ -428,7 +442,7 @@ export default function SummaryScreen() {
       <CoinFlow shot={coinShot} onDone={() => setCoinShot(null)} />
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
-        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} disabled={needsRate} onPress={shareText} />
+        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} disabled={needsRate} onPress={() => void shareText()} />
         <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing || needsRate} onPress={() => shareQr()} />
       </View>
 
