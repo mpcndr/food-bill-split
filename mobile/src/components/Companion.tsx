@@ -11,7 +11,16 @@ import { useStore } from '../store';
 import { C } from '../theme';
 import { T } from './ui';
 
-export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'giveup' | 'levelup';
+/**
+ * ภาพของแต่ละอารมณ์ (ชุดปรับใหม่ 16 ภาพ, ไฟล์ใน assets/mascot)
+ *   hero 01 เท้าคางกับโต๊ะ   idle 02 โบกมือ        peek 03 ทำงานกับโน้ตบุ๊ก (ตอนอ่านใบเสร็จ)
+ *   worry 04 งง มีเครื่องหมายคำถาม   cheer 05 ชูมือดีใจ   beg 06 อุ๊ย ชี้มา (เริ่มขอโดเนท)
+ *   cry 07 ร้องไห้   sob 08 งอน มีควัน   tired 09 หมดแรงนอนฟุบ (อ่านใบเสร็จไม่ออก)
+ *   giveup 14 วิญญาณหลุด (ยอมแพ้)   shy 15 ตาแป๋วหัวใจดวงเดียว (ถามยอดโดเนท)
+ *   touched 16 ตาแป๋วน้ำตาซึ้ง หัวใจเต็ม (ขอบคุณหลังโดเนท)
+ *   ชุดตามระดับ 10 ถึง 13 อยู่ใน WEALTH_TIERS (src/companion.ts)
+ */
+export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'tired' | 'giveup' | 'shy' | 'touched' | 'levelup';
 
 export const MASCOT_NAME = 'น้องมอมๆ';
 const BUBBLE_MS = 4000;
@@ -31,7 +40,10 @@ const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   beg: require('../../assets/mascot/beg.png'),
   cry: require('../../assets/mascot/cry.png'),
   sob: require('../../assets/mascot/sob.png'),
+  tired: require('../../assets/mascot/tired.png'),
   giveup: require('../../assets/mascot/giveup.png'),
+  shy: require('../../assets/mascot/shy.png'),
+  touched: require('../../assets/mascot/touched.png'),
 };
 
 
@@ -67,7 +79,10 @@ function useMoodAnimation(mood: Mood) {
       beg: loop(1400),
       cry: loop(500),
       sob: loop(260),
-      giveup: Animated.timing(v, { toValue: 1, duration: 1200, useNativeDriver: true }),
+      tired: Animated.timing(v, { toValue: 1, duration: 1200, useNativeDriver: true }),
+      giveup: loop(3000),
+      shy: loop(1600),
+      touched: loop(900, 3),
       levelup: Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.spring(v, { toValue: 0, friction: 3, useNativeDriver: true }),
@@ -87,8 +102,14 @@ function useMoodAnimation(mood: Mood) {
       return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] };
     case 'beg':
       return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] }) }] };
+    case 'tired':
+      return { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] };
     case 'giveup':
-      return { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) }] };
+      return { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, 4] }) }] };
+    case 'shy':
+      return { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-2deg', '2deg'] }) }] };
+    case 'touched':
+      return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] };
     case 'levelup':
       return { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-6deg'] }) }] };
     case 'peek':

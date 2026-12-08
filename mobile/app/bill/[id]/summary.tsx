@@ -245,7 +245,7 @@ export default function SummaryScreen() {
     },
     giveup: { mood: 'giveup', say: 'ก็ได้ค่ะ… ไว้ครั้งหน้านะ' },
     pick: {
-      mood: 'beg',
+      mood: 'shy',
       say: 'ให้หนูเท่าไหร่ดีคะ~',
       actions: [
         { label: 'โอนแล้ว', primary: true, onPress: confirmDonate },
@@ -253,7 +253,7 @@ export default function SummaryScreen() {
       ],
     },
     thanks: {
-      mood: leveled ? 'levelup' : 'cheer',
+      mood: leveled ? 'levelup' : 'touched',
       say: donateSay || `ขอบคุณ ${fmtShort(amount)} บาทน้าา`,
     },
   };

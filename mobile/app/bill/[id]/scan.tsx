@@ -326,7 +326,7 @@ export default function ScanScreen() {
           </View>
         </>
       ) : null}
-      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error || missing || parsed?.notReceipt ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={sayNow} />
+      <Companion bottom={step === 'review' ? 96 : 20} mood={step === 'reading' ? 'peek' : error ? 'tired' : missing || parsed?.notReceipt ? 'worry' : step === 'review' ? 'cheer' : 'idle'} say={sayNow} />
     </SafeAreaView>
   );
 }
