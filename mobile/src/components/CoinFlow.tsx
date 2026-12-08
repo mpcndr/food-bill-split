@@ -10,7 +10,7 @@ const COIN = 30;
 const COUNT = 3;
 
 /**
- * เหรียญลอยจากปุ่มที่กดไปหาน้องมอมๆ ตอนมีคนทิป
+ * เหรียญลอยจากปุ่มที่กดไปหานังหนู ตอนมีคนทิป
  * x, y เป็นพิกัดบนจอ (pageX/pageY ของการแตะ) วางทับทั้งหน้าแบบเดียวกับ Companion
  */
 export function CoinFlow({ shot, bottom = COMPANION_BOTTOM, onDone }: { shot: CoinShot | null; bottom?: number; onDone?: () => void }) {

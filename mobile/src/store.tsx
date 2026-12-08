@@ -9,7 +9,7 @@ const KEY = 'khotan:v1';
 
 interface Persisted {
   bills: Record<string, Bill>;
-  /** ยอดโดเนทสะสมให้น้องมอมๆ (บาท) — ใช้คำนวณระดับความรวย */
+  /** ยอดโดเนทสะสมให้นังหนู (บาท) — ใช้คำนวณระดับความรวย */
   wealth: number;
   /** เวลาที่น้องขอโดเนทครั้งล่าสุด (ms) */
   lastBeg: number;

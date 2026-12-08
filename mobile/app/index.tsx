@@ -77,7 +77,7 @@ export default function Home() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Coins size={16} color={C.coin} />
               <T style={{ color: C.onStrong, fontSize: 13, flex: 1 }}>
-                น้องมอมๆ ชุด{tier.name}
+                นังหนู ชุด{tier.name}
               </T>
               <T style={{ color: ON_DARK.muted, fontSize: 12 }}>{next ? `อีก ${fmtShort(Math.ceil((next.min - wealth) * 100) / 100)} ฿ ได้ชุด${next.name}` : 'ชุดสุดท้ายแล้ว'}</T>
             </View>
@@ -149,7 +149,7 @@ export default function Home() {
       </ScrollView>
       {store.companion === 'hidden' ? (
         <Pressable accessibilityRole="button" onPress={() => store.setCompanion('normal')} style={{ position: 'absolute', right: 16, bottom: 24, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.accentSoft, justifyContent: 'center' }}>
-          <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกน้องมอมๆ กลับมา</T>
+          <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกนังหนูกลับมา</T>
         </Pressable>
       ) : null}
       <Companion bottom={24} level={level} mood={store.flash ? 'cheer' : 'idle'} say={store.flash ?? 'วันนี้กินอะไรมา~ สแกนใบเสร็จให้หนูดูหน่อย'} />

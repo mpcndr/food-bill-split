@@ -1,5 +1,5 @@
 /**
- * น้องมอมๆ companion: อยู่มุมขวาล่างทุกหน้า สูง 84 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
+ * นังหนู companion: อยู่มุมขวาล่างทุกหน้า สูง 84 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
  * - บับเบิลหายเองใน 4 วินาที ยกเว้นตอนที่มีปุ่มให้ตอบ (ขอโดเนท)
  * - แตะน้องเพื่อเรียกบับเบิลกลับมา กดค้างเพื่อตั้งค่า "ให้น้องเงียบ" หรือ "ซ่อนน้อง"
  * - ท่าว่าง ๆ ใส่ชุดตามเงินของน้อง (ตั้งค่าใน WEALTH_TIERS, src/companion.ts) ส่วนอารมณ์อื่นใช้ภาพอารมณ์
@@ -22,7 +22,7 @@ import { T } from './ui';
  */
 export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'tired' | 'giveup' | 'shy' | 'touched' | 'levelup';
 
-export const MASCOT_NAME = 'น้องมอมๆ';
+export const MASCOT_NAME = 'นังหนู';
 const BUBBLE_MS = 4000;
 /** ความสูงตัวน้องที่มุมจอ ชุดตามระดับความรวยต้องเห็นชัด */
 const SIZE = 84;
@@ -181,10 +181,10 @@ export function Companion({
   if (store.companion === 'hidden') return null;
 
   const settings = () =>
-    Alert.alert(MASCOT_NAME, 'อยากให้น้องทำตัวยังไงดี', [
+    Alert.alert(MASCOT_NAME, 'อยากให้นังหนูทำตัวยังไงดี', [
       { text: 'คุยได้ตามปกติ', onPress: () => store.setCompanion('normal') },
-      { text: 'ให้น้องเงียบ', onPress: () => store.setCompanion('quiet') },
-      { text: 'ซ่อนน้อง', style: 'destructive', onPress: () => store.setCompanion('hidden') },
+      { text: 'ให้นังหนูเงียบ', onPress: () => store.setCompanion('quiet') },
+      { text: 'ซ่อนนังหนู', style: 'destructive', onPress: () => store.setCompanion('hidden') },
       { text: 'ปิด', style: 'cancel' },
     ]);
 

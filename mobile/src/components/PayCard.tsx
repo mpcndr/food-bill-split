@@ -1,6 +1,6 @@
 /**
  * รูปที่ส่งเข้าไลน์: กลุ่มได้ QR อันเดียว ส่งรายคนได้ QR ที่ใส่ยอดของคนนั้น
- * หน้าตาเป็นของแอปเราเอง (หัวม่วง น้องมอมๆ ท้ายรูปบอกชื่อแอป) คนที่ได้รูปจะรู้ว่าหารมาจากไหน
+ * หน้าตาเป็นของแอปเราเอง (หัวม่วง นังหนู ท้ายรูปบอกชื่อแอป) คนที่ได้รูปจะรู้ว่าหารมาจากไหน
  * วาดไว้นอกจอ แล้วถ่ายเป็นรูปด้วย react-native-view-shot
  */
 import type { ReactNode, Ref } from 'react';
@@ -147,7 +147,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
           <Image source={APP_ICON} style={{ width: 34, height: 34, borderRadius: 9 }} />
           <View style={{ flex: 1 }}>
             <T style={{ fontWeight: '700', fontSize: 14 }}>หารบิลด้วยแอปขอทาน</T>
-            <T style={{ color: C.muted, fontSize: 12 }}>ถ่ายใบเสร็จ แล้วน้องมอมๆ หารให้</T>
+            <T style={{ color: C.muted, fontSize: 12 }}>ถ่ายใบเสร็จ แล้วนังหนูหารให้</T>
           </View>
         </View>
       </View>

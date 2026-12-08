@@ -69,7 +69,7 @@ export default function SummaryScreen() {
     if (!perms?.people[pid]?.tip) return notAllowed(perms, 'ทิปแทนคนอื่นไม่ได้ เจ้าตัวต้องกดเอง');
     const t = tipById.get(pid);
     const p = split.people.find((x) => x.personId === pid);
-    // turning it on: coins fly from the button to มอมๆ, who thanks them when they land
+    // turning it on: coins fly from the button to นังหนู, who thanks them when they land
     if (at && t && p && t.step === 0) {
       const gain = Math.ceil(p.total / TIP_STEP) * TIP_STEP - p.total;
       setThank(null);
@@ -100,7 +100,7 @@ export default function SummaryScreen() {
       const t = tipById.get(p.personId)!;
       const paid = me?.id === p.personId ? '  (คนออกเงิน)' : '';
       return t.tip > 0
-        ? `${name(p.personId)}  ${fmt(t.pay)} ฿  (ทิปน้องมอมๆ ${fmt(t.tip)})${paid}`
+        ? `${name(p.personId)}  ${fmt(t.pay)} ฿  (ทิปนังหนู ${fmt(t.tip)})${paid}`
         : `${name(p.personId)}  ${fmt(p.total)} ฿${paid}`;
     });
     const lines = [
@@ -211,7 +211,7 @@ export default function SummaryScreen() {
   const flow: Record<Phase, { mood: Mood; say: string | null; actions?: BubbleAction[] }> = {
     cheer: {
       mood: 'cheer',
-      // the tip invite lives in มอมๆ's bubble now, not in a card of its own
+      // the tip invite lives in นังหนู's bubble now, not in a card of its own
       say: !clean
         ? 'ยังมีจุดที่ต้องดูนิดนึงน้า'
         : tip.totalTip > 0
@@ -377,19 +377,19 @@ export default function SummaryScreen() {
                   ) : (
                     <View style={{ marginTop: 4, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                       {on && t.tip > 0 ? <Coins size={14} color={C.muted} /> : null}
-                      <T style={{ fontSize: 12, color: C.muted }}>{on ? (t.tip > 0 ? `ทิปน้อง ${fmt(t.tip)}` : 'ยอดลงตัวพอดี') : 'เจ้าตัวเลือกทิปเอง'}</T>
+                      <T style={{ fontSize: 12, color: C.muted }}>{on ? (t.tip > 0 ? `ทิปนังหนู ${fmt(t.tip)}` : 'ยอดลงตัวพอดี') : 'เจ้าตัวเลือกทิปเอง'}</T>
                     </View>
                   )
                 ) : (
                 <Pressable
                   accessibilityRole="switch"
                   accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${name(p.personId)} ทิปน้องมอมๆ ปัดเป็น ${fmtShort(rounded)}`}
+                  accessibilityLabel={`${name(p.personId)} ทิปนังหนู ปัดเป็น ${fmtShort(rounded)}`}
                   onPress={(e) => toggleTip(p.personId, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                   style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, backgroundColor: on ? C.strong : C.soft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}
                 >
                   {on ? t.tip > 0 ? <Coins size={14} color={C.onStrong} /> : <Check size={14} color={C.onStrong} /> : null}
-                  <T style={{ fontSize: 12, color: on ? C.onStrong : C.ink }}>{on ? (t.tip > 0 ? `ทิปน้อง ${fmt(t.tip)}` : 'ยอดลงตัวพอดี') : `ปัดเป็น ${fmtShort(rounded)}`}</T>
+                  <T style={{ fontSize: 12, color: on ? C.onStrong : C.ink }}>{on ? (t.tip > 0 ? `ทิปนังหนู ${fmt(t.tip)}` : 'ยอดลงตัวพอดี') : `ปัดเป็น ${fmtShort(rounded)}`}</T>
                 </Pressable>
                 )}
               </View>
@@ -454,7 +454,7 @@ export default function SummaryScreen() {
               {!amount
                 ? 'ใส่ยอดที่อยากให้ก่อนน้า'
                 : next.name !== level.name
-                  ? `${fmtShort(amount)} ฿ → น้อง${next.does}!`
+                  ? `${fmtShort(amount)} ฿ → นังหนู${next.does}!`
                   : `${fmtShort(amount)} ฿, โอนพร้อมเพย์${DONATE_PROMPTPAY ? ` ${DONATE_PROMPTPAY}` : ''} แล้วกด “โอนแล้ว”`}
             </T>
           </View>
