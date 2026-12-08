@@ -12,6 +12,8 @@
  *
  * Tesseract languages: OCR_LANGS (default tha+eng). A trained model: put <name>.traineddata in
  * OCR_LANG_PATH (with tha and eng) and set OCR_LANGS=<name>+eng.
+ * Receipts from other countries: when the read isn't Thai and doesn't add up, OCR_FALLBACK_LANGS
+ * (default jpn+eng, kor+eng, chi_sim+eng, vie+eng) are tried one by one.
  */
 import path from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -90,22 +92,36 @@ export async function prepare(image: Buffer): Promise<{ image: Buffer; cropped: 
 
 // ── 2a. Tesseract ───────────────────────────────────────────────────
 
-let workerPromise: Promise<Worker> | null = null;
+/**
+ * ใบเสร็จต่างประเทศ: ถ้าอ่านด้วย OCR_LANGS แล้วไม่ได้เรื่อง และตัวอักษรไม่ใช่ไทย ลองชุดภาษาเหล่านี้ทีละชุด
+ * (คั่นด้วย ,) เอาชุดที่แยกรายการได้ดีที่สุด ไฟล์ภาษาโหลดจากเน็ตครั้งแรกที่ใช้ แล้วเก็บไว้ใน .ocr-cache
+ * ตั้ง OCR_FALLBACK_LANGS= (ว่าง) เพื่อปิด
+ */
+const FALLBACK_LANGS = (process.env.OCR_FALLBACK_LANGS ?? 'jpn+eng,kor+eng,chi_sim+eng,vie+eng')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+const workers = new Map<string, Promise<Worker>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-async function getWorker(): Promise<Worker> {
-  if (!workerPromise) {
+async function getWorker(langs = LANGS): Promise<Worker> {
+  let w = workers.get(langs);
+  if (!w) {
     mkdirSync(CACHE, { recursive: true });
-    workerPromise = (async () => {
-      const worker = await createWorker(LANGS, 1, LANG_PATH ? { cachePath: CACHE, langPath: LANG_PATH, gzip: false } : { cachePath: CACHE });
+    // the trained model folder only holds Thai and English; other languages come from the default source
+    const own = langs === LANGS && LANG_PATH;
+    w = (async () => {
+      const worker = await createWorker(langs, 1, own ? { cachePath: CACHE, langPath: LANG_PATH, gzip: false } : { cachePath: CACHE });
       await worker.setParameters({ preserve_interword_spaces: '1' });
       return worker;
     })().catch((err) => {
-      workerPromise = null;
+      workers.delete(langs);
       throw err;
     });
+    workers.set(langs, w);
   }
-  return workerPromise;
+  return w;
 }
 
 interface TLine {
@@ -133,9 +149,9 @@ function writeDebug(name: string, lines: OcrLine[]) {
  * "column" reads the receipt as one column; "sparse" finds text anywhere, which catches the "1 x"
  * and price columns and "รวมทั้งสิ้น      682.00" lines that "column" drops on some photos.
  */
-export function recognize(image: Buffer, mode: 'column' | 'sparse' = 'column'): Promise<Omit<OcrResult, 'cropped' | 'scanId'>> {
+export function recognize(image: Buffer, mode: 'column' | 'sparse' = 'column', langs = LANGS): Promise<Omit<OcrResult, 'cropped' | 'scanId'>> {
   const job = queue.then(async () => {
-    const worker = await getWorker();
+    const worker = await getWorker(langs);
     await worker.setParameters({ tessedit_pageseg_mode: mode === 'sparse' ? PSM.SPARSE_TEXT : PSM.SINGLE_COLUMN });
     const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
     const blocks = (data as unknown as { blocks?: TBlock[] | null }).blocks ?? [];
@@ -149,12 +165,12 @@ export function recognize(image: Buffer, mode: 'column' | 'sparse' = 'column'): 
         : tLines.map((l) => ({ text: l.text.replace(/\n$/, ''), confidence: Math.round(l.confidence) }));
     if (!lines.length) lines = (data.text ?? '').split(/\r?\n/).map((text) => ({ text }));
     lines = lines.filter((l) => l.text.trim() !== '');
-    writeDebug(`last-ocr${mode === 'sparse' ? '-sparse' : ''}.txt`, lines);
+    writeDebug(`last-ocr${langs === LANGS ? '' : `-${langs.split('+')[0]}`}${mode === 'sparse' ? '-sparse' : ''}.txt`, lines);
     return {
       text: data.text ?? '',
       lines,
       confidence: typeof data.confidence === 'number' ? Math.round(data.confidence) : null,
-      langs: LANGS,
+      langs,
       mode,
       provider: 'tesseract' as const,
     };
@@ -213,7 +229,27 @@ async function readWithTesseract(image: Buffer) {
   if (complete(firstParsed)) return { ocr: first, parsed: firstParsed };
   const second = await recognize(image, 'sparse');
   const secondParsed = parseReceiptText(second.lines);
-  return score(secondParsed) > score(firstParsed) ? { ocr: second, parsed: secondParsed } : { ocr: first, parsed: firstParsed };
+  let best = score(secondParsed) > score(firstParsed) ? { ocr: second, parsed: secondParsed } : { ocr: first, parsed: firstParsed };
+  if (complete(best.parsed) || looksThai(first.text + second.text)) return best;
+  // not Thai and it didn't add up: try the other languages, keep the best read
+  for (const langs of FALLBACK_LANGS) {
+    try {
+      const ocr = await recognize(image, 'column', langs);
+      const parsed = parseReceiptText(ocr.lines);
+      if (score(parsed) > score(best.parsed)) best = { ocr, parsed };
+      if (complete(parsed)) break;
+    } catch (err) {
+      console.warn(`OCR ${langs} unavailable:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return best;
+}
+
+/** Enough Thai letters that the receipt is Thai (then other languages won't help). */
+function looksThai(text: string): boolean {
+  const letters = (text.match(/\p{L}/gu) ?? []).length;
+  const thai = (text.match(/[\u0E01-\u0E5B]/g) ?? []).length;
+  return letters > 0 && thai / letters > 0.3;
 }
 
 export async function readReceipt(photo: Buffer): Promise<{ ocr: OcrResult; parsed: ParsedReceipt }> {
@@ -234,9 +270,7 @@ export async function readReceipt(photo: Buffer): Promise<{ ocr: OcrResult; pars
 }
 
 export async function shutdownOcr() {
-  if (workerPromise) {
-    const w = await workerPromise.catch(() => null);
-    await w?.terminate();
-    workerPromise = null;
-  }
+  const all = [...workers.values()];
+  workers.clear();
+  for (const w of all) await (await w.catch(() => null))?.terminate();
 }

@@ -3,6 +3,7 @@
  * ดูอีกครั้งได้จากหน้าแรก ("วิธีใช้")
  */
 import { useRef, useState } from 'react';
+import { FEATURES } from '../src/features';
 import { Image, Pressable, ScrollView, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +14,7 @@ import { C } from '../src/theme';
 
 const PAGES: { img: ImageSourcePropType; title: string; body: string }[] = [
   { img: mascotSource('hero'), title: 'สวัสดีค่ะ หนูชื่อมอมๆ', body: 'หนูช่วยหารค่าข้าวให้ ทุกคนจ่ายเท่าที่กินจริง ไม่ต้องคิดเลขเอง' },
-  { img: mascotSource('peek'), title: 'ถ่ายใบเสร็จ', body: 'หนูอ่านรายการกับราคาให้ ตรงไหนไม่ชัดหนูทำสีชมพูไว้ให้แก้ บิลต่างประเทศก็ได้ หนูแปลงเป็นบาทให้' },
+  { img: mascotSource('peek'), title: 'ถ่ายใบเสร็จ', body: FEATURES.foreignCurrency ? 'หนูอ่านรายการกับราคาให้ ตรงไหนไม่ชัดหนูทำสีชมพูไว้ให้แก้ บิลต่างประเทศก็ได้ หนูแปลงเป็นบาทให้' : 'หนูอ่านรายการกับราคาให้ ตรงไหนไม่ชัดหนูทำสีชมพูไว้ให้แก้ ใบเสร็จต่างประเทศก็อ่านได้นะ' },
   { img: mascotSource('cheer'), title: 'แตะว่าใครกินอะไร', body: 'ใส่ชื่อเพื่อน แล้วแตะรายการเพื่อเลือกคนกิน กินด้วยกันหลายคนก็หารให้' },
   { img: mascotSource('beg'), title: 'ส่งยอดพร้อม QR', body: 'ใส่พร้อมเพย์ของเราครั้งเดียว ทุกคนได้ยอดของตัวเองพร้อม QR สแกนจ่ายได้เลย' },
   { img: mascotSource('idle'), title: 'หนูอยู่มุมจอทุกหน้า', body: 'แตะหนูเพื่อคุย กดค้างไว้ถ้าอยากให้หนูเงียบหรือซ่อน' },

@@ -670,3 +670,24 @@ test('bank QR: add or remove an amount in a Thai QR', async () => {
   assert.ok(withAmt.includes('5406682.00'));
   assert.ok(withAmt.includes('5908AK SUSHI'));
 });
+
+test('receipts from other countries: Japanese, Korean, Vietnamese', async () => {
+  const { parseReceiptText, receiptCheck } = await import('../src/index.ts');
+  const jp = parseReceiptText(['居酒屋 さくら', '領収書', '生ビール        ¥580', '枝豆            ¥380', '唐揚げ         ¥680', '小計          ¥1,640', '消費税(10%)     ¥164', '合計          ¥1,804', 'お預り         ¥2,000', 'お釣り           ¥196'].join('\n'));
+  assert.equal(jp.notReceipt, false);
+  assert.equal(jp.items.length, 3);
+  assert.equal(jp.total.value, 1804);
+  assert.equal(jp.currency, 'JPY');
+  assert.ok(Math.abs(receiptCheck(jp).gap ?? 1) < 0.01);
+
+  const kr = parseReceiptText(['영수증', '김치찌개      9,000', '제육볶음     11,000', '공기밥        1,000', '합계         21,000', '받은금액     30,000', '거스름돈      9,000'].join('\n'));
+  assert.equal(kr.items.length, 3);
+  assert.equal(kr.total.value, 21000);
+  assert.equal(kr.currency, 'KRW');
+
+  const vn = parseReceiptText(['HÓA ĐƠN', 'Phở bò          65.000', 'Bún chả         55.000', 'Trà đá           5.000', 'Tổng cộng      125.000', 'Tiền khách đưa 200.000', 'Tiền thừa       75.000'].join('\n'));
+  assert.equal(vn.items.length, 3);
+  assert.equal(vn.total.value, 125000);
+  assert.equal(vn.items[0].lineTotal, 65000);
+  assert.equal(vn.currency, 'VND');
+});

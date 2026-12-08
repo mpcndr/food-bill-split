@@ -88,7 +88,8 @@ npm start            # เซิร์ฟเวอร์ตัวเดียว
 | ตัวแปร | ค่าเริ่มต้น | ความหมาย |
 | --- | --- | --- |
 | `PORT` | `3001` | พอร์ตของ API |
-| `OCR_LANGS` | `tha+eng` | ภาษาที่ OCR อ่าน เช่น `tha+eng+jpn` ถ้าใบเสร็จมีภาษาญี่ปุ่น |
+| `OCR_LANGS` | `tha+eng` | ภาษาหลักที่ OCR อ่าน |
+| `OCR_FALLBACK_LANGS` | `jpn+eng,kor+eng,chi_sim+eng,vie+eng` | ใบเสร็จต่างประเทศ: ถ้าอ่านภาษาหลักแล้วไม่ใช่ไทยและยอดไม่ตรง ลองชุดภาษาเหล่านี้ทีละชุด (ไฟล์ภาษาโหลดจากเน็ตครั้งแรกที่ใช้) ใส่ว่างเพื่อปิด |
 | `OCR_CACHE_DIR` | `.ocr-cache` | ที่เก็บไฟล์ภาษาของ Tesseract (ดาวน์โหลดอัตโนมัติครั้งแรก ต้องต่ออินเทอร์เน็ต) |
 | `DATA_DIR` | `data` | ที่เก็บบิล (`bills.json`), สิ่งที่ OCR เรียนรู้ (`ocr-memory.json`) และรูปที่สแกน (`scans/`) |
 | `OCR_PROVIDER` | `auto` | `auto` = ใช้ Google Vision ถ้ามีคีย์ ไม่มีก็ใช้ Tesseract, `google`, `tesseract` |

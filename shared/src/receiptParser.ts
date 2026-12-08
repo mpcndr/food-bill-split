@@ -74,13 +74,13 @@ const emptyField = (): ParsedField => ({ value: null, raw: null, confidence: nul
 
 // Order matters: subtotal before total, service/vat/discount before total.
 const KW = {
-  subtotal: /\b(sub\s*-?\s*total|subtotal|sub\s*ttl)\b|ยอดรวม(ก่อน|สินค้า)?|รวมเงิน|รวมค่าอาหาร|มูลค่าสินค้า/i,
-  service: /\b(service(\s*charge)?|svc|s\/c)\b|ค่าบริการ|เซอร์วิส/i,
-  vat: /\b(vat|tax)\b|ภาษี/i,
-  discount: /\b(discount|disc\.?|coupon)\b|ส่วนลด/i,
+  subtotal: /\b(sub\s*-?\s*total|subtotal|sub\s*ttl|sub\s*jumlah)\b|ยอดรวม(ก่อน|สินค้า)?|รวมเงิน|รวมค่าอาหาร|มูลค่าสินค้า|小計|小计|소계|t[ạa]m\s*t[íi]nh/i,
+  service: /\b(service(\s*charge)?|svc|s\/c|caj\s*perkhidmatan|biaya\s*layanan)\b|ค่าบริการ|เซอร์วิส|サービス料|服務費|服务费|봉사료|서비스\s*요금|ph[íi]\s*d[ịi]ch\s*v[ụu]/i,
+  vat: /\b(vat|tax|gst|sst|ppn|pb1|cukai|pajak|mwst)\b|ภาษี|消費税|外税|内税|税額|稅額|税额|增值税|부가세|세액|thu[ếe]/i,
+  discount: /\b(discount|disc\.?|coupon|diskaun|diskon|potongan)\b|ส่วนลด|割引|値引|折扣|优惠|優惠|할인|gi[ảa]m\s*gi[áa]/i,
   // OCR often garbles ชำระ (ช่าระ, ซำระ…), so match loosely and also on สุทธิ alone.
-  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|^รวมท\S*\s|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$/i,
-  skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?)\b|^จ[ำา]นวน\s*$|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com/i,
+  total: /\b(grand\s*total|net\s*total|total|amount\s*due|net|jumlah|total\s*bayar)\b|สุทธิ|ส[ุู]ทธ|รวมทั้งสิ้น|^รวมท\S*\s|[ชซ][่้]?[ำา]?ระ(เงิน)?\s|ยอดชำระ|ทั้งหมด|รวม\s*$|合計|合计|總計|总计|お会計|ご請求|합계|총액|결제\s*금액|t[ổo]ng\s*c[ộo]ng|t[ổo]ng\s*ti[ềe]n|thanh\s*to[áa]n/i,
+  skip: /\b(cash|change|received|card|visa|master|credit|qr|promptpay|thank|tel|phone|tax\s*id|tid|pos|receipt\s*no|bill\s*no|invoice|cashier\s*id|member|points?|tran\s*\w{0,2}\s*id|trans(action)?\s*(id|no)|order\s*(id|no)|ref(erence)?\s*(no)?|tunai|kembali(an)?|baki|terima\s*kasih)\b|^จ[ำา]นวน\s*$|เงินสด|เงินทอน|ทอน|รับเงิน|ขอบคุณ|โทร|เลขประจำตัว|เลขที่|สมาชิก|คะแนน|www\.|\.com|お預[りか]|お釣り?|おつり|釣銭|現金|ありがとう|電話|找零|找赎|现金|現金|收款|谢谢|謝謝|받은\s*(금액|돈)|거스름돈|현금|카드|감사합니다|전화|ti[ềe]n\s*kh[áa]ch\s*đ[ưu]a|ti[ềe]n\s*th[ừu]a|ti[ềe]n\s*m[ặa]t|c[ảa]m\s*[ơo]n/i,
 };
 
 /** Header / footer lines that hold no money: branch, tax id, address, guests, invoice no. */
@@ -135,7 +135,7 @@ function clean(text: string): string {
   return text
     .replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)))
     // foreign receipts: "¥1,200", "₩12,000", "1,200円", "12,000원", "RM 12.50", "S$8.90"
-    .replace(/(?:[¥₩€£₫₱₭₹]|(?:HK|NT|S|A|US)?\$|\bRM|\bRp\.?)\s?(?=\d)/g, '')
+    .replace(/(?:[¥￥₩€£₫₱₭₹\\]|(?:HK|NT|S|A|US)?\$|\bRM|\bRp\.?)\s?(?=\d)/g, '')
     .replace(/(\d)\s?(?:円|원|元|đ|₫)(?=\s|$)/g, '$1')
     .replace(/[\t ]+/g, ' ')
     .replace(/[.…·]{3,}/g, ' ')
@@ -178,8 +178,17 @@ function stripLeadJunk(text: string): string {
 }
 
 export function parseReceiptText(input: string | OcrLine[], opts: { force?: boolean } = {}): ParsedReceipt {
-  const lines: OcrLine[] =
+  const given: OcrLine[] =
     typeof input === 'string' ? input.split(/\r?\n/).map((text) => ({ text })) : input;
+  // Vietnam, Indonesia and parts of Europe group thousands with a dot ("125.000", "1.250.000") and
+  // print no satang. When the whole receipt reads that way, the dots are thousands separators.
+  const DOT_GROUPS = /(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.,])/g;
+  const dotGroups = given.reduce((n, l) => n + ((l.text ?? '').match(DOT_GROUPS)?.length ?? 0), 0);
+  const twoDecimals = given.reduce((n, l) => n + ((l.text ?? '').match(/\d[.,]\d{2}(?![\d])/g)?.length ?? 0), 0);
+  const lines: OcrLine[] =
+    dotGroups >= 2 && twoDecimals === 0
+      ? given.map((l) => ({ ...l, text: (l.text ?? '').replace(DOT_GROUPS, (m) => m.replace(/\./g, ',')) }))
+      : given;
 
   const out = emptyReceipt();
 
@@ -689,7 +698,7 @@ function recoverTotal(r: ParsedReceipt) {
 
 /** Words printed on receipts and almost nowhere else. */
 const RECEIPT_WORDS =
-  /tax\s*invoice|receipt|vat\s*incl|sub\s*-?\s*total|grand\s*total|cashier|change\s*due|ใบเสร็จ|ใบกำกับภาษี|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน|รับเงิน|เงินทอน|แคชเชียร์|ภาษีมูลค่าเพิ่ม|ค่าบริการ|ขอบคุณที่ใช้บริการ/gi;
+  /tax\s*invoice|receipt|vat\s*incl|sub\s*-?\s*total|grand\s*total|cashier|change\s*due|ใบเสร็จ|ใบกำกับภาษี|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน|รับเงิน|เงินทอน|แคชเชียร์|ภาษีมูลค่าเพิ่ม|ค่าบริการ|ขอบคุณที่ใช้บริการ|領収書|領収証|レシート|合計|小計|お釣り|영수증|합계|소계|발행|收据|发票|發票|合计|小计|h[óo]a\s*đ[ơo]n|t[ổo]ng\s*c[ộo]ng|struk|resit|kembalian/gi;
 
 /** Source code, markup, config: braces, semicolons, keywords, operators. */
 const CODE_LINE =

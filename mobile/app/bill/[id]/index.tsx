@@ -9,6 +9,7 @@ import { Avatar, AvatarStack, Button, Card, Header, IconButton, IconTile, Segmen
 import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
+import { FEATURES } from '../../../src/features';
 import { tierFor, useWealth } from '../../../src/companion';
 import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
@@ -123,7 +124,7 @@ export default function BillScreen() {
             <TextInput value={bill.restaurant} onChangeText={(t) => update((b) => ({ ...b, restaurant: t }))} placeholder="ร้าน" placeholderTextColor={C.muted} accessibilityLabel="ร้าน" style={{ flex: 1, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
           </View>
           <DateTimeField value={bill.date} onChange={(v) => update((b) => ({ ...b, date: v }))} />
-          <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} />
+          {FEATURES.foreignCurrency || isForeign(bill.currency) ? <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} /> : null}
         </Card>
 
         {drafts.length > 0 && (

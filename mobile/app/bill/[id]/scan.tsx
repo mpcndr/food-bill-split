@@ -12,6 +12,7 @@ import { Button, Card, Header, IconButton, T } from '../../../src/components/ui'
 import { Companion } from '../../../src/components/Companion';
 import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
 import { CurrencyField } from '../../../src/components/CurrencyField';
+import { FEATURES } from '../../../src/features';
 import { ReceiptCropper, type Picked } from '../../../src/components/ReceiptCropper';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
@@ -191,7 +192,7 @@ export default function ScanScreen() {
       ) : parsed ? (
         <>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 10 }} keyboardShouldPersistTaps="handled">
-            {!parsed.notReceipt && (parsed.currency || bill.currency) ? (
+            {FEATURES.foreignCurrency && !parsed.notReceipt && (parsed.currency || bill.currency) ? (
               <Card tone="soft" style={{ gap: 6 }}>
                 {parsed.currency && parsed.currency !== (bill.currency?.code ?? 'THB') ? (
                   <T style={{ fontSize: 13, color: C.accentInk }}>
@@ -200,6 +201,10 @@ export default function ScanScreen() {
                 ) : null}
                 <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} />
               </Card>
+            ) : !FEATURES.foreignCurrency && !parsed.notReceipt && parsed.currency ? (
+              <View style={{ backgroundColor: C.soft, borderRadius: R.md, padding: 10 }}>
+                <T style={{ fontSize: 13 }}>ใบนี้ดูเหมือนเป็นเงิน{currencyInfo(parsed.currency).name} หนูหารตามตัวเลขในใบให้ ยังไม่แปลงเป็นบาทนะ</T>
+              </View>
             ) : null}
             {parsed.warnings.map((w, i) => (
               <View key={`${i}-${w}`} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
