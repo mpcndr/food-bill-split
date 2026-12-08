@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, CircleHelp, Coins, Pencil, Receipt, Trash2, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
-import { AvatarStack, IconButton, IconTile, SectionTitle, T } from '../src/components/ui';
+import { IconButton, IconTile, SectionTitle, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
 import { nextTier, splitInThb, tierFor, useWealth } from '../src/companion';
 import { C, fmt, fmtShort, ON_DARK, R, shadow, TINTS } from '../src/theme';
@@ -130,12 +130,9 @@ export default function Home() {
                 <T style={{ fontWeight: '600' }} numberOfLines={1}>
                   {b.title || b.restaurant || 'บิลไม่มีชื่อ'}
                 </T>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  {b.people.length ? <AvatarStack names={b.people.map((p) => p.name)} size={18} max={3} /> : null}
-                  <T style={{ color: C.muted, fontSize: 12, flex: 1 }} numberOfLines={1}>
-                    {b.date || `${b.people.length} คน`}
-                  </T>
-                </View>
+                <T style={{ color: C.muted, fontSize: 12 }} numberOfLines={1}>
+                  {b.date || 'ยังไม่ใส่วันที่'}
+                </T>
               </View>
               <T style={{ fontWeight: '700' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.grandTotal)}` : fmt(s.grandTotal)}</T>
               {canDelete ? (
