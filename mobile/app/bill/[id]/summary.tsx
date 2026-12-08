@@ -169,7 +169,15 @@ export default function SummaryScreen() {
 
   const next = levelFor(store.wealth + amount);
   const flow: Record<Phase, { mood: Mood; say: string | null; actions?: BubbleAction[] }> = {
-    cheer: { mood: 'cheer', say: clean ? 'ตรงเป๊ะ! เก่งมาก~' : 'ยังมีจุดที่ต้องดูนิดนึงน้า' },
+    cheer: {
+      mood: 'cheer',
+      // the tip invite lives in มอมๆ's bubble now, not in a card of its own
+      say: !clean
+        ? 'ยังมีจุดที่ต้องดูนิดนึงน้า'
+        : tip.totalTip > 0
+          ? `ยอดตรงเป๊ะ! ได้ทิป ${fmt(tip.totalTip)} บาทแล้ว\nขอบคุณน้าา`
+          : 'ยอดตรงเป๊ะ! ใครอยากทิปหนู\nกดปัดเศษในการ์ดตัวเองได้นะ',
+    },
     idle: { mood: 'idle', say: null },
     beg: {
       mood: 'beg',
@@ -293,14 +301,6 @@ export default function SummaryScreen() {
           </Pressable>
         )}
 
-        <Card tone="pink" style={{ gap: 2 }}>
-          <T style={{ fontWeight: '600' }}>ทิปน้องมอมๆ (ไม่บังคับ)</T>
-          <T style={{ color: C.muted, fontSize: 12 }}>
-            {tip.totalTip > 0
-              ? `${tip.rows.filter((r) => r.tip > 0).length} คนทิปแล้ว น้องได้ ${fmt(tip.totalTip)} ฿`
-              : 'แตะปุ่มในการ์ดของตัวเอง ปัดยอดขึ้นเป็นหลักสิบ'}
-          </T>
-        </Card>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {split.people.map((p) => {

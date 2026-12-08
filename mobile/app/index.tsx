@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, Fragment } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +6,6 @@ import { Camera, Plus, Trash2 } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
 import { Button, IconButton, T } from '../src/components/ui';
-import { SwipeRow } from '../src/components/SwipeRow';
 import { Companion } from '../src/components/Companion';
 import { levelFor } from '../src/companion';
 import { C, fmt, shadow } from '../src/theme';
@@ -61,7 +60,7 @@ export default function Home() {
           const canDelete = !!store.perms[b.id]?.bill.delete;
           const openDelete = () => router.push({ pathname: '/bill/[id]/delete', params: { id: b.id } });
           return (
-            <SwipeRow key={b.id} enabled={canDelete} onDelete={openDelete} label="ลบบิล">
+            <Fragment key={b.id}>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/bill/[id]', params: { id: b.id } })}
@@ -85,7 +84,7 @@ export default function Home() {
                 <View style={{ width: 40 }} />
               )}
             </Pressable>
-            </SwipeRow>
+            </Fragment>
           );
         })}
       </ScrollView>

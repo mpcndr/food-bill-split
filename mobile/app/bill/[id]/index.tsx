@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +9,6 @@ import { Avatar, Button, Card, Header, IconButton, Pill, Segmented, T } from '..
 import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
-import { SwipeRow } from '../../../src/components/SwipeRow';
 import { levelFor } from '../../../src/companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
@@ -100,7 +99,7 @@ export default function BillScreen() {
               <T style={{ color: C.muted, fontSize: 13 }}>ใบเสร็จที่ถ่ายเก็บไว้ {drafts.length} ใบ แตะเพื่อตรวจแล้วเอาเข้าบิล</T>
             </View>
             {drafts.map((d) => (
-              <SwipeRow key={d.id} onDelete={() => store.removeDraft(d.id)} label="ลบรูปที่เก็บไว้" radius={R.md}>
+              <Fragment key={d.id}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`ใบเสร็จที่เก็บไว้ ${d.review ? `อ่านแล้ว ${d.review.items.length} รายการ` : 'ยังไม่ได้อ่าน'}`}
@@ -112,9 +111,11 @@ export default function BillScreen() {
                     <T style={{ fontWeight: '600' }}>{d.review ? `อ่านแล้ว ${d.review.items.length} รายการ` : 'ยังไม่ได้อ่าน'}</T>
                     <T style={{ color: C.muted, fontSize: 12 }}>เก็บไว้ {formatDateTime(new Date(d.createdAt))}</T>
                   </View>
-                  <ChevronRight size={20} color={C.muted} />
+                  <IconButton label="ลบรูปที่เก็บไว้" onPress={() => store.removeDraft(d.id)} size={40} bg={C.surface}>
+                    <Trash2 size={18} color={C.muted} />
+                  </IconButton>
                 </Pressable>
-              </SwipeRow>
+              </Fragment>
             ))}
           </View>
         )}
@@ -209,7 +210,7 @@ export default function BillScreen() {
                   { text: 'ลบ', style: 'destructive', onPress: () => update((b) => ({ ...b, items: b.items.filter((x) => x.id !== it.id) })) },
                 ]);
               return (
-                <SwipeRow key={it.id} enabled={!!perms?.items[it.id]?.delete} onDelete={removeItem} label="ลบรายการ">
+                <Fragment key={it.id}>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => (it.lineTotal === null || bill.splitMode === 'equal' ? go('item', { itemId: it.id }) : go('share', { itemId: it.id }))}
@@ -231,7 +232,7 @@ export default function BillScreen() {
                     </IconButton>
                   ) : null}
                 </Pressable>
-                </SwipeRow>
+                </Fragment>
               );
             })
           )}

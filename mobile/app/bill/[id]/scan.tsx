@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, Fragment } from 'react';
 import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +12,6 @@ import { Button, Card, Header, IconButton, T } from '../../../src/components/ui'
 import { Companion } from '../../../src/components/Companion';
 import { ReceiptCamera, type Captured } from '../../../src/components/ReceiptCamera';
 import { CurrencyField } from '../../../src/components/CurrencyField';
-import { SwipeRow } from '../../../src/components/SwipeRow';
 import { ReceiptCropper, type Picked } from '../../../src/components/ReceiptCropper';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
@@ -210,7 +209,7 @@ export default function ScanScreen() {
             {parsed.items.map((it) => {
               const u = new Set(it.uncertain);
               return (
-                <SwipeRow key={it.key} onDelete={() => removeItem(it.key)} label="ลบรายการ" radius={R.md}>
+                <Fragment key={it.key}>
                 <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
                   <View style={{ flex: 1 }}>
                     <TextInput
@@ -237,7 +236,7 @@ export default function ScanScreen() {
                     <T style={{ position: 'absolute', right: 12, bottom: 0, fontSize: 11, color: C.muted }}>ลด {fmt(it.discount)}</T>
                   ) : null}
                 </View>
-                </SwipeRow>
+                </Fragment>
               );
             })}
             <Button
