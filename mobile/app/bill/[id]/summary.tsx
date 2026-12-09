@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { Alert, Image, Keyboard, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { captureRef } from 'react-native-view-shot';
 import { scanFromURLAsync } from 'expo-camera';
@@ -16,6 +16,7 @@ import { Companion, COMPANION_BOTTOM, type BubbleAction, type Mood } from '../..
 import { PayCard } from '../../../src/components/PayCard';
 import { CoinFlow, type CoinShot } from '../../../src/components/CoinFlow';
 import { canBeg, countOpen, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useCheeky, useWealth } from '../../../src/companion';
+import { useKeyboardLift } from '../../../src/keyboard';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
 
 /** ทิปน้อง: แต่ละคนเลือกเอง ปัดยอดขึ้นเป็นหลักสิบ ส่วนที่เกินคือทิป */
@@ -34,6 +35,8 @@ export default function SummaryScreen() {
   const [leveled, setLeveled] = useState(false);
   /** คำขอบคุณหลังโดเนท คิดตอนกดโอนแล้ว (ก่อนเงินของน้องเปลี่ยน) */
   const [donateSay, setDonateSay] = useState('');
+  // typing a donation amount: lift นังหนู and her bubble above the keyboard
+  const keyboardLift = useKeyboardLift();
   const [sharing, setSharing] = useState(false);
   const [editPay, setEditPay] = useState(false);
   /** เหรียญที่กำลังลอยไปหาน้อง และคำขอบคุณสั้น ๆ หลังเหรียญถึง */
@@ -203,6 +206,7 @@ export default function SummaryScreen() {
   };
 
   const confirmDonate = () => {
+    Keyboard.dismiss();
     if (!amount) return;
     const g = giftMessage(amount, wealth, wealth + amount);
     store.addWealth(amount);
@@ -263,7 +267,7 @@ export default function SummaryScreen() {
       say: 'ให้หนูเท่าไหร่ดีคะ~',
       actions: [
         { label: 'โอนแล้ว', primary: true, onPress: confirmDonate },
-        { label: 'ไว้ก่อน', onPress: () => setPhase('giveup') },
+        { label: 'ไว้ก่อน', onPress: () => (Keyboard.dismiss(), setPhase('giveup')) },
       ],
     },
     thanks: {
@@ -428,7 +432,7 @@ export default function SummaryScreen() {
       </ScrollView>
 
       <Companion
-        bottom={COMPANION_BOTTOM}
+        bottom={keyboardLift ? keyboardLift + 12 : COMPANION_BOTTOM}
         mood={thank ? thank.mood : f.mood}
         say={thank ? thank.say : f.say}
         level={level.name}
