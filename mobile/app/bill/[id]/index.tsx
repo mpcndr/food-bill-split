@@ -1,10 +1,11 @@
-import { useMemo, Fragment } from 'react';
+import { useCallback, useMemo, useState, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Camera, ChevronRight, CircleCheck, Pencil, Percent, Plus, Store, Trash2, Users, UtensilsCrossed } from 'lucide-react-native';
+import { Archive, Camera, ChevronRight, CircleCheck, Pencil, Percent, Plus, Store, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
+import { roomsApi } from '../../../src/api';
 import { Avatar, AvatarStack, Button, Card, Header, IconButton, IconTile, Segmented, SectionTitle, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
 import { DateTimeField } from '../../../src/components/DateTimeField';
@@ -19,11 +20,31 @@ export default function BillScreen() {
   const store = useStore();
   const wealth = useWealth();
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
+  // shared bill: take the latest copy each time the screen shows; owner: how many friends are waiting
+  const [waiting, setWaiting] = useState(0);
+  const shared = !!bill && Object.keys(bill.members ?? {}).length > 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      if (shared) void store.refreshBill(id);
+      if (!perms?.bill.manageMembers) return;
+      const check = () =>
+        roomsApi
+          .members(id)
+          .then((m) => setWaiting(m.filter((x) => x.role === 'pending').length))
+          .catch(() => undefined);
+      void check();
+      const t = setInterval(check, 10000);
+      return () => clearInterval(t);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, shared, perms?.bill.manageMembers]),
+  );
   // cheeky pose: a dish nobody ate yet (once a day)
   const inspect = useCheeky('inspect', !!bill && !!split && bill.splitMode === 'by-item' && split.items.some((s) => !s.ok));
   if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
 
-  const go = (screen: 'people' | 'item' | 'share' | 'charges' | 'summary' | 'scan' | 'delete', extra: Record<string, string> = {}) =>
+  const invite = () => (store.myName ? go('invite') : router.push({ pathname: '/profile', params: { then: `/bill/${bill.id}/invite` } }));
+  const go = (screen: 'people' | 'item' | 'share' | 'charges' | 'summary' | 'scan' | 'delete' | 'invite', extra: Record<string, string> = {}) =>
     router.push({ pathname: `/bill/[id]/${screen}`, params: { id: bill.id, ...extra } });
 
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
@@ -171,7 +192,25 @@ export default function BillScreen() {
         />
 
         <View style={{ gap: 8 }}>
-          <SectionTitle icon={<Users size={16} color={C.accentInk} />} title="ใครมาบ้าง" right={bill.people.length ? `${bill.people.length} คน` : undefined} />
+          <SectionTitle
+            icon={<Users size={16} color={C.accentInk} />}
+            title="ใครมาบ้าง"
+            right={
+              perms?.bill.manageMembers ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={waiting ? `ชวนเพื่อนเข้าบิล มีคนขอเข้า ${waiting} คน` : 'ชวนเพื่อนเข้าบิล'}
+                  onPress={invite}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: R.pill, backgroundColor: waiting ? C.strong : C.soft }}
+                >
+                  <UserPlus size={16} color={waiting ? C.onStrong : C.ink} />
+                  <T style={{ fontSize: 13, color: waiting ? C.onStrong : C.ink }}>{waiting ? `ขอเข้า ${waiting}` : 'ชวนเพื่อน'}</T>
+                </Pressable>
+              ) : bill.people.length ? (
+                `${bill.people.length} คน`
+              ) : undefined
+            }
+          />
           {bill.people.length === 0 ? (
             <Button kind="dashed" label="เพิ่มคนหาร" icon={<Plus size={20} color={C.ink} />} onPress={() => go('people')} />
           ) : (

@@ -28,6 +28,7 @@ import { learn, saveConfirmed } from './ocrStore.ts';
 import { rateToThb } from './fx.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
 import { deleteBill, getBill, listBills, saveBill } from './store.ts';
+import { billForCode, cleanName, forgetBill, getName, inviteCode, namesOf, NAME_MAX, setName } from './rooms.ts';
 import { validateBill } from './validate.ts';
 import { fail, ok } from './reply.ts';
 
@@ -174,6 +175,37 @@ app.post('/api/session', (_req, res) => {
   ok(res, issueSession());
 });
 
+/** Who am I: the session's user id and the name they gave themselves (null until set). */
+app.get('/api/me', requireUser, async (req, res, next) => {
+  try {
+    ok(res, { userId: req.userId!, name: await getName(req.userId!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.put('/api/me', requireUser, async (req, res, next) => {
+  try {
+    const name = cleanName((req.body as { name?: unknown })?.name);
+    if (!name) return fail(res, 400, API_CODE.BAD_REQUEST, `ชื่อต้องมี 1 ถึง ${NAME_MAX} ตัวอักษร`);
+    await setName(req.userId!, name);
+    ok(res, { userId: req.userId!, name });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Ask to join with a 6-letter invite code. Same rules as /api/bills/:id/join: nothing of the bill until approved. */
+app.post('/api/join/:code', requireUser, async (req, res, next) => {
+  try {
+    const billId = await billForCode(req.params.code);
+    if (!billId) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบรหัสนี้ ลองเช็กตัวอักษรอีกที');
+    await joinBill(billId, req, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Saved bills (permissions are decided here only — see shared/src/permissions.ts) ──
 /** Bills saved before permissions existed have no owner: the first user to open one becomes its owner. */
 const adopt = (bill: Bill, userId: string): Bill => (bill.ownerId ? bill : authorizeChange(null, bill, userId).bill);
@@ -231,6 +263,7 @@ app.delete('/api/bills/:id', async (req, res, next) => {
       return forbidden(res, [{ object: 'bill', action: 'delete', message: 'ลบบิลได้เฉพาะคนที่สร้างบิล' }]);
     }
     await deleteBill(bill.id);
+    await forgetBill(bill.id);
     ok(res, null);
   } catch (err) {
     next(err);
@@ -252,16 +285,54 @@ app.delete('/api/bills/:id/items/:itemId', async (req, res, next) => {
 });
 
 /** Ask to join a bill room: you are 'pending' and see nothing until the owner approves you. */
+async function joinBill(billId: string, req: Request, res: Response) {
+  const stored = await getBill(billId);
+  if (!stored) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบบิล');
+  const bill = adopt(stored, req.userId!);
+  const role = roleOf(bill, req.userId!);
+  if (role && role !== 'pending') return ok(res, { status: 'member', billId, ...withPerms(bill, req.userId!) });
+  if (!role) await saveBill({ ...bill, members: { ...(bill.members ?? {}), [req.userId!]: 'pending' as const } });
+  // Nothing of the bill goes back until the owner approves (the id is what they asked to join).
+  ok(res, { status: 'pending', billId }, { status: 202, code: API_CODE.JOIN_PENDING, message: 'ส่งคำขอแล้ว รอเจ้าของบิลอนุมัติ' });
+}
+
 app.post('/api/bills/:id/join', async (req, res, next) => {
+  try {
+    await joinBill(req.params.id, req, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Owner only: the 6-letter code friends type to ask to join. */
+app.post('/api/bills/:id/invite', async (req, res, next) => {
   try {
     const stored = await getBill(req.params.id);
     if (!stored) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบบิล');
     const bill = adopt(stored, req.userId!);
-    const role = roleOf(bill, req.userId!);
-    if (role && role !== 'pending') return ok(res, { status: 'member', ...withPerms(bill, req.userId!) });
-    if (!role) await saveBill({ ...bill, members: { ...(bill.members ?? {}), [req.userId!]: 'pending' as const } });
-    // Nothing of the bill goes back until the owner approves.
-    ok(res, { status: 'pending' }, { status: 202, code: API_CODE.JOIN_PENDING, message: 'ส่งคำขอแล้ว รอเจ้าของบิลอนุมัติ' });
+    if (!can(bill, req.userId!, 'member', 'edit')) return forbidden(res, [{ object: 'member', action: 'edit', message: 'ชวนเพื่อนเข้าบิลได้เฉพาะเจ้าของบิล' }]);
+    if (bill !== stored) await saveBill(bill);
+    ok(res, { code: await inviteCode(bill.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Who is in the room, with names. The owner also sees who is waiting; others see approved members only. */
+app.get('/api/bills/:id/members', async (req, res, next) => {
+  try {
+    const stored = await getBill(req.params.id);
+    if (!stored) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบบิล');
+    const bill = adopt(stored, req.userId!);
+    if (!can(bill, req.userId!, 'bill', 'view')) return fail(res, 403, API_CODE.NOT_MEMBER, 'คุณไม่ได้อยู่ในบิลนี้');
+    const owner = can(bill, req.userId!, 'member', 'edit');
+    const entries: [string, string][] = [[bill.ownerId ?? req.userId!, 'owner'], ...Object.entries(bill.members ?? {})];
+    const shown = entries.filter(([, role]) => owner || role !== 'pending');
+    const names = await namesOf(shown.map(([id]) => id));
+    ok(
+      res,
+      shown.map(([userId, role]) => ({ userId, role, name: names[userId], me: userId === req.userId })),
+    );
   } catch (err) {
     next(err);
   }

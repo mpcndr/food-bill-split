@@ -19,6 +19,8 @@ interface Persisted {
   companion: CompanionMode;
   /** ท่ากวนที่โผล่ไปแล้ววันไหน (key -> toDateString) แต่ละท่าวันละครั้ง */
   cheeky: Record<string, string>;
+  /** ชื่อเล่นที่เพื่อนเห็นตอนขอเข้าบิล ('' = ยังไม่ได้ตั้ง) */
+  myName: string;
   /** ใบเสร็จที่ถ่ายเก็บไว้ก่อน ยังไม่ได้เอาเข้าบิล */
   drafts: Record<string, ScanDraft>;
   /** พร้อมเพย์ของเราไว้รับเงินจากเพื่อน (เบอร์ / เลขบัตร) ใส่ใน QR ตอนส่งยอดเข้าไลน์ */
@@ -35,7 +37,7 @@ interface Persisted {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {} };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '' };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -61,6 +63,11 @@ interface Store extends Persisted {
   /** ท่ากวนนี้โผล่ได้ไหม: โหมดคุยได้ปกติ และวันนี้ยังไม่โผล่ */
   cheekyOk: (key: string) => boolean;
   markCheeky: (key: string) => void;
+  setMyName: (name: string) => void;
+  /** a bill someone shared with us (after the owner approved) */
+  adoptBill: (bill: Bill, permissions: BillPermissions) => void;
+  /** take the server's copy of a shared bill, unless we have edits not sent yet */
+  refreshBill: (id: string) => Promise<void>;
   setOnboarded: () => void;
   setTutorialSeen: () => void;
 }
@@ -108,7 +115,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const scheduleSync = useCallback(
     (id: string, delay = 500) => {
       clearTimeout(timers.current[id]);
-      timers.current[id] = setTimeout(() => void syncNow(id), delay);
+      timers.current[id] = setTimeout(() => {
+        delete timers.current[id];
+        void syncNow(id);
+      }, delay);
     },
     [syncNow],
   );
@@ -208,6 +218,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       flash,
       setFlash,
       cheekyOk: (key) => state.companion === 'normal' && state.cheeky?.[key] !== new Date().toDateString(),
+      setMyName: (myName) => setState((s) => ({ ...s, myName })),
+      adoptBill: (bill, permissions) => {
+        version.current[bill.id] = (version.current[bill.id] ?? 0) + 1;
+        setState((s) => ({ ...s, bills: { ...s.bills, [bill.id]: bill } }));
+        setPerms((p) => ({ ...p, [bill.id]: permissions }));
+      },
+      refreshBill: async (id) => {
+        const sent = version.current[id] ?? 0;
+        if (timers.current[id]) return; // local edits waiting to go out
+        const fresh = await billsApi.get(id).catch(() => null);
+        if (!fresh || (version.current[id] ?? 0) !== sent) return;
+        setState((s) => (s.bills[id] ? { ...s, bills: { ...s.bills, [id]: fresh.bill } } : s));
+        setPerms((p) => ({ ...p, [id]: fresh.permissions }));
+      },
       markCheeky: (key) => setState((s) => ({ ...s, cheeky: { ...s.cheeky, [key]: new Date().toDateString() } })),
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
       setTutorialSeen: () => setState((s) => ({ ...s, tutorialSeen: true })),

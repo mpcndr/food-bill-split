@@ -100,6 +100,29 @@ export const billsApi = {
   remove: (id: string) => call<void>(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
+export interface Me {
+  userId: string;
+  name: string | null;
+}
+export interface Member {
+  userId: string;
+  role: 'owner' | 'editor' | 'pending';
+  name: string | null;
+  me: boolean;
+}
+export type JoinResult = { status: 'pending'; billId: string } | ({ status: 'member'; billId: string } & BillWithPerms);
+
+/** ชื่อเล่นของเรา กับห้องบิล: รหัสเชิญ ขอเข้า และเจ้าของบิลอนุมัติ */
+export const roomsApi = {
+  me: () => call<Me>('/api/me'),
+  setName: (name: string) => call<Me>('/api/me', { method: 'PUT', body: JSON.stringify({ name }) }),
+  invite: (billId: string) => call<{ code: string }>(`/api/bills/${encodeURIComponent(billId)}/invite`, { method: 'POST' }),
+  join: (code: string) => call<JoinResult>(`/api/join/${encodeURIComponent(code.trim().toUpperCase())}`, { method: 'POST' }),
+  members: (billId: string) => call<Member[]>(`/api/bills/${encodeURIComponent(billId)}/members`),
+  setRole: (billId: string, userId: string, role: 'editor' | null) =>
+    call<BillWithPerms>(`/api/bills/${encodeURIComponent(billId)}/members/${encodeURIComponent(userId)}`, { method: 'PUT', body: JSON.stringify({ role }) }),
+};
+
 /** Baht for 1 unit of a currency (server asks a free rate service). Throws ApiError when it can't. */
 export async function fetchRate(code: string): Promise<{ code: string; rate: number; rateDate: string; source: string }> {
   let res: Response;

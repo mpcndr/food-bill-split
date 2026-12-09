@@ -2,10 +2,10 @@ import { useEffect, Fragment } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, CircleHelp, Coins, Pencil, Receipt, Trash2, UtensilsCrossed } from 'lucide-react-native';
+import { Camera, CircleHelp, Coins, DoorOpen, Pencil, Receipt, Trash2, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
 import { sortedBills, useStore } from '../src/store';
-import { IconButton, IconTile, SectionTitle, T } from '../src/components/ui';
+import { Avatar, IconButton, IconTile, SectionTitle, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
 import { nextTier, splitInThb, tierFor, useWealth } from '../src/companion';
 import { C, fmt, fmtShort, ON_DARK, R, shadow, TINTS } from '../src/theme';
@@ -56,9 +56,17 @@ export default function Home() {
             <T style={{ color: C.muted, fontSize: 13 }}>ขอทาน</T>
             <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
           </View>
-          <IconButton label="วิธีใช้" onPress={() => router.push('/tutorial')}>
-            <CircleHelp size={22} color={C.ink} />
-          </IconButton>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <IconButton label="เข้าบิลของเพื่อน" onPress={() => router.push('/join')}>
+              <DoorOpen size={22} color={C.ink} />
+            </IconButton>
+            <IconButton label="วิธีใช้" onPress={() => router.push('/tutorial')}>
+              <CircleHelp size={22} color={C.ink} />
+            </IconButton>
+            <Pressable accessibilityRole="button" accessibilityLabel={store.myName ? `ชื่อของคุณ ${store.myName} แตะเพื่อแก้` : 'ตั้งชื่อของคุณ'} onPress={() => router.push('/profile')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Avatar name={store.myName || '?'} size={36} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={{ backgroundColor: C.strong, borderRadius: R.xl, padding: 18, gap: 14 }}>
