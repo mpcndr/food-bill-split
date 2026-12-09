@@ -214,11 +214,11 @@ export default function SummaryScreen() {
     setLeveled(up);
     setDonateSay(g.say);
     setPhase('thanks');
-    // โชว์ขอบคุณ (หรือชุดใหม่) แป๊บนึง แล้วพากลับหน้าแรก
+    // โชว์ขอบคุณ (หรือชุดใหม่) แป๊บนึง แล้วพากลับหน้าแรก ซึ่งน้องใส่ชุดใหม่พูดต่อ
     setTimeout(() => {
-      store.setFlash(`${g.say}\nขอบคุณที่ใช้บริการหนูนะค้า`);
+      store.setFlash(`${g.say}\nขอบคุณที่ใช้บริการหนูนะค้า`, up ? 'levelup' : 'cheer');
       router.dismissAll();
-    }, 1800);
+    }, up ? 2600 : 1800);
   };
 
   const next = tierFor(wealth + amount);

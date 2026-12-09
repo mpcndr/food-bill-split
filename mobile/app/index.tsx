@@ -15,7 +15,7 @@ export default function Home() {
   const bills = sortedBills(store.bills);
   const wealth = useWealth();
   const level = tierFor(wealth).name;
-  // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ
+  // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ ถ้าได้ชุดใหม่ ใส่ชุดใหม่โชว์ไปพร้อมกัน
   useEffect(() => {
     if (!store.flash) return;
     const t = setTimeout(() => store.setFlash(null), 6000);
@@ -160,7 +160,7 @@ export default function Home() {
           <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกนังหนูกลับมา</T>
         </Pressable>
       ) : null}
-      <Companion bottom={24} level={level} mood={store.flash ? 'cheer' : 'idle'} say={store.flash ?? 'วันนี้กินอะไรมา~ สแกนใบเสร็จให้หนูดูหน่อย'} />
+      <Companion bottom={24} level={level} mood={store.flash ? store.flashMood : 'idle'} say={store.flash ?? 'วันนี้กินอะไรมา~ สแกนใบเสร็จให้หนูดูหน่อย'} />
     </SafeAreaView>
   );
 }

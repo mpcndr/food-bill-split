@@ -61,7 +61,9 @@ interface Store extends Persisted {
   removeDraft: (id: string) => void;
   /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
   flash: string | null;
-  setFlash: (say: string | null) => void;
+  /** ท่าตอนพูดข้อความนั้น: 'levelup' = ใส่ชุดใหม่ให้เห็น (ไม่ใส่ = ดีใจ) */
+  flashMood: 'levelup' | 'cheer';
+  setFlash: (say: string | null, mood?: 'levelup' | 'cheer') => void;
   /** ท่ากวนนี้โผล่ได้ไหม: โหมดคุยได้ปกติ และวันนี้ยังไม่โผล่ */
   cheekyOk: (key: string) => boolean;
   markCheeky: (key: string) => void;
@@ -90,7 +92,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loaded = useRef(false);
   const [perms, setPerms] = useState<Store['perms']>({});
   const [syncError, setSyncError] = useState<Store['syncError']>({});
-  const [flash, setFlash] = useState<string | null>(null);
+  const [flash, setFlashText] = useState<string | null>(null);
+  const [flashMood, setFlashMood] = useState<'levelup' | 'cheer'>('cheer');
+  const setFlash = useCallback((say: string | null, mood: 'levelup' | 'cheer' = 'cheer') => {
+    setFlashText(say);
+    setFlashMood(mood);
+  }, []);
   const billsRef = useRef<Record<string, Bill>>({});
   billsRef.current = state.bills;
   /** Local edit counter per bill: a server reply only replaces the bill if nothing changed since it was sent. */
@@ -264,6 +271,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...s, drafts };
         }),
       flash,
+      flashMood,
       setFlash,
       cheekyOk: (key) => state.companion === 'normal' && state.cheeky?.[key] !== new Date().toDateString(),
       setMyName: (myName) => setState((s) => ({ ...s, myName })),
@@ -288,7 +296,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       unsynced: () => Object.keys(timers.current).length + Object.values(syncError).filter(Boolean).length,
       signOut,
     }),
-    [state, ready, perms, syncError, flash, syncNow, createBill, updateBill, deleteBill, flushSync, signedIn, signOut],
+    [state, ready, perms, syncError, flash, flashMood, setFlash, syncNow, createBill, updateBill, deleteBill, flushSync, signedIn, signOut],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
