@@ -5,7 +5,8 @@
  * 2. read with the chosen engine:
  *    - Tesseract (tesseract.js, inside this process, free). Column layout first, a second "sparse"
  *      read when the first looks incomplete; the better parse wins.
- *    - Google Cloud Vision, when GOOGLE_VISION_API_KEY is set (OCR_PROVIDER=auto|google|tesseract).
+ *    - Google Cloud Vision, when GOOGLE_VISION_CREDENTIALS (service-account key file) or GOOGLE_VISION_API_KEY is set
+ *      (OCR_PROVIDER=auto|google|tesseract).
  *      Much better at Thai; costs per image and sends the photo to Google. Falls back to Tesseract.
  * 3. parse, then apply what people taught it (ocrMemory: corrected names, confirmed prices)
  * 4. keep the scan for training (OCR_KEEP_SCANS=0 to turn off), see docs/ocr.md
@@ -33,6 +34,7 @@ import {
   type VisionAnnotateResponse,
 } from '@bill/shared';
 import { getMemory, saveScan } from './ocrStore.ts';
+import { hasServiceAccount, visionAccessToken } from './googleAuth.ts';
 
 const LANGS = process.env.OCR_LANGS || 'tha+eng';
 const LANG_PATH = process.env.OCR_LANG_PATH || '';
@@ -215,15 +217,22 @@ async function visionAllowed(): Promise<boolean> {
 
 /** For the startup log: which engine, and how much of this month's Vision quota is used. */
 export async function ocrStatus(): Promise<string> {
-  if (activeProvider() !== 'google') return 'Tesseract (ไม่มี GOOGLE_VISION_API_KEY)';
+  if (activeProvider() !== 'google') return 'Tesseract (ยังไม่ได้ตั้ง GOOGLE_VISION_CREDENTIALS หรือ GOOGLE_VISION_API_KEY)';
   const u = await visionUsage();
   return `Google Vision ${u.count}/${VISION_MONTHLY_LIMIT || 'ไม่จำกัด'} รูปเดือนนี้ เกินแล้วใช้ Tesseract`;
 }
 
 async function recognizeVision(image: Buffer): Promise<Omit<OcrResult, 'cropped' | 'scanId'>> {
-  const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(VISION_KEY)}`, {
+  // Service-account key file if there is one, else the API key.
+  const useAccount = hasServiceAccount();
+  const url = useAccount
+    ? 'https://vision.googleapis.com/v1/images:annotate'
+    : `https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(VISION_KEY)}`;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (useAccount) headers.Authorization = `Bearer ${await visionAccessToken()}`;
+  const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       // No language hint: Vision finds the language itself, so Japanese/Korean/Vietnamese receipts read too.
       requests: [{ image: { content: image.toString('base64') }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] }],
@@ -248,7 +257,7 @@ async function recognizeVision(image: Buffer): Promise<Omit<OcrResult, 'cropped'
 
 export function activeProvider(): OcrProvider {
   if (PROVIDER === 'tesseract') return 'tesseract';
-  return VISION_KEY ? 'google' : 'tesseract';
+  return VISION_KEY || hasServiceAccount() ? 'google' : 'tesseract';
 }
 
 // ── 3. Read a receipt ───────────────────────────────────────────────

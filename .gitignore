@@ -8,3 +8,7 @@ data/
 *.traineddata
 /tessdata/
 !server/tessdata/*.traineddata
+
+# Google service-account keys (secret)
+server/*.json.key
+server/google-*.json
