@@ -20,6 +20,8 @@ import {
   permissionsFor,
   roleOf,
   setMemberRole,
+  APP_BUILT,
+  APP_VERSION,
   type Bill,
   type Violation,
 } from '@bill/shared';
@@ -55,7 +57,7 @@ const jsonLarge = express.json({ limit: '25mb' });
 app.use((req, res, next) => (req.path === '/api/ocr/base64' ? jsonLarge(req, res, next) : jsonSmall(req, res, next)));
 
 app.get('/api/health', (_req, res) => {
-  ok(res, { ok: true });
+  ok(res, { ok: true, version: APP_VERSION, built: APP_BUILT });
 });
 
 // ── OCR ──────────────────────────────────────────────────────────────
@@ -450,7 +452,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const server = app.listen(PORT, () => {
-  console.log(`API ready on http://localhost:${PORT}`);
+  console.log(`API ready on http://localhost:${PORT}  เวอร์ชัน ${APP_VERSION} (${APP_BUILT})`);
   void ocrStatus().then((s) => console.log(`OCR: ${s}`));
 });
 

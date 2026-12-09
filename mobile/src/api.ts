@@ -162,6 +162,17 @@ export async function fetchRate(code: string): Promise<{ code: string; rate: num
  * เข้าสู่ระบบด้วย LINE / Google (เซิร์ฟเวอร์ทำ OAuth ให้ทั้งหมด) หรือ Apple (ในเครื่อง แล้วให้เซิร์ฟเวอร์ตรวจ)
  * สำเร็จแล้วเครื่องนี้ใช้ token ของบัญชีแทน token เดิมของเครื่อง บิลเดิมของเครื่องย้ายเข้าบัญชีให้ที่เซิร์ฟเวอร์
  */
+/** เวอร์ชันของเซิร์ฟเวอร์ ไว้เทียบกับของแอป (null = ติดต่อไม่ได้) */
+export async function serverVersion(): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/health`, { headers: TUNNEL });
+    const d = await unwrap<{ version?: string }>(res);
+    return d.version ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export const authApi = {
   providers: async (): Promise<Record<Provider, boolean>> => {
     const res = await fetch(`${API_URL}/api/auth/providers`, { headers: TUNNEL });

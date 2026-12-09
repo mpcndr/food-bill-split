@@ -11,7 +11,8 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { LogOut } from 'lucide-react-native';
-import { authApi, roomsApi, type Provider, type SignedIn } from '../src/api';
+import { APP_BUILT, APP_VERSION } from '@bill/shared';
+import { authApi, roomsApi, serverVersion, type Provider, type SignedIn } from '../src/api';
 import { useStore } from '../src/store';
 import { Avatar, Button, T } from '../src/components/ui';
 import { BRAND, C, R } from '../src/theme';
@@ -26,11 +27,13 @@ export default function ProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [providers, setProviders] = useState<Record<Provider, boolean> | null>(null);
   const [appleReady, setAppleReady] = useState(false);
+  const [server, setServer] = useState<string | null | undefined>(undefined);
   const clean = name.replace(/\s+/g, ' ').trim();
   const account = store.account;
 
   useEffect(() => {
     authApi.providers().then(setProviders).catch(() => setProviders(null));
+    serverVersion().then(setServer);
     if (Platform.OS === 'ios') AppleAuthentication.isAvailableAsync().then(setAppleReady).catch(() => undefined);
   }, []);
 
@@ -181,6 +184,11 @@ export default function ProfileScreen() {
       ) : null}
 
       {error ? <T style={{ color: C.accentInk }}>{error}</T> : null}
+
+      <T style={{ marginTop: 'auto', color: C.muted, fontSize: 12, textAlign: 'center' }}>
+        {`แอป ${APP_VERSION} (${APP_BUILT})`}
+        {server === undefined ? '' : server === null ? '  เซิร์ฟเวอร์ติดต่อไม่ได้' : server === APP_VERSION ? '  เซิร์ฟเวอร์ตรงกัน' : `  เซิร์ฟเวอร์ ${server} ไม่ตรงกัน`}
+      </T>
     </View>
   );
 }
