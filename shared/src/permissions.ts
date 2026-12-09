@@ -201,7 +201,7 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   const ok = (o: PermObject, a: PermAction, t?: { createdBy?: string; userId?: string }) => allows(rule(role, o, a), userId, t);
 
   // Bill-level fields
-  const billKeys = ['title', 'restaurant', 'date', 'splitMode', 'matchStatedTotal', 'currency'] as const;
+  const billKeys = ['title', 'restaurant', 'date', 'splitMode', 'matchStatedTotal', 'currency', 'paidAt'] as const;
   if (billKeys.some((k) => !same(prev[k], next[k])) && !ok('bill', 'edit')) deny('bill', 'edit', 'แก้ข้อมูลบิลได้เฉพาะเจ้าของบิล');
 
   // Collections: create / edit / delete per object, keeping createdBy from the stored copy.

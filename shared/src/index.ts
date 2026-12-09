@@ -17,3 +17,4 @@ export * from './paperCrop.ts';
 export * from './visionOcr.ts';
 export * from './currency.ts';
 export * from './longBill.ts';
+export * from './personReceipt.ts';

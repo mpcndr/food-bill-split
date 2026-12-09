@@ -34,6 +34,10 @@ export function validateBill(input: unknown): string[] {
       }
     });
   }
+  if (b.paidAt !== undefined) {
+    const ok = b.paidAt !== null && typeof b.paidAt === 'object' && Object.values(b.paidAt).every((v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)));
+    if (!ok) errors.push('paidAt must map person ids to ISO times');
+  }
   if (b.currency !== undefined && b.currency !== null) {
     const c = b.currency as unknown as Record<string, unknown>;
     if (typeof c !== 'object' || !isStr(c.code) || !/^[A-Z]{3}$/.test(c.code) || typeof c.rate !== 'number' || !(c.rate > 0) || !isStr(c.rateDate) || (c.source !== 'auto' && c.source !== 'manual'))

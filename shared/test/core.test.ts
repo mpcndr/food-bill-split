@@ -713,3 +713,24 @@ test('long bill: merge sections, trim the overlap, keep real repeats, find a gap
   assert.equal(g.missing, 56);
   assert.ok(g.receipt.warnings.some((w) => w.includes('รอยต่อช่วง 2 กับ 3')));
 });
+
+test('person receipt: lines add up to the share, tip on top, shared dishes show a fraction', async () => {
+  const { emptyBill, computeSplit, roundUpForTip, personReceipt } = await import('../src/index.ts');
+  const b = emptyBill();
+  b.date = '06/12/2026 15:18';
+  b.people = [{ id: 'a', name: 'แอน' }, { id: 'b', name: 'บี' }, { id: 'c', name: 'ซี' }] as typeof b.people;
+  const rid = b.receipts[0]?.id ?? 'r1';
+  if (!b.receipts.length) b.receipts.push({ id: rid, no: 1, table: '', staff: '', statedTotal: null } as (typeof b.receipts)[number]);
+  const item = (id: string, name: string, total: number, shares: Record<string, number>) => ({ id, receiptId: rid, code: '', name, nameTh: '', note: '', qty: 1, lineTotal: total, shares });
+  b.items = [item('i1', 'ชาเขียว', 39, { a: 1 }), item('i2', 'ทาโก้', 158, { a: 1, b: 1, c: 1 }), item('i3', 'คัตสึด้ง', 179, { b: 1 })] as typeof b.items;
+  b.charges = [{ id: 'sc', kind: 'service', label: 'Service Charge 10%', amount: 37.6, rate: 10, split: 'proportional', receiptId: null }] as typeof b.charges;
+  b.tipBy = { b: 10 };
+  const s = computeSplit(b);
+  const tip = roundUpForTip(s, b.tipBy);
+  const r = personReceipt(b, s, 'b', tip.rows.find((x) => x.personId === 'b'));
+  const sum = r.items.reduce((a, l) => a + l.amount, 0) + r.charges.reduce((a, l) => a + l.amount, 0) + r.adjustment;
+  assert.equal(Math.round(sum * 100) / 100, r.share);
+  assert.equal(r.items.find((l) => l.label === 'ทาโก้')?.qty, '1/3');
+  assert.equal(r.total, Math.ceil(r.share / 10) * 10);
+  assert.ok(r.no.startsWith('KT-061226-02'));
+});

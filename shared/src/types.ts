@@ -85,6 +85,8 @@ export interface Bill {
   currency?: BillCurrency | null;
   /** ปัดเศษให้น้องขอทาน — แต่ละคนเลือกเอง: personId -> ปัดขึ้นทีละกี่บาท (1/5/10). ไม่มี = ไม่ปัด. */
   tipBy?: Record<string, number>;
+  /** คนออกเงินยืนยันว่าได้รับเงินแล้ว: personId -> ISO time. Owner only. */
+  paidAt?: Record<string, string>;
   /** Creator of the bill. Set by the server. */
   ownerId?: string;
   /** Other users in the bill room and their role. Changed by the owner only. */

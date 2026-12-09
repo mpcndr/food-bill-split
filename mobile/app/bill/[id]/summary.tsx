@@ -7,7 +7,7 @@ import QRCode from 'react-native-qrcode-svg';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, CircleCheck, Coins, ImagePlus, MessageSquareText, QrCode, Share2, X } from 'lucide-react-native';
+import { Check, CircleCheck, Coins, ImagePlus, ReceiptText, MessageSquareText, QrCode, Share2, X } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatPromptPayId, isForeign, isThaiQr, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, T } from '../../../src/components/ui';
@@ -372,10 +372,25 @@ export default function SummaryScreen() {
             return (
               <View key={p.personId} style={[{ width: '48%', backgroundColor: C.surface, borderRadius: R.lg, padding: 12, gap: 4 }, shadow]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Avatar name={name(p.personId)} size={30} />
-                  <T style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
-                    {name(p.personId)}
-                  </T>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`ใบรับเงินของ ${name(p.personId)}${bill.paidAt?.[p.personId] ? ' ได้รับเงินแล้ว' : ''}`}
+                    onPress={() => router.push({ pathname: '/bill/[id]/receipt', params: { id: bill.id, person: p.personId } })}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}
+                  >
+                    <View>
+                      <Avatar name={name(p.personId)} size={30} />
+                      {bill.paidAt?.[p.personId] ? (
+                        <View style={{ position: 'absolute', right: -4, bottom: -4 }}>
+                          <CircleCheck size={16} color={C.surface} fill={C.ok} />
+                        </View>
+                      ) : null}
+                    </View>
+                    <T style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                      {name(p.personId)}
+                    </T>
+                    <ReceiptText size={16} color={C.muted} />
+                  </Pressable>
                   {p.personId !== me?.id && (promptpay || store.payQr) ? (
                     <IconButton label={`ส่งยอดกับ QR ให้ ${name(p.personId)}`} onPress={() => shareQr(p.personId)} size={34} bg={C.soft}>
                       <Share2 size={16} color={C.ink} />

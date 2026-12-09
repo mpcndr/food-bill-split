@@ -20,6 +20,7 @@ export default function RootLayout() {
           <Stack.Screen name="bill/[id]/charges" />
           <Stack.Screen name="bill/[id]/summary" />
           <Stack.Screen name="bill/[id]/scan" />
+          <Stack.Screen name="bill/[id]/receipt" />
         </Stack>
       </StoreProvider>
     </SafeAreaProvider>
