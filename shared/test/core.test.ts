@@ -691,3 +691,25 @@ test('receipts from other countries: Japanese, Korean, Vietnamese', async () => 
   assert.equal(vn.items[0].lineTotal, 65000);
   assert.equal(vn.currency, 'VND');
 });
+
+test('long bill: merge sections, trim the overlap, keep real repeats, find a gap', async () => {
+  const { parseReceiptText, mergeSections } = await import('../src/index.ts');
+  const s1 = parseReceiptText(['AV Izakaya', '1 แตงกวารสเผ็ด      89.00', '1 ข้าวโพดผัดเนย     99.00', '1 ถั่วแระญี่ปุ่น      59.00', '1 เป๊ปซี่            39.00'].join('\n'), { force: true });
+  const s2 = parseReceiptText(['1 ถั่วแระญี่ปุ่น      59.00', '1 เป๊ปซี่            39.00', '1 เป๊ปซี่            39.00', '1 น้ำเปล่า          20.00'].join('\n'), { force: true });
+  const s3 = parseReceiptText(['1 เป๊ปซี่            39.00', '1 น้ำเปล่า          20.00', '1 เอ็นไก่           119.00', 'Total             464.00'].join('\n'), { force: true });
+  const m = mergeSections([s1, s2, s3]);
+  // overlap 2 lines between 1-2 (ถั่วแระ, เป๊ปซี่), 2 lines between 2-3 (เป๊ปซี่, น้ำเปล่า); the second เป๊ปซี่ is a real order
+  assert.deepEqual(m.seams.map((x) => x.overlap), [2, 2]);
+  assert.equal(m.trimmed, 4);
+  assert.equal(m.receipt.items.filter((i) => i.name.includes('เป๊ปซี่')).length, 2);
+  assert.equal(m.receipt.items.length, 7);
+  assert.equal(m.missing, 0);
+  assert.deepEqual(m.sectionOf, [0, 0, 0, 0, 1, 1, 2]);
+
+  // a picture that skipped lines: no overlap, the total doesn't add up, and the seam is named
+  const s3gap = parseReceiptText(['1 เอ็นไก่           119.00', 'Total             520.00'].join('\n'), { force: true });
+  const g = mergeSections([s1, s2, s3gap]);
+  assert.equal(g.seams[1].gap, true);
+  assert.equal(g.missing, 56);
+  assert.ok(g.receipt.warnings.some((w) => w.includes('รอยต่อช่วง 2 กับ 3')));
+});

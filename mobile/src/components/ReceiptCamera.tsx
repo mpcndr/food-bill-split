@@ -64,7 +64,11 @@ function useSteadiness(active: boolean): Hint {
   return hint;
 }
 
-export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (c: Captured) => void; onLibrary: () => void; onCancel: () => void }) {
+/**
+ * section: long bill, next part. `overlap` are the last lines of the previous picture: they show in a pink band
+ * at the top of the frame, so the person lines the paper up with a few lines in both pictures.
+ */
+export function ReceiptCamera({ onCapture, onLibrary, onCancel, section }: { onCapture: (c: Captured) => void; onLibrary: () => void; onCancel: () => void; section?: { n: number; overlap: string[] } }) {
   const [permission, requestPermission] = useCameraPermissions();
   const insets = useSafeAreaInsets();
   const cam = useRef<CameraView>(null);
@@ -181,11 +185,26 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel }: { onCapture: (
             {corner({ top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 })}
             {corner({ bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 })}
             {corner({ bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 })}
-            <View style={[styles.center, { flex: 1 }]}>
-              <T style={{ color: CAM.label, fontSize: 13 }}>หัวใบเสร็จ ↑</T>
-              <View style={{ flex: 1 }} />
-              <T style={{ color: CAM.label, fontSize: 13 }}>ยอดรวมท้ายใบ ↓</T>
-            </View>
+            {section ? (
+              <View style={{ flex: 1 }}>
+                <View style={{ backgroundColor: CAM.overlap, borderRadius: 10, margin: 8, padding: 8, gap: 2 }}>
+                  <T style={{ color: C.ink, fontSize: 12, fontWeight: '600' }}>ให้บรรทัดพวกนี้ทับกับรูปก่อน</T>
+                  {section.overlap.map((l, i) => (
+                    <T key={`${i}-${l}`} style={{ color: C.ink, fontSize: 12 }} numberOfLines={1}>
+                      {l}
+                    </T>
+                  ))}
+                </View>
+                <View style={{ flex: 1 }} />
+                <T style={{ color: CAM.label, fontSize: 13, textAlign: 'center', marginBottom: 6 }}>ช่วงที่ {section.n}</T>
+              </View>
+            ) : (
+              <View style={[styles.center, { flex: 1 }]}>
+                <T style={{ color: CAM.label, fontSize: 13 }}>หัวใบเสร็จ ↑</T>
+                <View style={{ flex: 1 }} />
+                <T style={{ color: CAM.label, fontSize: 13 }}>ยอดรวมท้ายใบ ↓</T>
+              </View>
+            )}
           </Animated.View>
         </>
       )}

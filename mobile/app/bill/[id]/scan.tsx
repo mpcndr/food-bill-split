@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
-import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
-import { addParsedReceipt, currencyInfo, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt } from '@bill/shared';
+import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw, ScanLine, Trash2 } from 'lucide-react-native';
+import { addParsedReceipt, currencyInfo, mergeSections, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt, type Seam } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { newDraftId, readPhoto, savePhoto } from '../../../src/drafts';
 import { ocrFeedback, ocrReceipt } from '../../../src/api';
@@ -18,7 +18,7 @@ import { C, fmt, R, shadow } from '../../../src/theme';
 
 type Step = 'pick' | 'camera' | 'crop' | 'reading' | 'review';
 /** Each row gets a stable key so deleting one row never shifts another row's inputs. */
-type Row = ParsedItem & { key: string; priceText: string; learned?: boolean };
+type Row = ParsedItem & { key: string; priceText: string; learned?: boolean; /** long bill: which picture (1-based) */ section?: number };
 type Review = Omit<ParsedReceipt, 'items'> & { items: Row[] };
 let rowSeq = 0;
 /** ocrName: what OCR read before anyone (or the learned memory) changed it, sent back as feedback. */
@@ -41,6 +41,11 @@ export default function ScanScreen() {
   const readSeq = useRef(0);
   /** id of the server's read of this photo, for feedback */
   const scanId = useRef<string | null>(null);
+  /** บิลยาว: จำนวนรูปที่อ่านแล้ว รอยต่อระหว่างรูป และกำลังถ่ายช่วงต่อไปอยู่ไหม */
+  const [sections, setSections] = useState(0);
+  const [seams, setSeams] = useState<Seam[]>([]);
+  const [trimmed, setTrimmed] = useState(0);
+  const appending = useRef(false);
 
   const read = async (s: Captured) => {
     shot.current = s;
@@ -52,11 +57,35 @@ export default function ScanScreen() {
       const { parsed: r, scanId: sid } = await ocrReceipt(s.base64, 'image/jpeg');
       if (seq !== readSeq.current) return;
       scanId.current = sid;
-      setParsed({ ...r, items: r.items.map(toRow) });
+      if (appending.current && parsed) {
+        // long bill: join this picture under what we have, trim the lines both pictures share
+        appending.current = false;
+        const base: ParsedReceipt = { ...parsed, items: parsed.items.map(({ key: _k, priceText: _p, learned: _l, section: _s, ...it }) => it) };
+        const m = mergeSections([base, r]);
+        const n = sections + 1;
+        const rows = m.receipt.items.map((it, i) => (i < parsed.items.length ? parsed.items[i] : { ...toRow(it), section: n }));
+        setSeams((x) => [...x, { ...m.seams[0], after: n - 2 }]);
+        setTrimmed((t) => t + m.trimmed);
+        setSections(n);
+        setParsed({ ...m.receipt, warnings: r.warnings.filter((w) => !w.includes('อ่านรายการอาหารไม่พบ')), items: rows });
+      } else {
+        setSections(1);
+        setSeams([]);
+        setTrimmed(0);
+        setParsed({ ...r, items: r.items.map((it) => ({ ...toRow(it), section: 1 })) });
+      }
       setStep('review');
     } catch (e) {
       if (seq !== readSeq.current) return;
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      if (appending.current && parsed) {
+        // keep what we have; only this part failed
+        appending.current = false;
+        setStep('review');
+        Alert.alert('อ่านช่วงนี้ไม่ได้', `${msg}\nรายการเดิมยังอยู่ ลองถ่ายช่วงนี้ใหม่ได้`);
+        return;
+      }
+      setError(msg);
       setStep('pick');
     }
   };
@@ -110,6 +139,13 @@ export default function ScanScreen() {
     setStep('crop');
   };
 
+  /** long bill: shoot the next part, it joins under what we already have */
+  const nextSection = () => {
+    appending.current = true;
+    setError(null);
+    setStep('camera');
+  };
+
   const patchItem = (key: string, p: Partial<Row>, field?: ParsedItem['uncertain'][number]) =>
     setParsed((r) => r && { ...r, items: r.items.map((it) => (it.key === key ? { ...it, ...p, uncertain: field ? it.uncertain.filter((f) => f !== field) : it.uncertain } : it)) });
   const removeItem = (key: string) => setParsed((r) => r && { ...r, items: r.items.filter((it) => it.key !== key) });
@@ -152,9 +188,13 @@ export default function ScanScreen() {
       : step === 'review'
         ? parsed?.notReceipt
           ? 'อันนี้ไม่ใช่ใบเสร็จนะ หนูไม่เอาเข้ารายการ ถ่ายใบเสร็จมาใหม่น้า'
-          : missing
-          ? `มี ${missing} รายการที่หนูอ่านไม่ชัด (สีชมพู) ช่วยดูหน่อยน้า`
-          : 'อ่านครบแล้ว! ดูอีกทีแล้วกดใช้ได้เลย'
+          : parsed && parsed.items.length && parsed.total.value === null
+            ? 'ยังไม่เจอยอดรวมเลย บิลยาวใช่ไหม ถ่ายช่วงต่อไปได้เลย~'
+            : missing
+              ? `มี ${missing} รายการที่หนูอ่านไม่ชัด (สีชมพู) ช่วยดูหน่อยน้า`
+              : sections > 1 && gap !== null && Math.abs(gap) < 0.01
+                ? `ต่อครบ ${sections} ช่วงแล้ว ยอดตรงเป๊ะ!`
+                : 'อ่านครบแล้ว! ดูอีกทีแล้วกดใช้ได้เลย'
         : error
           ? `อ่านไม่ได้: ${error}`
           : 'วางใบเสร็จบนพื้นเรียบ แสงพอ ไม่เอียงนะคะ';
@@ -164,7 +204,21 @@ export default function ScanScreen() {
     return <ReceiptCropper photo={picked} onDone={read} onCancel={() => setStep('pick')} />;
   }
   if (step === 'camera') {
-    return <ReceiptCamera onCapture={read} onLibrary={pickLibrary} onCancel={() => setStep('pick')} />;
+    const overlap = appending.current && parsed ? parsed.items.slice(-3).map((i) => `${i.name}  ${i.lineTotal === null ? '' : fmt(i.lineTotal)}`) : null;
+    return (
+      <ReceiptCamera
+        onCapture={read}
+        onLibrary={pickLibrary}
+        onCancel={() => {
+          if (appending.current && parsed) {
+            appending.current = false;
+            return setStep('review');
+          }
+          setStep('pick');
+        }}
+        section={overlap ? { n: sections + 1, overlap } : undefined}
+      />
+    );
   }
 
   return (
@@ -206,6 +260,29 @@ export default function ScanScreen() {
                 <T style={{ fontSize: 13 }}>ใบนี้ดูเหมือนเป็นเงิน{currencyInfo(parsed.currency).name} หนูหารตามตัวเลขในใบให้ ยังไม่แปลงเป็นบาทนะ</T>
               </View>
             ) : null}
+            {!parsed.notReceipt && parsed.items.length > 0 && parsed.total.value === null ? (
+              <Card tone="soft" style={{ gap: 8 }}>
+                <T style={{ fontWeight: '600' }}>ยังไม่เจอยอดรวมท้ายบิล บิลน่าจะยาวต่ออีก</T>
+                <T style={{ color: C.muted, fontSize: 13 }}>เลื่อนลงไปถ่ายช่วงต่อไป ให้ 2-3 บรรทัดสุดท้ายของรูปนี้ติดมาด้วย หนูจะต่อให้เองและตัดบรรทัดที่ซ้ำออก</T>
+                <Button label={`ถ่ายช่วงที่ ${sections + 1}`} icon={<ScanLine size={20} color={C.onStrong} />} onPress={nextSection} />
+              </Card>
+            ) : null}
+            {sections > 1 ? (
+              <View style={{ backgroundColor: C.soft, borderRadius: R.md, padding: 10, gap: 4 }}>
+                <T style={{ fontSize: 13 }}>
+                  รวม {sections} ช่วง{trimmed ? ` ตัดบรรทัดที่ซ้ำตรงรอยต่อออก ${trimmed} บรรทัด` : ''}
+                </T>
+                {seams.map((x) =>
+                  x.gap || x.thin ? (
+                    <T key={x.after} style={{ fontSize: 13, color: C.accentInk }}>
+                      {x.gap
+                        ? `รอยต่อช่วง ${x.after + 1} กับ ${x.after + 2} ไม่มีบรรทัดทับกัน น่าจะมีรายการตกหล่นตรงนั้น ถ่ายช่วงนั้นใหม่ หรือเพิ่มรายการที่หายเอง`
+                        : `รอยต่อช่วง ${x.after + 1} กับ ${x.after + 2} ทับกันแค่บรรทัดเดียว ดูว่าไม่ได้ตัดรายการที่สั่งซ้ำจริง`}
+                    </T>
+                  ) : null,
+                )}
+              </View>
+            ) : null}
             {parsed.warnings.map((w, i) => (
               <View key={`${i}-${w}`} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
@@ -217,6 +294,7 @@ export default function ScanScreen() {
                 <Fragment key={it.key}>
                 <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 10, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
                   <View style={{ flex: 1 }}>
+                    {sections > 1 && it.section ? <T style={{ fontSize: 11, color: C.muted, paddingHorizontal: 6 }}>ช่วง {it.section}</T> : null}
                     <TextInput
                       value={it.name}
                       placeholder="อ่านชื่อไม่ออก ใส่ชื่อ"
@@ -252,7 +330,7 @@ export default function ScanScreen() {
                 setParsed({ ...parsed, items: [...parsed.items, toRow({ code: '', name: '', note: '', qty: null, unitPrice: null, lineTotal: null, discount: null, options: [], confidence: null, uncertain: ['name', 'qty', 'lineTotal'], raw: '' })] })
               }
             />
-            <Button kind="dashed" label="ถ่ายใบนี้ใหม่" icon={<Camera size={18} />} onPress={() => setStep('pick')} />
+            <Button kind="dashed" label="ถ่ายใบนี้ใหม่" icon={<Camera size={18} />} onPress={() => { appending.current = false; setStep('pick'); }} />
             {gap !== null && (
               <View style={{ backgroundColor: Math.abs(gap) < 0.01 ? C.soft : C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: Math.abs(gap) < 0.01 ? C.ink : C.accentInk, fontSize: 14 }}>
