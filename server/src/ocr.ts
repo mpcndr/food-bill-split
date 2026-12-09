@@ -34,7 +34,7 @@ import {
   type VisionAnnotateResponse,
 } from '@bill/shared';
 import { getMemory, saveScan } from './ocrStore.ts';
-import { hasServiceAccount, visionAccessToken } from './googleAuth.ts';
+import { hasServiceAccount, visionAccessToken, visionHeaders } from './googleAuth.ts';
 
 const LANGS = process.env.OCR_LANGS || 'tha+eng';
 const LANG_PATH = process.env.OCR_LANG_PATH || '';
@@ -229,7 +229,7 @@ async function recognizeVision(image: Buffer): Promise<Omit<OcrResult, 'cropped'
     ? 'https://vision.googleapis.com/v1/images:annotate'
     : `https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(VISION_KEY)}`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (useAccount) headers.Authorization = `Bearer ${await visionAccessToken()}`;
+  if (useAccount) Object.assign(headers, visionHeaders(), { Authorization: `Bearer ${await visionAccessToken()}` });
   const res = await fetch(url, {
     method: 'POST',
     headers,

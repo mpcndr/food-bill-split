@@ -110,7 +110,7 @@ npm start            # เซิร์ฟเวอร์ตัวเดียว
 | `OCR_CACHE_DIR` | `.ocr-cache` | ที่เก็บไฟล์ภาษาของ Tesseract (ดาวน์โหลดอัตโนมัติครั้งแรก ต้องต่ออินเทอร์เน็ต) |
 | `DATA_DIR` | `data` | ที่เก็บบิล (`bills.json`), สิ่งที่ OCR เรียนรู้ (`ocr-memory.json`) และรูปที่สแกน (`scans/`) |
 | `OCR_PROVIDER` | `auto` | `auto` = ใช้ Google Vision ถ้ามีคีย์ ไม่มีก็ใช้ Tesseract, `google`, `tesseract` |
-| `GOOGLE_VISION_CREDENTIALS` | ไม่มี | path ของไฟล์ JSON ของ service account (เทียบกับ `server/`) เช่น `./google-vision.json` ใช้แทน API key ได้ |
+| `GOOGLE_VISION_CREDENTIALS` | ไม่มี | `adc` = ใช้การล็อกอิน `gcloud auth application-default login` ในคอมนี้ (ตั้ง quota project ด้วย `gcloud auth application-default set-quota-project <id>`) หรือ path ของไฟล์ JSON ของ service account เช่น `./google-vision.json` ใช้แทน API key ได้ |
 | `GOOGLE_VISION_API_KEY` | ไม่มี | คีย์ Google Cloud Vision (อ่านไทยแม่นกว่ามาก ฟรีเดือนละ 1,000 รูป เกินจากนั้นคิดเงินต่อรูป) |
 | `OCR_VISION_MONTHLY_LIMIT` | `950` | ใช้ Vision ได้กี่รูปต่อเดือน เกินแล้วใช้ Tesseract จนถึงเดือนหน้า (นับใน `data/vision-usage.json`) `0` = ไม่จำกัด |
 | `OCR_LANG_PATH` | ไม่มี | โฟลเดอร์ `.traineddata` ที่เทรนเอง (ดู docs/ocr.md) |
