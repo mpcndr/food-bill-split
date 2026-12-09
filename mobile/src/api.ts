@@ -43,7 +43,7 @@ async function unwrap<T>(res: Response): Promise<T> {
 const TOKEN_KEY = 'khotan:session';
 let tokenPromise: Promise<string> | null = null;
 
-/** Anonymous signed session from the server (until the login page exists). */
+/** Signed session from the server: anonymous per device, or the account's after signing in (authApi). */
 function session(): Promise<string> {
   if (!tokenPromise) {
     tokenPromise = (async () => {
@@ -57,6 +57,12 @@ function session(): Promise<string> {
     tokenPromise.catch(() => (tokenPromise = null));
   }
   return tokenPromise;
+}
+
+/** After sign-in: use the account's token from now on. */
+async function adoptToken(token: string) {
+  tokenPromise = Promise.resolve(token);
+  await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => undefined);
 }
 
 export class ApiError extends Error {
@@ -94,15 +100,33 @@ export interface BillWithPerms {
   permissions: BillPermissions;
 }
 
+export interface BillSummary {
+  id: string;
+  updatedAt: string;
+}
+
 export const billsApi = {
+  list: () => call<BillSummary[]>('/api/bills'),
   get: (id: string) => call<BillWithPerms>(`/api/bills/${encodeURIComponent(id)}`),
   put: (bill: Bill) => call<BillWithPerms>(`/api/bills/${encodeURIComponent(bill.id)}`, { method: 'PUT', body: JSON.stringify(bill) }),
   remove: (id: string) => call<void>(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
+export type Provider = 'line' | 'google' | 'apple';
+export interface Account {
+  provider: Provider;
+  name: string | null;
+  picture: string | null;
+}
 export interface Me {
   userId: string;
   name: string | null;
+  account: Account | null;
+}
+export interface SignedIn {
+  userId: string;
+  name: string | null;
+  account: Account | null;
 }
 export interface Member {
   userId: string;
@@ -133,3 +157,31 @@ export async function fetchRate(code: string): Promise<{ code: string; rate: num
   }
   return unwrap(res);
 }
+
+/**
+ * เข้าสู่ระบบด้วย LINE / Google (เซิร์ฟเวอร์ทำ OAuth ให้ทั้งหมด) หรือ Apple (ในเครื่อง แล้วให้เซิร์ฟเวอร์ตรวจ)
+ * สำเร็จแล้วเครื่องนี้ใช้ token ของบัญชีแทน token เดิมของเครื่อง บิลเดิมของเครื่องย้ายเข้าบัญชีให้ที่เซิร์ฟเวอร์
+ */
+export const authApi = {
+  providers: async (): Promise<Record<Provider, boolean>> => {
+    const res = await fetch(`${API_URL}/api/auth/providers`, { headers: TUNNEL });
+    return unwrap(res);
+  },
+  start: (provider: 'line' | 'google', returnUrl: string) =>
+    call<{ url: string }>('/api/auth/start', { method: 'POST', body: JSON.stringify({ provider, returnUrl }) }),
+  finish: async (code: string): Promise<SignedIn> => {
+    const r = await call<SignedIn & { token: string }>('/api/auth/finish', { method: 'POST', body: JSON.stringify({ code }) });
+    await adoptToken(r.token);
+    return { userId: r.userId, name: r.name, account: r.account };
+  },
+  apple: async (identityToken: string, name: string | null): Promise<SignedIn> => {
+    const r = await call<SignedIn & { token: string }>('/api/auth/apple', { method: 'POST', body: JSON.stringify({ identityToken, name }) });
+    await adoptToken(r.token);
+    return { userId: r.userId, name: r.name, account: r.account };
+  },
+  /** Forget the account's token; the next call gets a fresh anonymous device session. */
+  signOut: async () => {
+    tokenPromise = null;
+    await AsyncStorage.removeItem(TOKEN_KEY).catch(() => undefined);
+  },
+};

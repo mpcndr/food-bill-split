@@ -13,7 +13,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
         "NSPhotoLibraryUsageDescription": "เลือกรูปใบเสร็จจากคลังรูป"
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.mpcndr.khotan",
@@ -40,7 +41,8 @@
           "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": false

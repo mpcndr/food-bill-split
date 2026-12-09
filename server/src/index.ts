@@ -1,3 +1,4 @@
+import './env.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 import multer from 'multer';
@@ -22,13 +23,24 @@ import {
   type Bill,
   type Violation,
 } from '@bill/shared';
-import { issueSession, requireUser } from './auth.ts';
+import { issueSession, requireUser, sessionFor } from './auth.ts';
+import {
+  enabledProviders,
+  handleCallback,
+  isAppReturnUrl,
+  profileOf,
+  redeemCode,
+  signIn,
+  startUrl,
+  verifyAppleToken,
+  type Identity,
+} from './accounts.ts';
 import { readReceipt, shutdownOcr } from './ocr.ts';
 import { learn, saveConfirmed } from './ocrStore.ts';
 import { rateToThb } from './fx.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
-import { deleteBill, getBill, listBills, saveBill } from './store.ts';
-import { billForCode, cleanName, forgetBill, getName, inviteCode, namesOf, NAME_MAX, setName } from './rooms.ts';
+import { deleteBill, getBill, listBills, mergeUser, saveBill } from './store.ts';
+import { billForCode, cleanName, forgetBill, getName, inviteCode, mergeName, namesOf, NAME_MAX, setName } from './rooms.ts';
 import { validateBill } from './validate.ts';
 import { fail, ok } from './reply.ts';
 
@@ -178,7 +190,75 @@ app.post('/api/session', (_req, res) => {
 /** Who am I: the session's user id and the name they gave themselves (null until set). */
 app.get('/api/me', requireUser, async (req, res, next) => {
   try {
-    ok(res, { userId: req.userId!, name: await getName(req.userId!) });
+    ok(res, { userId: req.userId!, name: await getName(req.userId!), account: await profileOf(req.userId!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Sign-in (LINE / Google / Apple) — see accounts.ts ─────────────────
+app.get('/api/auth/providers', (_req, res) => {
+  ok(res, enabledProviders());
+});
+
+/** Device asks for the provider's sign-in page. The browser comes back through /auth/:provider/callback. */
+app.post('/api/auth/start', requireUser, (req, res) => {
+  const { provider, returnUrl } = (req.body ?? {}) as { provider?: unknown; returnUrl?: unknown };
+  if (provider !== 'line' && provider !== 'google') return fail(res, 400, API_CODE.BAD_REQUEST, 'ไม่รู้จักช่องทางนี้');
+  if (typeof returnUrl !== 'string' || !isAppReturnUrl(returnUrl)) return fail(res, 400, API_CODE.BAD_REQUEST, 'ที่อยู่กลับเข้าแอปไม่ถูกต้อง');
+  const url = startUrl(provider, req.userId!, returnUrl);
+  if (!url) return fail(res, 400, API_CODE.BAD_REQUEST, 'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าการเข้าสู่ระบบช่องทางนี้');
+  ok(res, { url });
+});
+
+app.get('/auth/:provider/callback', async (req, res) => {
+  const provider = String(req.params.provider);
+  if (provider !== 'line' && provider !== 'google') return res.status(404).end();
+  try {
+    res.redirect(302, await handleCallback(provider, req.query as Record<string, unknown>));
+  } catch {
+    res
+      .status(400)
+      .type('html')
+      .send('<meta name="viewport" content="width=device-width"><p style="font:18px sans-serif;padding:24px">ลิงก์นี้หมดอายุแล้ว กลับไปที่แอปแล้วกดเข้าสู่ระบบอีกครั้งนะ</p>');
+  }
+});
+
+/** Link the identity to an account, move the device's bills into it, and hand back the account's token. */
+async function finishSignIn(identity: Identity, req: Request, res: Response) {
+  const device = req.userId!;
+  const { userId, mergeFrom } = await signIn(identity, device);
+  if (mergeFrom) {
+    await mergeUser(mergeFrom, userId);
+    await mergeName(mergeFrom, userId);
+  }
+  let name = await getName(userId);
+  const fromProvider = cleanName(identity.name);
+  if (!name && fromProvider) {
+    await setName(userId, fromProvider);
+    name = fromProvider;
+  }
+  ok(res, { ...sessionFor(userId), name, account: await profileOf(userId) });
+}
+
+app.post('/api/auth/finish', requireUser, async (req, res, next) => {
+  try {
+    const code = (req.body as { code?: unknown })?.code;
+    const identity = typeof code === 'string' ? redeemCode(code, req.userId!) : null;
+    if (!identity) return fail(res, 400, API_CODE.BAD_REQUEST, 'การเข้าสู่ระบบหมดเวลา ลองใหม่อีกครั้ง');
+    await finishSignIn(identity, req, res);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/auth/apple', requireUser, async (req, res, next) => {
+  try {
+    const { identityToken, name } = (req.body ?? {}) as { identityToken?: unknown; name?: unknown };
+    if (typeof identityToken !== 'string' || identityToken.length > 5000) return fail(res, 400, API_CODE.BAD_REQUEST, 'ไม่มีข้อมูลจาก Apple');
+    const identity = await verifyAppleToken(identityToken, cleanName(name));
+    if (!identity) return fail(res, 401, API_CODE.UNAUTHORIZED, 'Apple ยืนยันตัวตนไม่ผ่าน ลองใหม่อีกครั้ง');
+    await finishSignIn(identity, req, res);
   } catch (err) {
     next(err);
   }

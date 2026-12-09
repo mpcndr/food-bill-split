@@ -23,7 +23,8 @@ export default function RootLayout() {
           <Stack.Screen name="bill/[id]/receipt" />
           <Stack.Screen name="bill/[id]/invite" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="join" />
-          <Stack.Screen name="profile" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.6, 1] }} />
+          <Stack.Screen name="profile" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.85, 1] }} />
+          <Stack.Screen name="auth" options={{ animation: 'none' }} />
         </Stack>
       </StoreProvider>
     </SafeAreaProvider>

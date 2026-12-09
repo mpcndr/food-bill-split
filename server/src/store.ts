@@ -66,3 +66,36 @@ export async function deleteBill(id: string): Promise<boolean> {
   await persist(data);
   return true;
 }
+
+/**
+ * After sign-in: everything the device user owned or joined now belongs to the account.
+ * The account keeps the stronger role when both were in the same bill.
+ */
+export async function mergeUser(from: string, to: string): Promise<number> {
+  const data = await load();
+  let moved = 0;
+  for (const bill of Object.values(data)) {
+    let changed = false;
+    if (bill.ownerId === from) {
+      bill.ownerId = to;
+      changed = true;
+    }
+    const members = bill.members;
+    if (members && from in members) {
+      const role = members[from];
+      delete members[from];
+      if (bill.ownerId !== to && !(to in members && members[to] === 'editor')) members[to] = role;
+      changed = true;
+    }
+    if (bill.ownerId === to && members && to in members) delete members[to];
+    for (const list of [bill.people, bill.receipts, bill.items, bill.charges] as { createdBy?: string; userId?: string }[][]) {
+      for (const o of list ?? []) {
+        if (o.createdBy === from) (o.createdBy = to), (changed = true);
+        if (o.userId === from) (o.userId = to), (changed = true);
+      }
+    }
+    if (changed) moved++;
+  }
+  if (moved) await persist(data);
+  return moved;
+}

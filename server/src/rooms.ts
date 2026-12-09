@@ -1,7 +1,7 @@
 /**
  * ชื่อของผู้ใช้ และรหัสเชิญเข้าบิล
  *
- * ยังไม่มีบัญชีจริง (LINE Login มาตอนมีเซิร์ฟเวอร์ออนไลน์): แต่ละเครื่องได้ session แบบไม่ระบุตัวตน (auth.ts)
+ * แต่ละเครื่องได้ session แบบไม่ระบุตัวตน (auth.ts) จะเข้าระบบด้วย LINE / Google / Apple หรือไม่ก็ได้ (accounts.ts)
  * แล้วตั้งชื่อเล่นให้ตัวเอง เจ้าของบิลจะได้เห็นว่าใครขอเข้าบิล
  * รหัสเชิญ 6 ตัว ใช้แทน id ยาว ๆ ของบิล คนที่ใส่รหัสได้แค่ "ขอเข้า" ต้องรอเจ้าของอนุมัติก่อนถึงจะเห็นบิล
  */
@@ -58,6 +58,14 @@ export async function getName(userId: string): Promise<string | null> {
 export async function setName(userId: string, name: string): Promise<void> {
   const data = await load();
   data.names[userId] = name;
+  await persist(data);
+}
+
+/** After sign-in: the account takes the device's nickname if it has none. */
+export async function mergeName(from: string, to: string): Promise<void> {
+  const data = await load();
+  if (!data.names[to] && data.names[from]) data.names[to] = data.names[from];
+  delete data.names[from];
   await persist(data);
 }
 

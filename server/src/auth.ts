@@ -1,5 +1,5 @@
 /**
- * Anonymous device sessions until the login page exists.
+ * Device sessions. Every device starts anonymous; signing in (accounts.ts) swaps its token for the account's.
  * POST /api/session issues a random user id and a token signed with a server secret (HMAC-SHA256).
  * Every bill request must carry `Authorization: Bearer <token>`; the user id comes only from a token
  * the server signed — never from the request body, a header the client chose, or the bill itself.
@@ -30,7 +30,11 @@ const SECRET = loadSecret();
 const sign = (userId: string) => createHmac('sha256', SECRET).update(userId).digest('base64url');
 
 export function issueSession(): { userId: string; token: string } {
-  const userId = `u_${randomUUID()}`;
+  return sessionFor(`u_${randomUUID()}`);
+}
+
+/** A token for a known user id (after sign-in picked the account). */
+export function sessionFor(userId: string): { userId: string; token: string } {
   return { userId, token: `${userId}.${sign(userId)}` };
 }
 

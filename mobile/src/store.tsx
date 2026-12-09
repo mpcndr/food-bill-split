@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
 import { emptyBill, formatDateTime, type Bill, type BillPermissions } from '@bill/shared';
-import { ApiError, billsApi } from './api';
+import { ApiError, authApi, billsApi, type Account, type SignedIn } from './api';
 import { removePhoto, type ScanDraft } from './drafts';
 
 const KEY = 'khotan:v1';
@@ -21,6 +21,8 @@ interface Persisted {
   cheeky: Record<string, string>;
   /** ชื่อเล่นที่เพื่อนเห็นตอนขอเข้าบิล ('' = ยังไม่ได้ตั้ง) */
   myName: string;
+  /** บัญชีที่เข้าระบบไว้ (null = ใช้แบบผูกกับเครื่อง) */
+  account: Account | null;
   /** ใบเสร็จที่ถ่ายเก็บไว้ก่อน ยังไม่ได้เอาเข้าบิล */
   drafts: Record<string, ScanDraft>;
   /** พร้อมเพย์ของเราไว้รับเงินจากเพื่อน (เบอร์ / เลขบัตร) ใส่ใน QR ตอนส่งยอดเข้าไลน์ */
@@ -37,7 +39,7 @@ interface Persisted {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '' };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -70,6 +72,14 @@ interface Store extends Persisted {
   refreshBill: (id: string) => Promise<void>;
   setOnboarded: () => void;
   setTutorialSeen: () => void;
+  /** send edits still waiting, so the server has them before the device's bills move to an account */
+  flushSync: () => Promise<void>;
+  /** after authApi said yes: remember the account and bring its bills onto this phone */
+  signedIn: (r: SignedIn) => Promise<void>;
+  /** bills with edits the server hasn't got yet (signing out would lose them) */
+  unsynced: () => number;
+  /** forget the account and its bills on this phone; they stay in the account */
+  signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -187,6 +197,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
+  const flushSync = useCallback(async () => {
+    const waiting = Object.keys(timers.current);
+    for (const id of waiting) clearTimeout(timers.current[id]), delete timers.current[id];
+    await Promise.all(waiting.map((id) => syncNow(id)));
+  }, [syncNow]);
+
+  const signedIn = useCallback(
+    async (r: SignedIn) => {
+      setState((s) => ({ ...s, account: r.account, myName: r.name ?? s.myName }));
+      // Bills this account has on the server (from other phones) come down; ours get fresh permissions.
+      const list = await billsApi.list().catch(() => []);
+      for (const { id } of list) {
+        if (billsRef.current[id]) continue;
+        const got = await billsApi.get(id).catch(() => null);
+        if (!got || !got.permissions.role || got.permissions.role === 'pending') continue;
+        version.current[id] = (version.current[id] ?? 0) + 1;
+        billsRef.current = { ...billsRef.current, [id]: got.bill };
+        setState((s) => ({ ...s, bills: { ...s.bills, [id]: got.bill } }));
+        setPerms((p) => ({ ...p, [id]: got.permissions }));
+      }
+      Object.keys(billsRef.current).forEach((id, i) => scheduleSync(id, 50 * i));
+    },
+    [scheduleSync],
+  );
+
+  const signOut = useCallback(async () => {
+    for (const id of Object.keys(timers.current)) clearTimeout(timers.current[id]);
+    timers.current = {};
+    await authApi.signOut();
+    setPerms({});
+    setSyncError({});
+    billsRef.current = {};
+    setState((s) => {
+      for (const d of Object.values(s.drafts)) removePhoto(d.photo);
+      return { ...s, bills: {}, drafts: {}, account: null, myName: '' };
+    });
+  }, []);
+
   const value = useMemo<Store>(
     () => ({
       ...state,
@@ -235,8 +283,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       markCheeky: (key) => setState((s) => ({ ...s, cheeky: { ...s.cheeky, [key]: new Date().toDateString() } })),
       setOnboarded: () => setState((s) => ({ ...s, onboarded: true })),
       setTutorialSeen: () => setState((s) => ({ ...s, tutorialSeen: true })),
+      flushSync,
+      signedIn,
+      unsynced: () => Object.keys(timers.current).length + Object.values(syncError).filter(Boolean).length,
+      signOut,
     }),
-    [state, ready, perms, syncError, flash, syncNow, createBill, updateBill, deleteBill],
+    [state, ready, perms, syncError, flash, syncNow, createBill, updateBill, deleteBill, flushSync, signedIn, signOut],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

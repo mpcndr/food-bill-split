@@ -74,3 +74,15 @@ export function fmt(n: number): string {
 export function fmtShort(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
+
+/**
+ * ปุ่มเข้าสู่ระบบ ใช้สีตามแบรนด์ของแต่ละเจ้า (ข้อกำหนดของ LINE และ Google) ไม่ขึ้นกับธีม
+ * Apple ใช้ปุ่มของระบบ (AppleAuthenticationButton) ไม่มีสีตรงนี้
+ */
+export const BRAND = {
+  line: '#06C755',
+  onLine: '#FFFFFF',
+  google: '#FFFFFF',
+  onGoogle: '#1F1F1F',
+  googleBorder: '#747775',
+} as const;

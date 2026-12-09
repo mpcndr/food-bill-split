@@ -72,7 +72,8 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 // PUT request
 { "name": "บี" }
 // 200
-{ "code": "KT00000", "message": "ok", "data": { "userId": "u_...", "name": "บี" } }
+{ "code": "KT00000", "message": "ok", "data": { "userId": "u_...", "name": "บี", "account": { "provider": "line", "name": "Bee", "picture": "https://..." } } }
+// account = null ถ้ายังไม่เข้าระบบ (PUT ตอบแค่ userId กับ name)
 // 400
 { "code": "KT40000", "message": "ชื่อต้องมี 1 ถึง 40 ตัวอักษร", "data": null }
 ```
@@ -89,6 +90,58 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
   "data": { "userId": "u_6f1c2b9e-...", "token": "u_6f1c2b9e-....Xk3J9..." }
 }
 ```
+
+### เข้าสู่ระบบ (ไม่บังคับ)
+
+ทุกเครื่องเริ่มจาก session ของเครื่อง (`POST /api/session`) เข้าระบบสำเร็จแล้วได้ token ของบัญชีมาแทน
+บิลและชื่อเล่นของเครื่องที่ยังไม่เคยเข้าระบบ ย้ายเข้าบัญชีให้ที่เซิร์ฟเวอร์ (เจ้าของบิล สมาชิก คนสร้างรายการ และ "นี่คือฉัน")
+
+#### `GET /api/auth/providers`
+
+ปุ่มไหนแสดงได้ (LINE / Google ต้องตั้งค่าใน `server/.env` ก่อน)
+
+```json
+{ "code": "KT00000", "message": "ok", "data": { "line": true, "google": false, "apple": true } }
+```
+
+#### `POST /api/auth/start` (ต้องมี token ของเครื่อง)
+
+```json
+// request: returnUrl ต้องขึ้นต้นด้วย exp://, exps:// หรือ khotan://
+{ "provider": "line", "returnUrl": "exp://192.168.1.10:8081/--/auth" }
+// 200: เปิด url นี้ในเบราว์เซอร์
+{ "code": "KT00000", "message": "ok", "data": { "url": "https://access.line.me/oauth2/v2.1/authorize?..." } }
+```
+
+LINE / Google ส่งเบราว์เซอร์กลับมาที่ `GET /auth/:provider/callback` เซิร์ฟเวอร์แลก code กับ LINE / Google เอง (PKCE)
+แล้วส่งต่อไปที่ `returnUrl?code=<รหัสใช้ครั้งเดียว>` หรือ `returnUrl?error=cancelled|failed`
+รหัสนี้ใช้ได้ 2 นาที และใช้ได้เฉพาะเครื่องที่กดเริ่ม
+
+#### `POST /api/auth/finish` (ต้องมี token ของเครื่องที่กดเริ่ม)
+
+```json
+// request
+{ "code": "q1Zx..." }
+// 200: ใช้ token นี้แทนของเดิม
+{ "code": "KT00000", "message": "ok", "data": { "userId": "u_...", "token": "u_....sig", "name": "บี", "account": { "provider": "line", "name": "Bee", "picture": "https://..." } } }
+// 400: รหัสหมดอายุ ใช้ไปแล้ว หรือไม่ใช่ของเครื่องนี้
+{ "code": "KT40000", "message": "การเข้าสู่ระบบหมดเวลา ลองใหม่อีกครั้ง", "data": null }
+```
+
+#### `POST /api/auth/apple` (ต้องมี token ของเครื่อง)
+
+แอปเข้าระบบกับ Apple ในเครื่อง แล้วส่ง identity token มาให้ตรวจ (ลายเซ็นกับกุญแจของ Apple, ผู้ออก, `aud` ใน `APPLE_AUDIENCES`, วันหมดอายุ)
+Apple ให้ชื่อแค่ครั้งแรก แอปส่งมาใน `name`
+
+```json
+// request
+{ "identityToken": "eyJraWQi...", "name": "บี" }
+// 200: เหมือน /api/auth/finish
+// 401
+{ "code": "KT40100", "message": "Apple ยืนยันตัวตนไม่ผ่าน ลองใหม่อีกครั้ง", "data": null }
+```
+
+ออกจากระบบ: แอปลบ token ในเครื่องแล้วขอ session ใหม่ บิลหายจากเครื่อง แต่ยังอยู่ในบัญชี
 
 ---
 
@@ -423,6 +476,5 @@ Express 5 ที่ `server/` พอร์ต 3001 (ตั้งด้วย `PO
 
 ## ยังไม่มี
 
-- Login จริง เช่น LINE Login (ตอนนี้เป็น session ของเครื่องนี้ + ชื่อเล่น ย้ายเครื่องแล้วต้องขอเข้าบิลใหม่)
 - ร่างใบเสร็จ (เก็บในมือถือเครื่องเดียว ยังไม่ขึ้นเซิร์ฟเวอร์)
 - ตรวจสลิปโอนเงิน (ตอนนี้คนออกเงินกด "ได้รับเงินแล้ว" เอง เก็บใน `bill.paidAt`)

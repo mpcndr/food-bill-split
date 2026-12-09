@@ -98,6 +98,26 @@ npm start            # เซิร์ฟเวอร์ตัวเดียว
 | `OCR_PREPROCESS` | `1` | `0` = ไม่ตัดพื้นโต๊ะและไม่ปรับรูปก่อนอ่าน |
 | `OCR_KEEP_SCANS` | `1` | `0` = ไม่เก็บรูปที่สแกนไว้เทรน (ยังจำคำที่แก้อยู่) |
 | `OCR_DEBUG` | `1` | `0` = ไม่เขียนข้อความที่อ่านได้ลง `.ocr-cache/last-ocr*.txt` |
+| `PUBLIC_URL` | ไม่มี | ที่อยู่ https ของ server ที่เบราว์เซอร์เข้าถึงได้ เช่น ลิงก์ ngrok ใช้ทำที่อยู่กลับหลังเข้าสู่ระบบด้วย LINE / Google |
+| `LINE_CHANNEL_ID` / `LINE_CHANNEL_SECRET` | ไม่มี | LINE Login channel ไม่ใส่ = ไม่มีปุ่ม LINE |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | ไม่มี | Google OAuth client แบบ Web application ไม่ใส่ = ไม่มีปุ่ม Google |
+| `APPLE_AUDIENCES` | `host.exp.Exponent,com.mpcndr.khotan` | ใครออก token Apple ให้ได้บ้าง (Expo Go กับแอปที่ build เอง) |
+| `SESSION_SECRET` | สุ่มเก็บใน `data/session-secret` | กุญแจเซ็น token ของเครื่องและบัญชี |
+
+server อ่านค่าจาก `server/.env` เอง (ดูตัวอย่างใน `server/.env.example`)
+
+### เข้าสู่ระบบ (ไม่บังคับ)
+
+ไม่เข้าระบบก็ใช้ได้ทุกอย่าง บิลผูกกับเครื่อง เข้าระบบแล้วบิลผูกกับบัญชี เปลี่ยนเครื่องก็ไม่หาย
+ครั้งแรกที่เข้าระบบ บัญชีใช้ตัวตนของเครื่องนั้นต่อ บิลกับชื่อเล่นเดิมอยู่ครบ เข้าจากเครื่องที่สองที่มีบิลอยู่แล้ว บิลของเครื่องนั้นย้ายเข้าบัญชีให้
+
+ทุกเจ้าใช้ที่อยู่กลับ `<PUBLIC_URL>/auth/<line|google>/callback`
+
+- **LINE:** [developers.line.biz](https://developers.line.biz) สร้าง Provider แล้วสร้าง channel แบบ LINE Login (App types: Web app) ใส่ Callback URL `https://<ngrok>/auth/line/callback` เอา Channel ID กับ Channel secret ใส่ `server/.env` ระหว่างที่ channel ยังเป็น Developing มีแค่คนที่เพิ่มเป็น Tester ใน channel ที่เข้าได้ กด Publish เมื่อพร้อมให้ทุกคนใช้
+- **Google:** [console.cloud.google.com](https://console.cloud.google.com) APIs & Services ตั้ง OAuth consent screen (External) แล้วสร้าง Credentials แบบ OAuth client ID ชนิด Web application ใส่ Authorized redirect URI `https://<ngrok>/auth/google/callback` ระหว่างที่แอปยังเป็น Testing ต้องเพิ่มอีเมลเพื่อนเป็น Test users
+- **Apple:** ไม่ต้องตั้งค่าอะไรสำหรับ Expo Go บน iPhone ปุ่มขึ้นเฉพาะ iPhone ถ้าจะ build แอปขึ้น App Store ต้องเปิด Sign in with Apple ใน Apple Developer (มีค่าสมาชิกรายปี)
+
+ngrok แบบฟรีจะขึ้นหน้าเตือนก่อนเข้าลิงก์ครั้งแรกตอนกลับจาก LINE / Google กด Visit Site แล้วจะไปต่อเอง
 
 ## ฟีเจอร์
 
