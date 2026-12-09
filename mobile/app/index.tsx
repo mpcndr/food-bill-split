@@ -1,9 +1,10 @@
-import { useEffect, Fragment } from 'react';
+import { useEffect, useState, Fragment } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, CircleHelp, Coins, DoorOpen, Pencil, Receipt, Trash2, UtensilsCrossed } from 'lucide-react-native';
-import { computeSplit, currencyInfo, isForeign } from '@bill/shared';
+import { APP_VERSION, computeSplit, currencyInfo, isForeign } from '@bill/shared';
+import { serverVersion } from '../src/api';
 import { sortedBills, useStore } from '../src/store';
 import { Avatar, IconButton, IconTile, SectionTitle, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
@@ -15,6 +16,10 @@ export default function Home() {
   const bills = sortedBills(store.bills);
   const wealth = useWealth();
   const level = tierFor(wealth).name;
+  const [server, setServer] = useState<string | null>(null);
+  useEffect(() => {
+    serverVersion().then(setServer);
+  }, []);
   // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ ถ้าได้ชุดใหม่ ใส่ชุดใหม่โชว์ไปพร้อมกัน
   useEffect(() => {
     if (!store.flash) return;
@@ -53,7 +58,16 @@ export default function Home() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
-            <T style={{ color: C.muted, fontSize: 13 }}>ขอทาน</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <T style={{ color: C.muted, fontSize: 13 }}>ขอทาน</T>
+              {/* เวอร์ชันโชว์ไว้ตรงนี้ให้เห็นทันทีหลังรีโหลด ถ้าเซิร์ฟเวอร์ยังเป็นเลขเก่า บอกด้วย */}
+              <View style={{ backgroundColor: C.accentSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+                <T style={{ color: C.accentInk, fontSize: 12, fontWeight: '600' }}>v{APP_VERSION}</T>
+              </View>
+              {server && server !== APP_VERSION ? (
+                <T style={{ color: C.accentInk, fontSize: 12 }}>เซิร์ฟเวอร์ยังเป็น v{server}</T>
+              ) : null}
+            </View>
             <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
