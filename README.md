@@ -63,6 +63,23 @@ Windows PowerShell ข้อ 3: `$env:EXPO_PUBLIC_API_URL="https://xxxx.trycloud
 
 ส่ง QR หรือลิงก์ `exp://...` ให้เพื่อน (Android สแกนในแอป Expo Go, iPhone สแกนด้วยกล้อง) ลิงก์ trycloudflare เปลี่ยนทุกครั้งที่เปิดใหม่ ต้องแก้ข้อ 3 ตาม และบิลทั้งหมดเก็บอยู่บนคอมเรา ใช้ลองในกลุ่มเพื่อนเท่านั้น
 
+### ส่งแอปให้เพื่อนลอง (Android ไม่ต้องขึ้น Play Store)
+
+ใช้ EAS Build ของ Expo (แผนฟรีพอ) build เป็นไฟล์ `.apk` แล้วส่งลิงก์ให้เพื่อนโหลดติดตั้งเอง
+
+```bash
+npm install -g eas-cli
+cd mobile
+eas login                     # บัญชี expo.dev (สมัครฟรี)
+eas init                      # ครั้งแรกครั้งเดียว ผูกโปรเจกต์กับบัญชี
+eas build -p android --profile friends
+```
+
+- build เสร็จได้ลิงก์กับ QR ส่งให้เพื่อน เปิดบนมือถือ Android แล้วกดติดตั้ง (เครื่องจะถามให้อนุญาตติดตั้งแอปจากแหล่งอื่นครั้งแรก)
+- แอปนี้ต่อเซิร์ฟเวอร์ที่ `https://blanching-prevent-mulled.ngrok-free.dev` (ตั้งไว้ใน `eas.json`) คอมต้องเปิด `npm run dev` กับ ngrok ไว้ตอนเพื่อนใช้
+- แก้โค้ดแล้วอยากให้เพื่อนได้ของใหม่: build ใหม่แล้วส่งลิงก์ใหม่ ติดตั้งทับของเดิมได้ บิลในเครื่องไม่หาย
+- เพื่อนที่ใช้ iPhone ใช้ Expo Go ไปก่อน (แจกแอปบน iPhone ต้องมีบัญชี Apple Developer)
+
 ## เริ่มใช้งาน (เว็บ + เซิร์ฟเวอร์)
 
 ต้องใช้ Node.js 22.18 ขึ้นไป
