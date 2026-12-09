@@ -17,6 +17,7 @@
  */
 import path from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import sharp from 'sharp';
 import { createWorker, PSM, type Worker } from 'tesseract.js';
 import {
@@ -38,6 +39,9 @@ const LANG_PATH = process.env.OCR_LANG_PATH || '';
 const CACHE = process.env.OCR_CACHE_DIR || path.resolve(process.cwd(), '.ocr-cache');
 const VISION_KEY = process.env.GOOGLE_VISION_API_KEY || '';
 const PROVIDER = (process.env.OCR_PROVIDER || 'auto').toLowerCase();
+/** Google bills past 1,000 pictures a month (free tier). Past this many, read with Tesseract until next month. 0 = no limit. */
+const VISION_MONTHLY_LIMIT = Number(process.env.OCR_VISION_MONTHLY_LIMIT ?? 950);
+const USAGE_FILE = path.join(process.env.DATA_DIR || path.resolve(process.cwd(), 'data'), 'vision-usage.json');
 
 export type OcrProvider = 'tesseract' | 'google';
 
@@ -181,17 +185,54 @@ export function recognize(image: Buffer, mode: 'column' | 'sparse' = 'column', l
 
 // ── 2b. Google Cloud Vision ─────────────────────────────────────────
 
+// Counted per calendar month in Bangkok time, kept on disk so restarts don't reset it.
+let usage: { month: string; count: number } | null = null;
+const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
+
+async function visionUsage(): Promise<{ month: string; count: number }> {
+  if (!usage) {
+    try {
+      usage = JSON.parse(await fs.readFile(USAGE_FILE, 'utf8')) as { month: string; count: number };
+    } catch {
+      usage = { month: thisMonth(), count: 0 };
+    }
+  }
+  if (usage.month !== thisMonth()) usage = { month: thisMonth(), count: 0 };
+  return usage;
+}
+
+async function countVision() {
+  const u = await visionUsage();
+  u.count++;
+  await fs.mkdir(path.dirname(USAGE_FILE), { recursive: true });
+  await fs.writeFile(USAGE_FILE, JSON.stringify(u)).catch(() => undefined);
+}
+
+async function visionAllowed(): Promise<boolean> {
+  if (!VISION_MONTHLY_LIMIT) return true;
+  return (await visionUsage()).count < VISION_MONTHLY_LIMIT;
+}
+
+/** For the startup log: which engine, and how much of this month's Vision quota is used. */
+export async function ocrStatus(): Promise<string> {
+  if (activeProvider() !== 'google') return 'Tesseract (ไม่มี GOOGLE_VISION_API_KEY)';
+  const u = await visionUsage();
+  return `Google Vision ${u.count}/${VISION_MONTHLY_LIMIT || 'ไม่จำกัด'} รูปเดือนนี้ เกินแล้วใช้ Tesseract`;
+}
+
 async function recognizeVision(image: Buffer): Promise<Omit<OcrResult, 'cropped' | 'scanId'>> {
   const res = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(VISION_KEY)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      requests: [{ image: { content: image.toString('base64') }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }], imageContext: { languageHints: ['th', 'en'] } }],
+      // No language hint: Vision finds the language itself, so Japanese/Korean/Vietnamese receipts read too.
+      requests: [{ image: { content: image.toString('base64') }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] }],
     }),
     signal: AbortSignal.timeout(20000),
   });
   const body = (await res.json().catch(() => ({}))) as VisionAnnotateResponse & { error?: { message?: string } };
   if (!res.ok) throw new Error(body.error?.message ?? `Vision ${res.status}`);
+  await countVision(); // Google charges for every picture it answered, readable or not
   const lines = visionToLines(body);
   writeDebug('last-ocr-vision.txt', lines);
   const confs = lines.map((l) => l.confidence).filter((c): c is number => typeof c === 'number');
@@ -199,7 +240,7 @@ async function recognizeVision(image: Buffer): Promise<Omit<OcrResult, 'cropped'
     text: lines.map((l) => l.text).join('\n'),
     lines,
     confidence: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : null,
-    langs: 'th+en',
+    langs: 'auto',
     mode: 'document',
     provider: 'google',
   };
@@ -255,7 +296,7 @@ function looksThai(text: string): boolean {
 export async function readReceipt(photo: Buffer): Promise<{ ocr: OcrResult; parsed: ParsedReceipt }> {
   const { image, cropped } = await prepare(photo);
   let result: { ocr: Omit<OcrResult, 'cropped' | 'scanId'>; parsed: ParsedReceipt } | null = null;
-  if (activeProvider() === 'google') {
+  if (activeProvider() === 'google' && (await visionAllowed())) {
     try {
       const ocr = await recognizeVision(image);
       result = { ocr, parsed: parseReceiptText(ocr.lines) };

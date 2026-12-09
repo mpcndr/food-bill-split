@@ -35,7 +35,7 @@ import {
   verifyAppleToken,
   type Identity,
 } from './accounts.ts';
-import { readReceipt, shutdownOcr } from './ocr.ts';
+import { readReceipt, ocrStatus, shutdownOcr } from './ocr.ts';
 import { learn, saveConfirmed } from './ocrStore.ts';
 import { rateToThb } from './fx.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
@@ -451,6 +451,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 const server = app.listen(PORT, () => {
   console.log(`API ready on http://localhost:${PORT}`);
+  void ocrStatus().then((s) => console.log(`OCR: ${s}`));
 });
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
