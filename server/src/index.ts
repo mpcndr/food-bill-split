@@ -198,7 +198,7 @@ app.put('/api/me', requireUser, async (req, res, next) => {
 /** Ask to join with a 6-letter invite code. Same rules as /api/bills/:id/join: nothing of the bill until approved. */
 app.post('/api/join/:code', requireUser, async (req, res, next) => {
   try {
-    const billId = await billForCode(req.params.code);
+    const billId = await billForCode(String(req.params.code));
     if (!billId) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบรหัสนี้ ลองเช็กตัวอักษรอีกที');
     await joinBill(billId, req, res);
   } catch (err) {
@@ -298,7 +298,7 @@ async function joinBill(billId: string, req: Request, res: Response) {
 
 app.post('/api/bills/:id/join', async (req, res, next) => {
   try {
-    await joinBill(req.params.id, req, res);
+    await joinBill(String(req.params.id), req, res);
   } catch (err) {
     next(err);
   }

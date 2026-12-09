@@ -67,9 +67,9 @@ export default function InviteScreen() {
       <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: 18, alignItems: 'center', gap: 6 }}>
         <T style={{ color: C.muted }}>ให้เพื่อนกด "เข้าบิลเพื่อน" แล้วใส่รหัส</T>
         {code ? (
-          <T style={{ fontSize: 38, fontWeight: '700', letterSpacing: 10 }} accessibilityLabel={`รหัส ${code.split('').join(' ')}`}>
-            {code}
-          </T>
+          <View accessible accessibilityLabel={`รหัส ${code.split('').join(' ')}`}>
+            <T style={{ fontSize: 38, fontWeight: '700', letterSpacing: 10 }}>{code}</T>
+          </View>
         ) : (
           <ActivityIndicator color={C.strong} />
         )}
