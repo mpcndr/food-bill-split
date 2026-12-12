@@ -742,3 +742,31 @@ test('review warnings follow the edits: fixing a price clears "does not add up"'
   const fixed = { ...r, items: [...r.items, { ...r.items[0], name: 'ต้มยำ', lineTotal: 120, unitPrice: 120 }] };
   assert.equal(reviewWarnings(fixed).filter((w) => w.startsWith('ผลรวมรายการ') || w.includes('ไม่ตรงกับ')).length, 0);
 });
+
+test('bill progress: steps, payer and who still owes', async () => {
+  const { billProgress, payerOf, emptyBill, newItem, newPerson } = await import('../src/index.ts');
+  const b = emptyBill();
+  b.people = [newPerson('แอน'), newPerson('บี'), newPerson('ซี')];
+  b.people[0].userId = 'u1';
+  const [a, bb, c] = b.people.map((p) => p.id);
+  assert.equal(billProgress(b, null).stage, 'items');
+  const it = newItem(b.receipts[0].id, { name: 'ข้าว', lineTotal: 300 });
+  b.items = [it];
+  assert.equal(billProgress(b, a).stage, 'split');
+  it.shares = { [a]: 1, [bb]: 1, [c]: 1 };
+  assert.equal(payerOf(b, 'u1'), a);
+  assert.equal(payerOf(b, 'nobody', 'บี'), bb);
+  let p = billProgress(b, a);
+  assert.equal(p.stage, 'send');
+  assert.deepEqual(p.owed.map((d) => [d.name, d.amount]), [['บี', 100], ['ซี', 100]]);
+  b.sentAt = new Date().toISOString();
+  b.tipBy = { [bb]: 10 };
+  b.paidAt = { [c]: new Date().toISOString() };
+  p = billProgress(b, a);
+  assert.equal(p.stage, 'collect');
+  assert.deepEqual([p.paid, p.debtors, p.owed.length], [1, 2, 1]);
+  b.paidAt[bb] = new Date().toISOString();
+  assert.equal(billProgress(b, a).stage, 'done');
+  // without a payer nobody is chased
+  assert.equal(billProgress(b, null).owed.length, 0);
+});

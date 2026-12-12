@@ -87,6 +87,8 @@ export interface Bill {
   tipBy?: Record<string, number>;
   /** คนออกเงินยืนยันว่าได้รับเงินแล้ว: personId -> ISO time. Owner only. */
   paidAt?: Record<string, string>;
+  /** When the owner first sent the amounts to the group (ส่งยอด). Owner only. */
+  sentAt?: string;
   /** Creator of the bill. Set by the server. */
   ownerId?: string;
   /** Other users in the bill room and their role. Changed by the owner only. */

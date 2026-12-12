@@ -34,6 +34,7 @@ export function validateBill(input: unknown): string[] {
       }
     });
   }
+  if (b.sentAt !== undefined && (typeof b.sentAt !== 'string' || Number.isNaN(Date.parse(b.sentAt)))) errors.push('sentAt must be an ISO time');
   if (b.paidAt !== undefined) {
     const ok = b.paidAt !== null && typeof b.paidAt === 'object' && Object.values(b.paidAt).every((v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)));
     if (!ok) errors.push('paidAt must map person ids to ISO times');

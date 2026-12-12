@@ -86,3 +86,6 @@ export const BRAND = {
   onGoogle: '#1F1F1F',
   googleBorder: '#747775',
 } as const;
+
+/** ป้ายสถานะบิล: รอเก็บเงิน (ทอง) กับเก็บครบ (เขียว) ตัวหนังสือเข้มบนพื้นอ่อน เกิน 7:1 */
+export const TAG = { collectBg: '#FFEFC7', collectInk: '#6B4300', doneBg: '#D9F2E6', doneInk: '#145C3C' } as const;

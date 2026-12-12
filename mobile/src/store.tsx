@@ -23,6 +23,8 @@ interface Persisted {
   myName: string;
   /** บัญชีที่เข้าระบบไว้ (null = ใช้แบบผูกกับเครื่อง) */
   account: Account | null;
+  /** แก๊งเพื่อนที่ตั้งชื่อเก็บไว้ ใส่ทั้งแก๊งเข้าบิลได้ทีเดียว */
+  gangs: Gang[];
   /** ใบเสร็จที่ถ่ายเก็บไว้ก่อน ยังไม่ได้เอาเข้าบิล */
   drafts: Record<string, ScanDraft>;
   /** พร้อมเพย์ของเราไว้รับเงินจากเพื่อน (เบอร์ / เลขบัตร) ใส่ใน QR ตอนส่งยอดเข้าไลน์ */
@@ -39,7 +41,13 @@ interface Persisted {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null };
+export interface Gang {
+  id: string;
+  name: string;
+  members: string[];
+}
+
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [] };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -68,6 +76,9 @@ interface Store extends Persisted {
   cheekyOk: (key: string) => boolean;
   markCheeky: (key: string) => void;
   setMyName: (name: string) => void;
+  /** add or replace a gang (same id = replace) */
+  saveGang: (gang: Gang) => void;
+  removeGang: (id: string) => void;
   /** a bill someone shared with us (after the owner approved) */
   adoptBill: (bill: Bill, permissions: BillPermissions) => void;
   /** take the server's copy of a shared bill, unless we have edits not sent yet */
@@ -275,6 +286,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setFlash,
       cheekyOk: (key) => state.companion === 'normal' && state.cheeky?.[key] !== new Date().toDateString(),
       setMyName: (myName) => setState((s) => ({ ...s, myName })),
+      saveGang: (gang) => setState((s) => ({ ...s, gangs: [...(s.gangs ?? []).filter((g) => g.id !== gang.id), gang] })),
+      removeGang: (id) => setState((s) => ({ ...s, gangs: (s.gangs ?? []).filter((g) => g.id !== id) })),
       adoptBill: (bill, permissions) => {
         version.current[bill.id] = (version.current[bill.id] ?? 0) + 1;
         setState((s) => ({ ...s, bills: { ...s.bills, [bill.id]: bill } }));

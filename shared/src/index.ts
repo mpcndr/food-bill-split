@@ -19,3 +19,4 @@ export * from './currency.ts';
 export * from './longBill.ts';
 export * from './personReceipt.ts';
 export * from './version.ts';
+export * from './progress.ts';

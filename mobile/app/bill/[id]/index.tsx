@@ -12,6 +12,8 @@ import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
 import { FEATURES } from '../../../src/features';
 import { tierFor, useCheeky, useWealth } from '../../../src/companion';
+import { progressOf } from '../../../src/collect';
+import { BillSteps } from '../../../src/components/BillSteps';
 import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
 export default function BillScreen() {
@@ -54,6 +56,7 @@ export default function BillScreen() {
   const unassigned = bill.items.filter((i) => split.items.find((s) => s.itemId === i.id && !s.ok));
   const ready = bill.people.length > 0 && bill.items.length > 0;
   const matched = split.statedTotal !== null && Math.abs(split.grandTotal - split.statedTotal) < 0.005;
+  const progress = progressOf(bill, perms, store.myName);
 
   let mood: Mood = 'idle';
   let say: string;
@@ -64,9 +67,16 @@ export default function BillScreen() {
     say = inspect
       ? `${unassigned[0].name || 'จานนี้'} ใครแอบกินแล้วไม่บอก ฮึ\nแตะเพื่อเลือกคนกินได้เลย`
       : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
+  } else if (progress.stage === 'done') {
+    mood = 'cheer';
+    say = 'เก็บครบทุกคนแล้ว เย้~ บิลนี้จบสวย';
+  } else if (progress.stage === 'collect') {
+    mood = 'collect';
+    say = progress.owed.length ? `${progress.owed.map((d) => d.name).join(', ')} ยังไม่โอนน้า
+ให้หนูไปทวงจากหน้าแรกได้` : 'ส่งยอดแล้ว รอเพื่อนโอนน้า~';
   } else if (matched) {
     mood = 'cheer';
-    say = 'ตรงเป๊ะ! พร้อมดูยอดแล้ว';
+    say = 'ตรงเป๊ะ! เหลือส่งยอดเข้าไลน์อีกขั้นเดียว';
   } else say = bill.splitMode === 'equal' ? 'หารเท่ากันง่ายสุด! แต่คนกินน้อยอาจไม่แฮปปี้นะ~' : 'หารครบแล้ว ดูยอดได้เลย~';
 
   const chargeText = bill.charges.length
@@ -87,6 +97,7 @@ export default function BillScreen() {
         }
       />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <BillSteps progress={progress} />
         {(syncError || perms?.role !== 'owner') && (
           <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>
             <T style={{ fontSize: 13, color: syncError ? C.accentInk : C.muted }}>
@@ -120,11 +131,17 @@ export default function BillScreen() {
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            {bill.people.length ? <AvatarStack names={bill.people.map((p) => p.name)} size={24} max={5} ring={C.ink} /> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Users size={14} color={ON_DARK.muted} />
-              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{bill.people.length} คน</T>
-            </View>
+            {/* who is in this bill: faces, +n past five, tap to see or change */}
+            <Pressable accessibilityRole="button" accessibilityLabel={`คนในบิล ${bill.people.map((p) => p.name).join(', ')} แตะเพื่อแก้`} onPress={() => go('people')} hitSlop={8}>
+              {bill.people.length ? (
+                <AvatarStack names={bill.people.map((p) => p.name)} size={26} max={5} ring={C.ink} />
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Users size={14} color={ON_DARK.muted} />
+                  <T style={{ color: ON_DARK.muted, fontSize: 13 }}>ยังไม่มีคน</T>
+                </View>
+              )}
+            </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <UtensilsCrossed size={14} color={ON_DARK.muted} />
               <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{bill.items.length} รายการ</T>

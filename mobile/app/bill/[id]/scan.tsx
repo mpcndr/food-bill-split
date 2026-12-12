@@ -25,7 +25,7 @@ let rowSeq = 0;
 const toRow = (it: ParsedItem): Row => ({ ...it, learned: (it as Partial<Row>).learned ?? (!!it.ocrName && it.ocrName !== it.name), ocrName: it.ocrName ?? it.name, key: `r${++rowSeq}`, priceText: it.lineTotal === null ? '' : String(it.lineTotal) });
 
 export default function ScanScreen() {
-  const { id, draft: draftParam } = useLocalSearchParams<{ id: string; draft?: string }>();
+  const { id, draft: draftParam, from } = useLocalSearchParams<{ id: string; draft?: string; from?: string }>();
   const { bill, update, perms } = useBill(id);
   const store = useStore();
   const [step, setStep] = useState<Step>('pick');
@@ -107,6 +107,13 @@ export default function ScanScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open once
   }, [draftParam]);
 
+  // started from "เลือกรูปจากคลัง" on the start sheet: open the library right away, once
+  const pickLibraryRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    if (from === 'library' && !draftParam) void pickLibraryRef.current?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
+
   if (!bill) return null;
 
   /** เก็บรูป (และผลที่อ่าน/แก้ไว้ ถ้ามี) ไว้ก่อน แล้วกลับหน้าบิล */
@@ -138,6 +145,7 @@ export default function ScanScreen() {
     setPicked({ uri: a.uri, width: a.width, height: a.height });
     setStep('crop');
   };
+  pickLibraryRef.current = pickLibrary;
 
   /** long bill: shoot the next part, it joins under what we already have */
   const nextSection = () => {

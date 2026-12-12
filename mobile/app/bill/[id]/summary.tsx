@@ -135,6 +135,8 @@ export default function SummaryScreen() {
   };
 
   const afterShare = () => {
+    // the group got the amounts: the bill moves on to collecting (owner's bill only)
+    if (perms?.role === 'owner' && !bill.sentAt) update((b) => ({ ...b, sentAt: new Date().toISOString() }));
     if (store.companion === 'normal' && canBeg(store.lastBeg, store.lastDonate)) {
       store.markBeg();
       setPhase('beg');
