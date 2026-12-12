@@ -20,11 +20,11 @@ const TABS: Record<string, { label: string; Icon: typeof House }> = {
 
 interface Props {
   state: { index: number; routes: { key: string; name: string }[] };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- react-navigation's navigate is overloaded
-  navigation: { navigate: (...args: any[]) => void };
+  /** react-navigation 8: switch tab by route key */
+  navigateToTab: (routeKey: string) => void;
 }
 
-export function TabBar({ state, navigation }: Props) {
+export function TabBar({ state, navigateToTab }: Props) {
   const insets = useSafeAreaInsets();
   const tab = (name: string) => {
     const r = state.routes.find((x) => x.name === name);
@@ -36,7 +36,7 @@ export function TabBar({ state, navigation }: Props) {
         accessibilityRole="tab"
         accessibilityState={{ selected: on }}
         accessibilityLabel={label}
-        onPress={() => navigation.navigate(name)}
+        onPress={() => navigateToTab(r.key)}
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: TAB_BAR_HEIGHT }}
       >
         <Icon size={24} color={on ? C.strong : C.muted} strokeWidth={on ? 2.4 : 2} />
