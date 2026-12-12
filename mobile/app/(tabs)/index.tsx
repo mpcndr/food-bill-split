@@ -33,6 +33,8 @@ export default function Home() {
   const level = tierFor(wealth).name;
   const owed = useOwed();
   const [react, setReact] = useState<{ say: string; mood: Mood } | null>(null);
+  /** just marked as paid: the card stays a moment with only "ยกเลิก", then leaves the list */
+  const [justPaid, setJustPaid] = useState<OwedRow | null>(null);
 
   // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ ถ้าได้ชุดใหม่ ใส่ชุดใหม่โชว์ไปพร้อมกัน
   useEffect(() => {
@@ -58,7 +60,17 @@ export default function Home() {
   };
   const markPaid = (row: OwedRow) => {
     store.updateBill(row.billId, (b) => ({ ...b, paidAt: { ...(b.paidAt ?? {}), [row.personId]: new Date().toISOString() } }));
+    setJustPaid(row);
+    setTimeout(() => setJustPaid((j) => (j === row ? null : j)), 4000);
     flashBack(`${row.name} โอนแล้ว เย้~\nเหลือเก็บอีก ${Math.max(0, owed.rows.length - 1)} คน`, 'cheer');
+  };
+  const undoPaid = (row: OwedRow) => {
+    store.updateBill(row.billId, (b) => {
+      const { [row.personId]: _gone, ...rest } = b.paidAt ?? {};
+      return { ...b, paidAt: rest };
+    });
+    setJustPaid(null);
+    setReact(null);
   };
 
   // ภาพรวมเดือนนี้ เมื่อไม่มีใครค้าง
@@ -133,10 +145,28 @@ export default function Home() {
           </View>
         )}
 
-        {owed.rows.length > 0 && (
+        {(owed.rows.length > 0 || justPaid) && (
           <View style={{ gap: 8 }}>
             <SectionTitle icon={<Wallet size={16} color={C.accentInk} />} title="ใครยังไม่โอน" right={`${owed.rows.length} รายการ`} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4, paddingRight: 8 }}>
+              {justPaid ? (
+                <View key="just-paid" style={{ width: 168, backgroundColor: C.accentSoft, borderRadius: R.lg, padding: 12, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Avatar name={justPaid.name} size={30} />
+                    <T style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                      {justPaid.name}
+                    </T>
+                  </View>
+                  <T style={{ fontSize: 20, fontWeight: '600', color: C.muted, textDecorationLine: 'line-through' }}>{fmt(justPaid.amount)} ฿</T>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Check size={14} color={C.ok} />
+                    <T style={{ color: C.ok, fontSize: 12, fontWeight: '600' }}>ได้รับแล้ว</T>
+                  </View>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`ยกเลิก ยังไม่ได้รับจาก ${justPaid.name}`} onPress={() => undoPaid(justPaid)} style={{ minHeight: 36, borderRadius: R.pill, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
+                    <T style={{ fontSize: 13 }}>ยกเลิก</T>
+                  </Pressable>
+                </View>
+              ) : null}
               {owed.rows.map((r) => (
                 <View key={`${r.billId}-${r.personId}`} style={[{ width: 168, backgroundColor: C.surface, borderRadius: R.lg, padding: 12, gap: 6 }, shadow]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
