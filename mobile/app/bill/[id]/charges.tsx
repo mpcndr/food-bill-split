@@ -119,7 +119,7 @@ export default function ChargesScreen() {
           ))}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <T style={{ fontWeight: '700' }}>รวมทั้งบิล</T>
-            <T style={{ fontWeight: '700' }}>{fmt(split.grandTotal)}</T>
+            <T style={{ fontWeight: '700' }}>{fmt(split.billTotal)}</T>
           </View>
         </View>
       </ScrollView>

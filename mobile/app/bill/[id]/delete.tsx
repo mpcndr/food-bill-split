@@ -18,7 +18,7 @@ export default function DeleteBill() {
   const [busy, setBusy] = useState(false);
   if (!bill) return null;
 
-  const total = computeSplit(bill).grandTotal;
+  const total = computeSplit(bill).billTotal;
   const allowed = !!perms?.bill.delete;
   const others = Object.keys(bill.members ?? {}).length;
   const lost: [typeof Receipt, string][] = [

@@ -41,8 +41,10 @@ export interface SplitResult {
   statedTotal: number | null;
   /** statedTotal - computedTotal when it is applied, else 0. */
   adjustment: number;
-  /** What everybody pays together. */
+  /** What everybody pays together: only what is already split. Short of billTotal while a dish has nobody on it. */
   grandTotal: number;
+  /** The whole bill: every item plus charges plus the spread gap, whether or not it is split yet. Show this as "รวมทั้งบิล". */
+  billTotal: number;
   issues: Issue[];
 }
 
@@ -199,6 +201,7 @@ export function computeSplit(bill: Bill): SplitResult {
     statedTotal: stated,
     adjustment,
     grandTotal: allocatedTotal,
+    billTotal: round2(itemsSubtotal + chargesTotal + adjustment),
     issues,
   };
 }

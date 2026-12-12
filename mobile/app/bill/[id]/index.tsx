@@ -104,8 +104,10 @@ export default function BillScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
             <View style={{ flex: 1 }}>
               <T style={{ color: ON_DARK.muted, fontSize: 13 }}>รวมทั้งบิล</T>
-              <T style={{ color: C.onStrong, fontSize: 30, fontWeight: '700' }}>{money(split.grandTotal)}</T>
-              {isForeign(bill.currency) ? <T style={{ color: ON_DARK.muted, fontSize: 13 }}>ประมาณ {fmt(toThb(split.grandTotal, bill.currency))} ฿</T> : null}
+              {/* the whole bill, even while some dishes have nobody on them yet */}
+              <T style={{ color: C.onStrong, fontSize: 30, fontWeight: '700' }}>{money(split.billTotal)}</T>
+              {isForeign(bill.currency) ? <T style={{ color: ON_DARK.muted, fontSize: 13 }}>ประมาณ {fmt(toThb(split.billTotal, bill.currency))} ฿</T> : null}
+              {Math.abs(split.billTotal - split.grandTotal) >= 0.005 ? <T style={{ color: ON_DARK.muted, fontSize: 13 }}>หารแล้ว {money(split.grandTotal)}</T> : null}
             </View>
             {matched ? (
               <View accessibilityLabel="ยอดตรงกับใบเสร็จ">

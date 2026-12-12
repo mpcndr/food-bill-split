@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Archive, Camera, Image as ImageIcon, Plus, RotateCcw, ScanLine, Trash2 } from 'lucide-react-native';
-import { addParsedReceipt, currencyInfo, mergeSections, parseNumber, parseReceiptText, receiptCheck, type ParsedItem, type ParsedReceipt, type Seam } from '@bill/shared';
+import { addParsedReceipt, currencyInfo, mergeSections, parseNumber, parseReceiptText, receiptCheck, reviewWarnings, type ParsedItem, type ParsedReceipt, type Seam } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { newDraftId, readPhoto, savePhoto } from '../../../src/drafts';
 import { ocrFeedback, ocrReceipt } from '../../../src/api';
@@ -283,7 +283,8 @@ export default function ScanScreen() {
                 )}
               </View>
             ) : null}
-            {parsed.warnings.map((w, i) => (
+            {/* redone on every edit: a fixed price makes the 'doesn't add up' warning go away */}
+            {reviewWarnings(parsed).map((w, i) => (
               <View key={`${i}-${w}`} style={{ backgroundColor: C.accentSoft, borderRadius: R.md, padding: 10 }}>
                 <T style={{ color: C.accentInk, fontSize: 13 }}>{w}</T>
               </View>

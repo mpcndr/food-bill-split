@@ -156,7 +156,7 @@ export default function Home() {
                   {b.date || 'ยังไม่ใส่วันที่'}
                 </T>
               </View>
-              <T style={{ fontWeight: '700' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.grandTotal)}` : fmt(s.grandTotal)}</T>
+              <T style={{ fontWeight: '700' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.billTotal)}` : fmt(s.billTotal)}</T>
               {canDelete ? (
                 <IconButton label={`ลบบิล ${b.title || ''}`} onPress={openDelete} size={40} bg={C.surface}>
                   <Trash2 size={18} color={C.muted} />

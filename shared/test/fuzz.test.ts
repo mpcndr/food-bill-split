@@ -92,6 +92,10 @@ test(`fuzz: ${RUNS} random bills add up to the satang`, () => {
     // 2. grand total = what was allocated + charges + spread gap
     assert.equal(cents(split.grandTotal), cents(split.allocatedItems + split.chargesTotal + split.adjustment), `${where}: grand total parts`);
 
+    // the whole bill shown on screen: equals what people pay once everything is split
+    assert.equal(cents(split.billTotal), cents(split.itemsSubtotal + split.chargesTotal + split.adjustment), `${where}: bill total`);
+    if (split.items.every((i) => i.ok)) assert.equal(cents(split.billTotal), cents(split.grandTotal), `${where}: bill total = paid when all split`);
+
     // 3. everything assigned, gap within tolerance, matching on: the bill equals the printed total
     const unassigned = split.items.some((i) => !i.ok);
     if (unassigned) seen.unassigned++;

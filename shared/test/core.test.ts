@@ -734,3 +734,11 @@ test('person receipt: lines add up to the share, tip on top, shared dishes show 
   assert.equal(r.total, Math.ceil(r.share / 10) * 10);
   assert.ok(r.no.startsWith('KT-061226-02'));
 });
+
+test('review warnings follow the edits: fixing a price clears "does not add up"', async () => {
+  const { parseReceiptText, reviewWarnings } = await import('../src/index.ts');
+  const r = parseReceiptText(['1 ข้าวผัด   60.00', '1 ต้มยำ   1?0.00', 'Subtotal 180.00', 'รวมทั้งสิ้น 180.00'].join('\n'), { force: true });
+  assert.ok(reviewWarnings(r).some((w) => w.startsWith('ผลรวมรายการที่อ่านได้')));
+  const fixed = { ...r, items: [...r.items, { ...r.items[0], name: 'ต้มยำ', lineTotal: 120, unitPrice: 120 }] };
+  assert.equal(reviewWarnings(fixed).filter((w) => w.startsWith('ผลรวมรายการ') || w.includes('ไม่ตรงกับ')).length, 0);
+});
