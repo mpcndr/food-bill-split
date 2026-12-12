@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Camera, ChevronRight, CircleCheck, Pencil, Percent, Plus, Store, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
+import { Archive, Camera, ChevronRight, Pencil, Percent, Plus, Store, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { roomsApi } from '../../../src/api';
@@ -121,8 +121,8 @@ export default function BillScreen() {
               {Math.abs(split.billTotal - split.grandTotal) >= 0.005 ? <T style={{ color: ON_DARK.muted, fontSize: 13 }}>หารแล้ว {money(split.grandTotal)}</T> : null}
             </View>
             {matched ? (
-              <View accessibilityLabel="ยอดตรงกับใบเสร็จ">
-                <CircleCheck size={40} color={C.surface} fill={C.ok} strokeWidth={2.2} />
+              <View style={{ backgroundColor: C.ok, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <T style={{ color: C.onStrong, fontSize: 12, fontWeight: '700' }}>ตรงกับใบเสร็จ</T>
               </View>
             ) : split.statedTotal !== null ? (
               <View style={{ backgroundColor: ON_DARK.line, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 4 }}>

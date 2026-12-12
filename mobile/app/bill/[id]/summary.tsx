@@ -289,9 +289,9 @@ export default function SummaryScreen() {
             <T style={{ color: C.bg, fontSize: 26, fontWeight: '600' }}>{fmt(split.grandTotal)} ฿</T>
           </View>
           {clean ? (
-            <View accessibilityLabel="ยอดตรงกับใบเสร็จ">
-              <CircleCheck size={40} color={C.surface} fill={C.ok} strokeWidth={2.2} />
-            </View>
+            <View style={{ backgroundColor: C.ok, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
+                <T style={{ color: C.onStrong, fontSize: 12, fontWeight: '700' }}>ตรงกับใบเสร็จ</T>
+              </View>
           ) : (
             <Pill label="ต้องตรวจ" tone="pink" />
           )}
