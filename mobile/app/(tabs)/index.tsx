@@ -1,22 +1,36 @@
 /**
  * แท็บบิล (หน้าแรก)
- * - การ์ดใหญ่: ถ้ามีคนยังไม่โอน โชว์ยอดรอเก็บกับวงความคืบหน้า ไม่มีก็โชว์ยอดเดือนนี้
+ * - การ์ดใหญ่ (v6): ผู้ใช้ใหม่ = กระดาษ "บิลแรกของคุณ" 3 ขั้น + ปุ่มถ่ายใบเสร็จแรก, มีคนค้าง = ยอดรอเก็บกับวงความคืบหน้า,
+ *   ไม่มีใครค้าง = ยอดเดือนนี้ + เก็บครบทุกบิลแล้ว
+ * - ทวง: ส่งข้อความหาคนนั้นคนเดียว แล้วต่อด้วยรูปทวง (QR ใส่ยอดไว้แล้ว) ถ้ามีพร้อมเพย์
  * - ใครยังไม่โอน: ทุกบิลรวมกัน ให้นังหนูทวง (ส่งข้อความหาคนนั้นคนเดียว) หรือกดว่าได้รับแล้ว
  * - บิลล่าสุด: ป้ายบอกว่าบิลถึงขั้นไหน หารอยู่ / ยังไม่ส่งยอด / รอเก็บ 1/3 / เก็บครบ
  * เริ่มบิลใหม่จากปุ่มกลางของแถบเมนู ตั้งค่าและเวอร์ชันอยู่แท็บฉัน
  */
-import { useEffect, useState, Fragment } from 'react';
-import { Pressable, ScrollView, Share, View } from 'react-native';
+import { useEffect, useRef, useState, Fragment } from 'react';
+import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Check, Coins, Receipt, ScanLine, Trash2, UtensilsCrossed, Wallet } from 'lucide-react-native';
-import { computeSplit, currencyInfo, isForeign, type BillStage } from '@bill/shared';
+import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, UtensilsCrossed, Wallet } from 'lucide-react-native';
+import { computeSplit, currencyInfo, isForeign, normalizePromptPayId, type BillStage } from '@bill/shared';
 import { sortedBills, useStore } from '../../src/store';
-import { IconButton, IconTile, SectionTitle, T, Avatar } from '../../src/components/ui';
+import { Button, IconTile, SectionTitle, T, Avatar } from '../../src/components/ui';
+import { NagCard } from '../../src/components/NagCard';
+import { MONO } from '../../src/fonts';
 import { Companion, type Mood } from '../../src/components/Companion';
-import { nextTier, splitInThb, tierFor, useWealth } from '../../src/companion';
+import { Dashed, ProgressRing, ReceiptCard } from '../../src/components/Receipt';
+import { splitInThb, tierFor, useWealth } from '../../src/companion';
 import { nagText, progressOf, useOwed, type OwedRow } from '../../src/collect';
-import { C, fmt, fmtShort, ON_DARK, R, shadow, TAG, TINTS } from '../../src/theme';
+import { C, fmt, ON_DARK, R, shadow, TAG, TINTS } from '../../src/theme';
+
+/** สามขั้นบนกระดาษ "บิลแรกของคุณ" ของผู้ใช้ใหม่ */
+const FIRST_STEPS = [
+  { title: 'ถ่ายใบเสร็จ', sub: 'หนูอ่านรายการกับราคาให้ บิลยาวถ่ายต่อเป็นช่วงได้' },
+  { title: 'แตะว่าใครกินอะไร', sub: 'ค่าบริการ VAT ส่วนลด หารตามสัดส่วนให้เอง' },
+  { title: 'ส่งยอดเข้าไลน์', sub: 'ใครยังไม่โอน หนูช่วยทวงแบบไม่ประจาน' },
+];
 
 const STAGE_TAG: Record<BillStage, { bg: string; fg: string }> = {
   items: { bg: C.soft, fg: C.muted },
@@ -35,6 +49,10 @@ export default function Home() {
   const [react, setReact] = useState<{ say: string; mood: Mood } | null>(null);
   /** just marked as paid: the card stays a moment with only "ยกเลิก", then leaves the list */
   const [justPaid, setJustPaid] = useState<OwedRow | null>(null);
+  /** the nag picture being made (drawn off screen) */
+  const [nagRow, setNagRow] = useState<OwedRow | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
+  const nagShot = useRef<any>(null);
 
   // ข้อความขอบคุณหลังโดเนท พูดครั้งเดียวแล้วลบ ถ้าได้ชุดใหม่ ใส่ชุดใหม่โชว์ไปพร้อมกัน
   useEffect(() => {
@@ -50,13 +68,40 @@ export default function Home() {
 
   if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
 
+  const startBill = (how: 'camera' | 'manual') => {
+    const b = store.createBill();
+    router.push({ pathname: '/bill/[id]', params: { id: b.id } });
+    if (how === 'camera') router.push({ pathname: '/bill/[id]/scan', params: { id: b.id } });
+    else router.push({ pathname: '/bill/[id]/people', params: { id: b.id } });
+  };
   const flashBack = (say: string, mood: Mood) => {
     setReact({ say, mood });
     setTimeout(() => setReact(null), 3500);
   };
   const nag = async (row: OwedRow) => {
     const res = await Share.share({ message: nagText(row, store.payout, store.myName) }).catch(() => null);
-    if (res && res.action !== Share.dismissedAction) flashBack(`ไปทวง${row.name}ให้แล้วน้า~\nแบบน่ารัก ๆ ไม่ประจาน`, 'collect');
+    if (!res || res.action === Share.dismissedAction) return;
+    flashBack(`ไปทวง${row.name}ให้แล้วน้า~\nแบบน่ารัก ๆ ไม่ประจาน`, 'collect');
+    // ต่อด้วยรูปทวง (QR ใส่ยอดของคนนั้น) ถ้ามีพร้อมเพย์หรือ QR ธนาคาร
+    if (!normalizePromptPayId(store.payout) && !store.payQr) return;
+    Alert.alert('ส่งรูปทวงต่อไหม', `รูปมี QR ใส่ยอด ${fmt(row.amount)} บาทไว้แล้ว ${row.name}สแกนจ่ายได้เลย`, [
+      { text: 'ไม่ต้อง', style: 'cancel' },
+      { text: 'ส่งรูป', onPress: () => void nagPicture(row) },
+    ]);
+  };
+  const nagPicture = async (row: OwedRow) => {
+    if (!(await Sharing.isAvailableAsync())) return;
+    setNagRow(row);
+    try {
+      // let the picture render for this person before taking it
+      await new Promise((r) => setTimeout(r, 150));
+      const uri = await captureRef(nagShot, { format: 'png', quality: 1, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: `ส่งรูปทวงให้ ${row.name}` });
+    } catch {
+      Alert.alert('ทำรูปไม่ได้', 'ข้อความทวงส่งไปแล้ว ลองส่งรูปใหม่อีกทีนะ');
+    } finally {
+      setNagRow(null);
+    }
   };
   const markPaid = (row: OwedRow) => {
     store.updateBill(row.billId, (b) => ({ ...b, paidAt: { ...(b.paidAt ?? {}), [row.personId]: new Date().toISOString() } }));
@@ -81,13 +126,20 @@ export default function Home() {
   });
   const monthTotal = thisMonth.reduce((a, b) => a + (b.currency && b.currency.code !== 'THB' && !(b.currency.rate > 0) ? 0 : splitInThb(b).grandTotal), 0);
   const friends = new Set(thisMonth.flatMap((b) => b.people.map((p) => p.name.trim()).filter(Boolean))).size;
-  const tier = tierFor(wealth);
-  const next = nextTier(wealth);
-  const progress = next ? Math.min(1, (wealth - tier.min) / (next.min - tier.min)) : 1;
-  const collectedShare = owed.debtors ? owed.paid / owed.debtors : 0;
 
   const owedNames = [...new Set(owed.rows.map((r) => r.name))];
-  const say = store.flash ?? (owed.rows.length ? `${owedNames.slice(0, 2).join('กับ')}${owedNames.length > 2 ? ` และอีก ${owedNames.length - 2} คน` : ''} ยังไม่โอนน้า\nให้หนูไปทวงไหม~` : bills.length ? 'วันนี้กินอะไรมา~ กดปุ่มกล้องตรงกลางได้เลย' : 'กดปุ่มกล้องตรงกลาง ถ่ายใบเสร็จแรกกัน~');
+  const allCollected = !owed.rows.length && owed.debtors > 0;
+  const say =
+    store.flash ??
+    (owed.rows.length
+      ? `${owedNames.slice(0, 2).join('กับ')}${owedNames.length > 2 ? ` และอีก ${owedNames.length - 2} คน` : ''} ยังไม่โอนน้า\nให้หนูไปทวงไหม~`
+      : !bills.length
+        ? 'ยังไม่มีบิลเลย~ ถ่ายใบเสร็จแรกให้หนูดูหน่อย'
+        : allCollected
+          ? 'ไม่มีใครค้างเลย เก่งมาก~ วันนี้ไปกินอะไรดี'
+          : 'วันนี้กินอะไรมา~ กดปุ่มกล้องตรงกลางได้เลย');
+
+  const mascot = <Companion perch level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : say} />;
 
   const tagFor = (stage: BillStage, paid: number, debtors: number) =>
     stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : 'เก็บครบ';
@@ -100,54 +152,97 @@ export default function Home() {
           <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
         </View>
 
-        {owed.rows.length ? (
-          <View style={{ backgroundColor: C.strong, borderRadius: R.xl, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ flex: 1 }}>
-              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>รอเก็บเงินอยู่</T>
-              <T style={{ color: C.onStrong, fontSize: 30, fontWeight: '700' }}>{fmt(owed.total)} ฿</T>
-              <T style={{ color: ON_DARK.muted, fontSize: 13 }}>
-                {owedNames.length} คน จาก {owed.bills} บิล
-              </T>
-            </View>
-            {/* collected so far, as a ring: paid / everyone who owed */}
-            <View accessibilityLabel={`เก็บแล้ว ${owed.paid} จาก ${owed.debtors} คน`} style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: ON_DARK.track, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${Math.round(collectedShare * 100)}%`, backgroundColor: C.coin }} />
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.strong, alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ color: C.onStrong, fontSize: 13, fontWeight: '600' }}>
-                  {owed.paid}/{owed.debtors}
-                </T>
+        {/* v6: หน้าแรกมี 3 สภาพ ผู้ใช้ใหม่ = กระดาษ "บิลแรกของคุณ", มีคนค้าง = ยอดรอเก็บ, ไม่มีใครค้าง = ยอดเดือนนี้ */}
+        {!bills.length ? (
+          <>
+            <ReceiptCard color={C.surface} style={[{ marginTop: store.companion === 'hidden' ? 0 : 30 }, shadow]} perch={mascot}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, paddingRight: store.companion === 'hidden' ? 0 : 60 }}>
+                <T style={{ fontSize: 18, fontWeight: '500' }}>บิลแรกของคุณ</T>
               </View>
-            </View>
-          </View>
-        ) : (
-          <View style={{ backgroundColor: C.strong, borderRadius: R.xl, padding: 18, gap: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+              <T style={{ fontSize: 13, fontWeight: '300', color: C.muted }}>หารแบบนี้ ไม่ต้องกดเครื่องคิดเลข</T>
+              <Dashed />
+              <View style={{ gap: 12 }}>
+                {FIRST_STEPS.map((st, i) => (
+                  <View key={st.title} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                    <T style={[MONO, { width: 24, fontSize: 15, fontWeight: '500', color: C.strong }]}>{`0${i + 1}`}</T>
+                    <View style={{ flex: 1 }}>
+                      <T style={{ fontSize: 15 }}>{st.title}</T>
+                      <T style={{ fontSize: 12, fontWeight: '300', color: C.muted }}>{st.sub}</T>
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <Dashed style={{ marginVertical: 14 }} />
+              <Button label="ถ่ายใบเสร็จแรก" icon={<Camera size={20} color={C.onStrong} />} onPress={() => startBill('camera')} style={{ minHeight: 52 }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 6 }}>
+                <T style={{ fontSize: 13, fontWeight: '300', color: C.muted }}>ไม่มีใบเสร็จก็ได้ </T>
+                <Pressable accessibilityRole="button" onPress={() => startBill('manual')} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <T style={{ fontSize: 13, color: C.accentInk, textDecorationLine: 'underline' }}>กรอกเอง</T>
+                </Pressable>
+              </View>
+            </ReceiptCard>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/join')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accentSoft, borderRadius: 20, padding: 12, paddingHorizontal: 14, minHeight: 64, opacity: pressed ? 0.85 : 1 })}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
+                <UserPlus size={20} color={C.accentInk} />
+              </View>
               <View style={{ flex: 1 }}>
-                <T style={{ color: ON_DARK.muted, fontSize: 13 }}>เดือนนี้หารไป</T>
-                <T style={{ color: C.onStrong, fontSize: 30, fontWeight: '700' }}>{fmt(monthTotal)} ฿</T>
+                <T style={{ fontSize: 15 }}>เพื่อนเป็นคนเปิดบิล?</T>
+                <T style={{ fontSize: 12, fontWeight: '300', color: C.accentInk }}>ใส่รหัส 6 ตัวที่เพื่อนส่งมา ช่วยกันใส่รายการได้</T>
               </View>
-              <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <T style={{ color: C.onStrong, fontWeight: '600' }}>{thisMonth.length} บิล</T>
-                <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{friends} คน</T>
-              </View>
-            </View>
-            <View style={{ height: 1, backgroundColor: ON_DARK.line }} />
-            <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Coins size={16} color={C.coin} />
-                <T style={{ color: C.onStrong, fontSize: 13, flex: 1 }}>นังหนู ชุด{tier.name}</T>
-                <T style={{ color: ON_DARK.muted, fontSize: 12 }}>{next ? `อีก ${fmtShort(Math.ceil((next.min - wealth) * 100) / 100)} ฿ ได้ชุด${next.name}` : 'ชุดสุดท้ายแล้ว'}</T>
-              </View>
-              <View style={{ height: 8, borderRadius: 4, backgroundColor: ON_DARK.track, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.max(4, progress * 100)}%`, height: 8, borderRadius: 4, backgroundColor: C.coin }} />
-              </View>
-            </View>
-          </View>
+              <ChevronRight size={18} color={C.accentInk} />
+            </Pressable>
+          </>
+        ) : (
+          <ReceiptCard color={C.strong} style={{ marginTop: store.companion === 'hidden' ? 0 : 30 }} perch={mascot}>
+            {owed.rows.length ? (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <View style={{ flex: 1 }}>
+                    <T style={{ color: ON_DARK.muted, fontSize: 14 }}>รอเก็บเงินอยู่</T>
+                    <T style={{ color: C.onStrong, fontSize: 34, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{fmt(owed.total)} ฿</T>
+                  </View>
+                  <ProgressRing done={owed.paid} total={owed.debtors} bg={C.strong} />
+                </View>
+                <Dashed color={ON_DARK.line} />
+                {/* รายชื่อคนค้างอยู่ในการ์ด "ใครยังไม่โอน" ข้างล่างแล้ว ตรงนี้บอกแค่จำนวน */}
+                <T style={{ color: ON_DARK.muted, fontSize: 14 }}>
+                  {owedNames.length} คน จาก {owed.bills} บิล
+                </T>
+              </>
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <T style={{ color: ON_DARK.muted, fontSize: 14 }}>เดือนนี้หารไป</T>
+                    <T style={{ color: C.onStrong, fontSize: 34, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{fmt(monthTotal)} ฿</T>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    <T style={{ color: C.onStrong, fontWeight: '500' }}>{thisMonth.length} บิล</T>
+                    <T style={{ color: ON_DARK.muted, fontSize: 13 }}>{friends} คน</T>
+                  </View>
+                </View>
+                {owed.debtors > 0 ? (
+                  <>
+                    <Dashed color={ON_DARK.line} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}>
+                        <Check size={13} color={C.onStrong} strokeWidth={3} />
+                      </View>
+                      <T style={{ color: C.onStrong, fontSize: 14, flex: 1 }}>เก็บครบทุกบิลแล้ว</T>
+                      <T style={{ color: ON_DARK.muted, fontSize: 13 }}>
+                        {owed.paid}/{owed.debtors} คน
+                      </T>
+                    </View>
+                  </>
+                ) : null}
+              </>
+            )}
+          </ReceiptCard>
         )}
 
         {(owed.rows.length > 0 || justPaid) && (
           <View style={{ gap: 8 }}>
-            <SectionTitle icon={<Wallet size={16} color={C.accentInk} />} title="ใครยังไม่โอน" right={`${owed.rows.length} รายการ`} />
+            <SectionTitle icon={<Wallet size={16} color={C.accentInk} />} title="ใครยังไม่โอน" right={`${owedNames.length} คน`} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4, paddingRight: 8 }}>
               {justPaid ? (
                 <View key="just-paid" style={{ width: 168, backgroundColor: C.accentSoft, borderRadius: R.lg, padding: 12, gap: 6 }}>
@@ -195,15 +290,7 @@ export default function Home() {
           </View>
         )}
 
-        <SectionTitle icon={<Receipt size={16} color={C.accentInk} />} title="บิลล่าสุด" right={bills.length ? `${bills.length} บิล` : undefined} />
-        {!bills.length ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/start')} style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.border, borderRadius: R.lg, padding: 20, alignItems: 'center', gap: 10 }}>
-            <IconTile size={52} tint={TINTS[0]}>
-              <ScanLine size={24} color={C.ink} />
-            </IconTile>
-            <T style={{ color: C.muted, textAlign: 'center' }}>ยังไม่มีบิล กดปุ่มกล้องตรงกลางเพื่อเริ่มบิลแรก</T>
-          </Pressable>
-        ) : null}
+        {bills.length ? <SectionTitle icon={<Receipt size={16} color={C.accentInk} />} title="บิลล่าสุด" right={`${bills.length} บิล`} /> : null}
         {bills.map((b, i) => {
           const s = computeSplit(b);
           const p = progressOf(b, store.perms[b.id], store.myName);
@@ -216,7 +303,10 @@ export default function Home() {
                 accessibilityRole="button"
                 onPress={() => router.push({ pathname: '/bill/[id]', params: { id: b.id } })}
                 onLongPress={() => (canDelete ? openDelete() : undefined)}
-                style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 12, paddingRight: 6, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12 }, shadow]}
+                accessibilityHint={canDelete ? 'กดค้างเพื่อลบบิล' : undefined}
+                accessibilityActions={canDelete ? [{ name: 'delete', label: 'ลบบิล' }] : undefined}
+                onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'delete' ? openDelete() : undefined)}
+                style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 12, paddingRight: 16, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12 }, shadow]}
               >
                 <IconTile size={48} tint={TINTS[i % TINTS.length]}>
                   <UtensilsCrossed size={22} color={C.ink} />
@@ -235,13 +325,6 @@ export default function Home() {
                   </View>
                 </View>
                 <T style={{ fontWeight: '700' }}>{isForeign(b.currency) ? `${currencyInfo(b.currency.code).symbol}${fmt(s.billTotal)}` : fmt(s.billTotal)}</T>
-                {canDelete ? (
-                  <IconButton label={`ลบบิล ${b.title || ''}`} onPress={openDelete} size={40} bg={C.surface}>
-                    <Trash2 size={18} color={C.muted} />
-                  </IconButton>
-                ) : (
-                  <View style={{ width: 40 }} />
-                )}
               </Pressable>
             </Fragment>
           );
@@ -252,7 +335,24 @@ export default function Home() {
           <T style={{ color: C.accentInk, fontSize: 13 }}>เรียกนังหนูกลับมา</T>
         </Pressable>
       ) : null}
-      <Companion bottom={16} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : 'idle'} say={react ? react.say : say} />
+
+      {/* รูปทวงที่จะส่ง วาดไว้นอกจอ */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>
+        {nagRow ? (
+          <NagCard
+            shotRef={nagShot}
+            row={nagRow}
+            where={(() => {
+              const b = store.bills[nagRow.billId];
+              return b ? [b.restaurant, b.date.split(' ')[0]].filter(Boolean).join(', ') : '';
+            })()}
+            promptpay={normalizePromptPayId(store.payout)}
+            qrImage={store.payQr}
+            qrData={store.payQrData}
+            payee={store.myName || null}
+          />
+        ) : null}
+      </View>
     </SafeAreaView>
   );
 }

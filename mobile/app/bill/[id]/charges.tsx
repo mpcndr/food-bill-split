@@ -8,13 +8,14 @@ import { notAllowed, useBill } from '../../../src/store';
 import { Button, Card, Header, IconButton, Segmented, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { C, fmt, R } from '../../../src/theme';
+import { FONT } from '../../../src/fonts';
 
 function RateBox({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.soft, borderRadius: 16, padding: 10 }}>
       <T style={{ color: C.muted, fontSize: 12 }}>{label}</T>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-        <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" accessibilityLabel={`${label} เปอร์เซ็นต์`} style={{ fontSize: 24, color: C.ink, minWidth: 50, padding: 0 }} />
+        <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" accessibilityLabel={`${label} เปอร์เซ็นต์`} style={{ fontFamily: FONT.regular, fontSize: 24, color: C.ink, minWidth: 50, padding: 0 }} />
         <T>%</T>
       </View>
     </View>
@@ -82,7 +83,7 @@ export default function ChargesScreen() {
                 onEndEditing={(e) => patch(c.id, { amount: parseNumber(e.nativeEvent.text) ?? 0 })}
                 keyboardType="decimal-pad"
                 accessibilityLabel={`จำนวนเงิน ${label(c)}`}
-                style={{ fontSize: 18, color: C.ink, textAlign: 'right', minWidth: 90, backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}
+                style={{ fontFamily: FONT.regular, fontSize: 18, color: C.ink, textAlign: 'right', minWidth: 90, backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}
               />
               {perms?.charges[c.id]?.delete && <IconButton label={`ลบ ${label(c)}`} bg={C.soft} size={40} onPress={() => update((b) => ({ ...b, charges: b.charges.filter((x) => x.id !== c.id) }))}>
                 <Trash2 size={18} color={C.accentInk} />

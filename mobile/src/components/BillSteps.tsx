@@ -1,15 +1,26 @@
 /**
  * แถบ 4 ขั้นบนหัวบิล: ใส่รายการ → แบ่งกัน → ส่งยอด → เก็บเงิน
- * ขั้นที่ทำแล้วติ๊กเขียว ขั้นที่ต้องทำต่อเป็นสีม่วง บอกให้รู้ว่าอยู่ตรงไหนของบิล
+ * v6: ขั้นที่ทำแล้วติ๊กม่วงอ่อนต่อด้วยเส้นประม่วง ขั้นที่ทำอยู่สีม่วงมีวงเรือง ขั้นต่อไปเป็นวงโปร่ง
  */
 import { Fragment } from 'react';
 import { View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import type { BillProgress } from '@bill/shared';
+import Svg, { Line } from 'react-native-svg';
 import { T } from './ui';
 import { C, R, shadow } from '../theme';
 
 const LABELS = ['ใส่รายการ', 'แบ่งกัน', 'ส่งยอด', 'เก็บเงิน'] as const;
+
+function Link({ on }: { on: boolean }) {
+  return (
+    <View style={{ flex: 1, height: 2, marginTop: 16 }}>
+      <Svg width="100%" height={2}>
+        <Line x1="0" y1="1" x2="100%" y2="1" stroke={on ? C.strong : C.line} strokeWidth={2} strokeDasharray="5 4" />
+      </Svg>
+    </View>
+  );
+}
 
 export function BillSteps({ progress }: { progress: BillProgress }) {
   const done = [progress.steps.items, progress.steps.split, progress.steps.sent, progress.steps.collected];
@@ -17,24 +28,34 @@ export function BillSteps({ progress }: { progress: BillProgress }) {
   return (
     <View
       accessibilityLabel={`ขั้นตอนบิล ${LABELS.map((l, i) => `${l}${done[i] ? ' เสร็จแล้ว' : i === now ? ' ทำอยู่' : ''}`).join(', ')}`}
-      style={[{ flexDirection: 'row', alignItems: 'flex-start', backgroundColor: C.surface, borderRadius: R.lg, paddingVertical: 12, paddingHorizontal: 8 }, shadow]}
+      style={[{ flexDirection: 'row', alignItems: 'flex-start', backgroundColor: C.surface, borderRadius: R.lg, paddingVertical: 10, paddingHorizontal: 8 }, shadow]}
     >
-      {LABELS.map((label, i) => {
-        const bg = done[i] ? C.ok : i === now ? C.strong : C.dim;
-        return (
-          <Fragment key={label}>
-            {i > 0 ? <View style={{ flex: 1, height: 3, borderRadius: 2, marginTop: 12, backgroundColor: done[i - 1] ? C.ok : C.line }} /> : null}
-            <View style={{ width: 60, alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-                {done[i] ? <Check size={15} color={C.onStrong} strokeWidth={3} /> : <T style={{ color: C.onStrong, fontSize: 13, fontWeight: '600' }}>{i + 1}</T>}
-              </View>
-              <T style={{ fontSize: 12, color: done[i] || i === now ? C.ink : C.muted, fontWeight: i === now ? '600' : '400' }} numberOfLines={1}>
-                {label}
-              </T>
+      {LABELS.map((label, i) => (
+        <Fragment key={label}>
+          {i > 0 ? <Link on={done[i - 1]} /> : null}
+          <View style={{ width: 60, alignItems: 'center', gap: 2 }}>
+            {/* วงนอกคือวงเรืองของขั้นที่ทำอยู่ ขั้นอื่นโปร่ง */}
+            <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: i === now ? C.accentSoft : 'transparent' }}>
+              {done[i] ? (
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Check size={15} color={C.accentInk} strokeWidth={3} />
+                </View>
+              ) : i === now ? (
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.strong, alignItems: 'center', justifyContent: 'center' }}>
+                  <T style={{ color: C.onStrong, fontSize: 13, fontWeight: '500' }}>{i + 1}</T>
+                </View>
+              ) : (
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                  <T style={{ color: C.muted, fontSize: 13, fontWeight: '500' }}>{i + 1}</T>
+                </View>
+              )}
             </View>
-          </Fragment>
-        );
-      })}
+            <T style={{ fontSize: 12, color: i === now ? C.accentInk : done[i] ? C.ink : C.muted, fontWeight: i === now ? '500' : '300' }} numberOfLines={1}>
+              {label}
+            </T>
+          </View>
+        </Fragment>
+      ))}
     </View>
   );
 }

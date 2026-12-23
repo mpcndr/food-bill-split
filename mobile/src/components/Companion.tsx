@@ -1,5 +1,6 @@
 /**
- * นังหนู companion: อยู่มุมขวาล่างทุกหน้า สูง 84 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
+ * นังหนู companion: อยู่มุมขวาล่าง สูง 84 px เหนือปุ่มหลัก พูดผ่านบับเบิลเล็ก ๆ
+ * - v5: หน้าแรก หน้าบิล และใบสรุปบิล ให้น้องเกาะขอบบนของการ์ดแทน (perch) หน้าละครั้ง
  * - บับเบิลหายเองใน 4 วินาที ยกเว้นตอนที่มีปุ่มให้ตอบ (ขอโดเนท)
  * - แตะน้องเพื่อเรียกบับเบิลกลับมา กดค้างเพื่อตั้งค่า "ให้น้องเงียบ" หรือ "ซ่อนน้อง"
  * - ท่าว่าง ๆ ใส่ชุดตามเงินของน้อง (ตั้งค่าใน WEALTH_TIERS, src/companion.ts) ส่วนอารมณ์อื่นใช้ภาพอารมณ์
@@ -34,6 +35,12 @@ const SIZE = 84;
 export const COMPANION_SIZE = SIZE;
 export const COMPANION_RIGHT = 12;
 export const COMPANION_BOTTOM = 96;
+/** ตัวน้องตอนเกาะขอบการ์ด (v5) */
+const PERCH = 64;
+/** เท้าน้องจมลงในขอบการ์ดกี่ px */
+const PERCH_SINK = 16;
+/** บับเบิลตอนเกาะการ์ด: กว้างคงที่ (ลูก absolute ของกล่องเล็ก ๆ ไม่งั้นจะตัดบรรทัดตามความกว้างกล่องน้อง) */
+const PERCH_BUBBLE = 214;
 
 const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   hero: require('../../assets/mascot/main.png'),
@@ -190,6 +197,7 @@ export function Companion({
   actions,
   children,
   onPress,
+  perch = false,
 }: {
   mood?: Mood;
   say?: string | null;
@@ -198,6 +206,8 @@ export function Companion({
   actions?: BubbleAction[];
   children?: ReactNode;
   onPress?: () => void;
+  /** v5: เกาะขอบบนของการ์ด (วางเป็นลูกของการ์ด เลื่อนไปกับหน้า) แทนการลอยมุมจอ */
+  perch?: boolean;
 }) {
   const store = useStore();
   const asking = !!actions?.length || !!children;
@@ -242,43 +252,61 @@ export function Companion({
   const shownMood = reaction ? reaction.mood : mood;
   const shownActions = reaction ? undefined : actions;
 
+  const bubble =
+    shownSay && open ? (
+      <View style={[styles.bubble, perch ? { bottom: PERCH * 0.2, right: PERCH * 1.25, width: PERCH_BUBBLE } : { bottom: bottom + 4, right: 16 + SIZE * 1.3 }]} accessibilityLiveRegion="polite">
+        <T style={{ fontSize: 14 }}>{shownSay}</T>
+        {reaction ? null : children}
+        {shownActions?.length ? (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+            {shownActions.map((a) => (
+              <Pressable
+                key={a.label}
+                accessibilityRole="button"
+                onPress={a.onPress}
+                style={[styles.action, { backgroundColor: a.primary ? C.strong : C.line }]}
+              >
+                <T style={{ fontSize: 14, color: a.primary ? C.onStrong : C.ink }}>{a.label}</T>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    ) : null;
+
+  const body = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${MASCOT_NAME} แตะเพื่อคุย กดค้างเพื่อตั้งค่า`}
+      onPress={tap}
+      onLongPress={settings}
+      style={perch ? undefined : [styles.anchor, { bottom }]}
+    >
+      <CompanionBody mood={shownMood} level={level} size={perch ? PERCH : SIZE} />
+    </Pressable>
+  );
+
+  if (perch) {
+    // เท้าน้องจมลงในการ์ดนิดเดียว ไม่ทับตัวเลขหรือป้ายมุมขวาบนของการ์ด
+    return (
+      <View pointerEvents="box-none" style={styles.perch}>
+        {bubble}
+        {body}
+      </View>
+    );
+  }
+
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {shownSay && open ? (
-        <View style={[styles.bubble, { bottom: bottom + 4, right: 16 + SIZE * 1.3 }]} accessibilityLiveRegion="polite">
-          <T style={{ fontSize: 14 }}>{shownSay}</T>
-          {reaction ? null : children}
-          {shownActions?.length ? (
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-              {shownActions.map((a) => (
-                <Pressable
-                  key={a.label}
-                  accessibilityRole="button"
-                  onPress={a.onPress}
-                  style={[styles.action, { backgroundColor: a.primary ? C.strong : C.line }]}
-                >
-                  <T style={{ fontSize: 14, color: a.primary ? C.onStrong : C.ink }}>{a.label}</T>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${MASCOT_NAME} แตะเพื่อคุย กดค้างเพื่อตั้งค่า`}
-        onPress={tap}
-        onLongPress={settings}
-        style={[styles.anchor, { bottom }]}
-      >
-        <CompanionBody mood={shownMood} level={level} size={SIZE} />
-      </Pressable>
+      {bubble}
+      {body}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   anchor: { position: 'absolute', right: COMPANION_RIGHT },
+  perch: { position: 'absolute', right: 6, top: -(PERCH - PERCH_SINK), zIndex: 2 },
   note: { flex: 1, backgroundColor: C.surface, borderRadius: 16, borderBottomLeftRadius: 6, paddingHorizontal: 12, paddingVertical: 10 },
   bubble: {
     position: 'absolute',

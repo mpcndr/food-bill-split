@@ -9,28 +9,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { CircleCheck, Share2, Undo2 } from 'lucide-react-native';
-import { computeSplit, formatDateTime, isForeign, personReceipt, roundUpForTip, toThb } from '@bill/shared';
-import { notAllowed, useBill } from '../../../src/store';
+import { computeSplit, formatDateTime, isForeign, payerOf, personReceipt, roundUpForTip, toThb } from '@bill/shared';
+import { notAllowed, useBill, useStore } from '../../../src/store';
 import { tierFor, useWealth } from '../../../src/companion';
 import { Button, Header, T } from '../../../src/components/ui';
-import { C, fmt, R } from '../../../src/theme';
+import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
+import { C, fmt } from '../../../src/theme';
 
-const MONO = { fontFamily: 'Courier', fontVariant: ['tabular-nums' as const] };
-
-function Line({ left, right, bold, muted, size = 14 }: { left: string; right?: string; bold?: boolean; muted?: boolean; size?: number }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
-      <T style={[MONO, { flex: 1, fontSize: size, fontWeight: bold ? '700' : '400', color: muted ? C.muted : C.ink }]}>{left}</T>
-      {right !== undefined ? <T style={[MONO, { fontSize: size, fontWeight: bold ? '700' : '400', color: muted ? C.muted : C.ink }]}>{right}</T> : null}
-    </View>
-  );
-}
-const Dash = () => <View style={{ borderBottomWidth: 1, borderStyle: 'dashed', borderColor: C.border, marginVertical: 8 }} />;
+// v5: เข้าชุดกับใบสรุปบิล คำอธิบายเป็น Kanit ตัวเลขเป็น IBM Plex Mono (เดิมทั้งบรรทัดเป็น Courier)
+const Line = ({ left, right, bold, muted, size = 14 }: { left: string; right?: string; bold?: boolean; muted?: boolean; size?: number }) => (
+  <ReceiptLine left={left} right={right} strong={bold} muted={muted} size={size} />
+);
+const Dash = () => <Dashed style={{ marginVertical: 8 }} />;
 
 export default function ReceiptScreen() {
   const { id, person } = useLocalSearchParams<{ id: string; person: string }>();
   const { bill, update, perms } = useBill(id);
   const wealth = useWealth();
+  const store = useStore();
   const [busy, setBusy] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
   const shot = useRef<any>(null);
@@ -45,7 +41,8 @@ export default function ReceiptScreen() {
 
   const tip = roundUpForTip(split, bill.tipBy ?? {}).rows.find((r) => r.personId === person) ?? null;
   const r = personReceipt(bill, split, person, tip);
-  const payer = bill.people.find((p) => p.userId && p.userId === perms?.userId);
+  const payerId = payerOf(bill, perms?.userId, store.myName);
+  const payer = bill.people.find((p) => p.id === payerId);
   const canMark = !!perms?.bill.edit;
 
   const setPaid = (paid: boolean) => {
@@ -77,8 +74,10 @@ export default function ReceiptScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title={`ใบรับเงินของ ${r.name}`} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 140, gap: 14 }}>
-        <View ref={shot} collapsable={false} style={{ backgroundColor: C.surface, borderRadius: R.md, padding: 18 }}>
-          <T style={{ textAlign: 'center', fontSize: 26, fontWeight: '700', letterSpacing: 6 }}>ขอทาน</T>
+        <View ref={shot} collapsable={false} style={{ backgroundColor: C.bg }}>
+        <TornEdge color={C.surface} top />
+        <View style={{ backgroundColor: C.surface, paddingHorizontal: 18, paddingVertical: 16 }}>
+          <T style={{ textAlign: 'center', fontSize: 24, fontWeight: '500', letterSpacing: 8 }}>ขอทาน</T>
           <T style={{ textAlign: 'center', fontSize: 15 }}>ใบรับเงิน (ส่วนของ {r.name})</T>
           <T style={{ textAlign: 'center', fontSize: 12, color: C.muted }}>ไม่ใช่ใบกำกับภาษี</T>
           <Dash />
@@ -104,6 +103,8 @@ export default function ReceiptScreen() {
           <View style={{ height: 12 }} />
           <T style={{ textAlign: 'center', fontSize: 14 }}>{r.tip > 0 ? `ขอบคุณที่ปัดเศษให้หนูน้า ${fmt(r.tip)} บาท` : 'หารด้วยแอปขอทาน'}</T>
           <T style={{ textAlign: 'center', fontSize: 12, color: C.muted }}>นังหนู, ชุด{tierFor(wealth).name}</T>
+        </View>
+        <TornEdge color={C.surface} />
         </View>
 
         {canMark ? (

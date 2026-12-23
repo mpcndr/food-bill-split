@@ -1,10 +1,16 @@
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { FONT_FILES } from '../src/fonts';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../src/store';
 import { C } from '../src/theme';
 
 export default function RootLayout() {
+  // Kanit ต้องโหลดก่อน ไม่งั้นหน้าแรกจะกระพริบจากฟอนต์ระบบ ถ้าโหลดพลาดก็เปิดแอปต่อด้วยฟอนต์ระบบ
+  const [loaded, error] = useFonts(FONT_FILES);
+  if (!loaded && !error) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
   return (
     <SafeAreaProvider>
       <StoreProvider>
@@ -22,6 +28,8 @@ export default function RootLayout() {
           <Stack.Screen name="bill/[id]/summary" />
           <Stack.Screen name="bill/[id]/scan" />
           <Stack.Screen name="bill/[id]/receipt" />
+          <Stack.Screen name="bill/[id]/done" />
+          <Stack.Screen name="bill/[id]/details" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.85, 1] }} />
           <Stack.Screen name="bill/[id]/invite" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="join" />
           <Stack.Screen name="profile" options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [0.85, 1] }} />

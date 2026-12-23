@@ -9,6 +9,7 @@ import { CURRENCIES, currencyInfo, parseNumber, type BillCurrency } from '@bill/
 import { fetchRate } from '../api';
 import { C, R } from '../theme';
 import { T } from './ui';
+import { FONT } from '../fonts';
 
 export function CurrencyField({ value, onChange, disabled }: { value: BillCurrency | null | undefined; onChange: (c: BillCurrency | null) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -67,7 +68,7 @@ export function CurrencyField({ value, onChange, disabled }: { value: BillCurren
             placeholder="ใส่อัตรา"
             placeholderTextColor={C.accentInk}
             accessibilityLabel="อัตราแลกเปลี่ยนเป็นบาท"
-            style={{ minWidth: 90, backgroundColor: value.rate ? C.soft : C.accentSoft, borderRadius: 10, paddingHorizontal: 8, minHeight: 36, color: C.ink, fontSize: 14 }}
+            style={{ fontFamily: FONT.regular, minWidth: 90, backgroundColor: value.rate ? C.soft : C.accentSoft, borderRadius: 10, paddingHorizontal: 8, minHeight: 36, color: C.ink, fontSize: 14 }}
           />
           <T style={{ fontSize: 13, color: C.muted, flex: 1 }} numberOfLines={2}>
             ฿ {value.source === 'auto' ? `อัตรากลาง ${value.rateDate}` : 'อัตราที่ใส่เอง'}
