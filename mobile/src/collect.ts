@@ -43,15 +43,15 @@ export function useOwed(): { rows: OwedRow[]; total: number; paid: number; debto
   }, [store.bills, store.perms, store.myName]);
 }
 
+/** คำทวงของนังหนู แรงขึ้นตามวันที่ค้าง (ใช้ทั้งข้อความและรูปทวง) */
+export function nagNudge(days: number): string {
+  return days >= 7 ? 'หนูรอจนชุดขอทานเริ่มขาดแล้วน้า ฮือ' : days >= 3 ? 'ขอทวงเบา ๆ ด้วยตาแป๋ว ๆ นะคะ' : 'หนูแค่มาบอกเฉย ๆ น้า~';
+}
+
 /** นังหนูทวงแบบน่ารัก ไม่ประจาน ส่งให้คนนั้นคนเดียว */
 export function nagText(row: OwedRow, payout: string, payee: string): string {
   const pp = normalizePromptPayId(payout);
-  const nudge =
-    row.days >= 7
-      ? 'หนูรอจนชุดขอทานเริ่มขาดแล้วน้า ฮือ'
-      : row.days >= 3
-        ? 'ขอทวงเบา ๆ ด้วยตาแป๋ว ๆ นะคะ'
-        : 'หนูแค่มาบอกเฉย ๆ น้า~';
+  const nudge = nagNudge(row.days);
   return [
     `${row.name} จ๋า ยอด${row.billTitle} ${fmt(row.amount)} บาท ยังค้างอยู่น้า`,
     nudge,

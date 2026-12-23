@@ -16,6 +16,7 @@ import { authApi, roomsApi, serverVersion, type Provider, type SignedIn } from '
 import { useStore } from '../src/store';
 import { Avatar, Button, T } from '../src/components/ui';
 import { BRAND, C, R } from '../src/theme';
+import { FONT } from '../src/fonts';
 
 const PROVIDER_NAME: Record<Provider, string> = { line: 'LINE', google: 'Google', apple: 'Apple' };
 
@@ -134,7 +135,7 @@ export default function ProfileScreen() {
         returnKeyType="done"
         onSubmitEditing={save}
         accessibilityLabel="ชื่อเล่น"
-        style={{ backgroundColor: C.surface, borderRadius: R.md, padding: 14, fontSize: 18, color: C.ink }}
+        style={{ fontFamily: FONT.regular, backgroundColor: C.surface, borderRadius: R.md, padding: 14, fontSize: 18, color: C.ink }}
       />
       <Button label={busy === 'save' ? 'กำลังบันทึก…' : 'บันทึก'} disabled={!clean || !!busy} onPress={save} />
 

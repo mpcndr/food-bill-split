@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, CircleCheck, Coins, ImagePlus, ReceiptText, MessageSquareText, QrCode, Share2, X } from 'lucide-react-native';
-import { computeSplit, currencyInfo, formatPromptPayId, isForeign, isThaiQr, normalizePromptPayId, roundUpForTip, toThb } from '@bill/shared';
+import { computeSplit, currencyInfo, formatPromptPayId, isForeign, isThaiQr, normalizePromptPayId, payerOf, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, T } from '../../../src/components/ui';
 import { savePayQr } from '../../../src/drafts';
@@ -18,6 +18,7 @@ import { CoinFlow, type CoinShot } from '../../../src/components/CoinFlow';
 import { canBeg, countOpen, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { useKeyboardLift } from '../../../src/keyboard';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
+import { FONT } from '../../../src/fonts';
 
 /** ทิปน้อง: แต่ละคนเลือกเอง ปัดยอดขึ้นเป็นหลักสิบ ส่วนที่เกินคือทิป */
 const TIP_STEP = 10;
@@ -144,7 +145,8 @@ export default function SummaryScreen() {
   };
 
   // คนที่ออกเงินไปก่อน = คนที่กด "นี่คือฉัน" บนเครื่องนี้ ไม่ต้องมี QR ของตัวเอง
-  const me = bill.people.find((p) => p.userId && p.userId === perms?.userId);
+  const payerId = payerOf(bill, perms?.userId, store.myName);
+  const me = bill.people.find((p) => p.id === payerId);
   const promptpay = normalizePromptPayId(store.payout);
   const payRows = split.people.filter((p) => p.personId !== me?.id && p.total > 0).map((p) => ({ id: p.personId, name: name(p.personId), amount: tipById.get(p.personId)?.pay ?? p.total }));
 
@@ -338,7 +340,7 @@ export default function SummaryScreen() {
               placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
               placeholderTextColor={C.muted}
               accessibilityLabel="พร้อมเพย์สำหรับรับเงิน"
-              style={{ backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
+              style={{ fontFamily: FONT.regular, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
             />
             {store.payout && !promptpay ? <T style={{ color: C.accentInk, fontSize: 12 }}>ใส่เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก</T> : null}
           </Card>
@@ -482,7 +484,7 @@ export default function SummaryScreen() {
                 keyboardType="decimal-pad"
                 placeholder="เช่น 99"
                 accessibilityLabel="ยอดที่อยากให้"
-                style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, fontSize: 18, color: C.ink }}
+                style={{ fontFamily: FONT.regular, backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, fontSize: 18, color: C.ink }}
               />
             )}
             <T style={{ color: C.muted, fontSize: 11 }}>

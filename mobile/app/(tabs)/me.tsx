@@ -14,6 +14,7 @@ import { Avatar, IconTile, SectionTitle, T } from '../../src/components/ui';
 import { Companion } from '../../src/components/Companion';
 import { tierFor, useWealth } from '../../src/companion';
 import { BRAND, C, R, shadow, TINTS } from '../../src/theme';
+import { FONT } from '../../src/fonts';
 
 const MODE: Record<CompanionMode, string> = { normal: 'คุยได้ตามปกติ', quiet: 'เงียบ', hidden: 'ซ่อนอยู่' };
 const PROVIDER = { line: 'LINE', google: 'Google', apple: 'Apple' } as const;
@@ -86,7 +87,7 @@ export default function Me() {
                 placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
                 placeholderTextColor={C.muted}
                 accessibilityLabel="พร้อมเพย์สำหรับรับเงิน"
-                style={{ backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
+                style={{ fontFamily: FONT.regular, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
               />
               {store.payout && !pp ? <T style={{ color: C.accentInk, fontSize: 12 }}>ใส่เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก</T> : null}
             </View>

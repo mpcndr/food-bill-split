@@ -15,6 +15,7 @@ import { CurrencyField } from '../../../src/components/CurrencyField';
 import { FEATURES } from '../../../src/features';
 import { ReceiptCropper, type Picked } from '../../../src/components/ReceiptCropper';
 import { C, fmt, R, shadow } from '../../../src/theme';
+import { FONT } from '../../../src/fonts';
 
 type Step = 'pick' | 'camera' | 'crop' | 'reading' | 'review';
 /** Each row gets a stable key so deleting one row never shifts another row's inputs. */
@@ -310,7 +311,7 @@ export default function ScanScreen() {
                       placeholderTextColor={C.accentInk}
                       onChangeText={(t) => patchItem(it.key, { name: t, learned: false }, 'name')}
                       accessibilityLabel="ชื่อรายการ"
-                      style={{ color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
+                      style={{ fontFamily: FONT.regular, color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('name') ? C.accentSoft : 'transparent' }}
                     />
                   </View>
                   <TextInput
@@ -319,7 +320,7 @@ export default function ScanScreen() {
                     keyboardType="decimal-pad"
                     onChangeText={(t) => patchItem(it.key, { priceText: t, lineTotal: parseNumber(t) }, 'lineTotal')}
                     accessibilityLabel="ราคารวม"
-                    style={{ width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
+                    style={{ fontFamily: FONT.regular, width: 90, textAlign: 'right', color: C.ink, fontSize: 15, padding: 6, borderRadius: 8, backgroundColor: u.has('lineTotal') || it.lineTotal === null ? C.accentSoft : C.soft }}
                   />
                   <IconButton label={`ลบ ${it.name || 'รายการนี้'}`} onPress={() => removeItem(it.key)} size={36} bg="transparent">
                     <Trash2 size={18} color={C.muted} />

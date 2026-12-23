@@ -4,10 +4,11 @@ import { router } from 'expo-router';
 import { Check, ChevronLeft, Minus, Plus } from 'lucide-react-native';
 import { parseNumber } from '@bill/shared';
 import { C, R, shadow, tintFor } from '../theme';
+import { FONT, withFont } from '../fonts';
 
 export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number }) {
   return (
-    <Text style={[styles.text, style]} {...rest}>
+    <Text style={withFont([styles.text, style])} {...rest}>
       {children}
     </Text>
   );
@@ -229,7 +230,7 @@ export const styles = StyleSheet.create({
   seg: { flexDirection: 'row', backgroundColor: C.line, borderRadius: R.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 40, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.surface, ...shadow },
-  input: { backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: C.ink, ...shadow },
+  input: { backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: C.ink, fontFamily: FONT.regular, ...shadow },
   inputError: { borderWidth: 2, borderColor: C.accent, backgroundColor: C.accentSoft },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: R.pill },
   stepBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
