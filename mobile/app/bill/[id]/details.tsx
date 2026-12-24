@@ -14,7 +14,7 @@ import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
 import { FEATURES } from '../../../src/features';
 import { C, shadow, TINTS } from '../../../src/theme';
-import { FONT } from '../../../src/fonts';
+import { FONT, INPUT_FONT } from '../../../src/fonts';
 
 function Row({ icon, tint, title, sub, onPress, danger }: { icon: ReactNode; tint: string; title: string; sub?: string; onPress: () => void; danger?: boolean }) {
   return (
@@ -64,7 +64,7 @@ export default function BillDetails() {
           <IconTile size={40} tint={TINTS[1]}>
             <Store size={18} color={C.ink} />
           </IconTile>
-          <TextInput value={bill.restaurant} onChangeText={(t) => update((b) => ({ ...b, restaurant: t }))} placeholder="ร้าน" placeholderTextColor={C.muted} accessibilityLabel="ร้าน" style={{ fontFamily: FONT.regular, flex: 1, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
+          <TextInput value={bill.restaurant} onChangeText={(t) => update((b) => ({ ...b, restaurant: t }))} placeholder="ร้าน" placeholderTextColor={C.muted} accessibilityLabel="ร้าน" style={{ ...INPUT_FONT, flex: 1, backgroundColor: C.soft, borderRadius: 12, padding: 10, color: C.ink }} />
         </View>
         <DateTimeField value={bill.date} onChange={(v) => update((b) => ({ ...b, date: v }))} />
         {FEATURES.foreignCurrency || isForeign(bill.currency) ? <CurrencyField value={bill.currency} onChange={(c) => update((b) => ({ ...b, currency: c }))} /> : null}

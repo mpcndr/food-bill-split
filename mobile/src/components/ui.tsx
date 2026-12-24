@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Check, ChevronLeft, Minus, Plus } from 'lucide-react-native';
 import { parseNumber } from '@bill/shared';
 import { C, R, shadow, tintFor } from '../theme';
-import { FONT, withFont } from '../fonts';
+import { FONT, withFont, INPUT_FONT } from '../fonts';
 
 export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number }) {
   return (
@@ -217,7 +217,7 @@ export function Pill({ label, tone = 'soft', check = false }: { label: string; t
 export const styles = StyleSheet.create({
   text: { color: C.ink, fontSize: 15 },
   muted: { color: C.muted, fontSize: 12 },
-  label: { color: C.muted, fontSize: 12 },
+  label: { color: C.muted, fontSize: 13 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
   title: { fontSize: 22, fontWeight: '600' },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', ...shadow },
@@ -230,7 +230,7 @@ export const styles = StyleSheet.create({
   seg: { flexDirection: 'row', backgroundColor: C.line, borderRadius: R.pill, padding: 4 },
   segItem: { flex: 1, minHeight: 40, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.surface, ...shadow },
-  input: { backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: C.ink, fontFamily: FONT.regular, ...shadow },
+  input: { backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, minHeight: 48, fontSize: 16, color: C.ink, ...INPUT_FONT, ...shadow },
   inputError: { borderWidth: 2, borderColor: C.accent, backgroundColor: C.accentSoft },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: R.pill },
   stepBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

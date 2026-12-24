@@ -29,8 +29,19 @@ export const MONO: TextStyle = { fontFamily: FONT.mono, fontVariant: ['tabular-n
 const heavy = (w: TextStyle['fontWeight']) => w === 'bold' || (typeof w === 'string' ? Number(w) >= 500 : typeof w === 'number' && w >= 500);
 const light = (w: TextStyle['fontWeight']) => (typeof w === 'string' ? Number(w) > 0 && Number(w) <= 300 : typeof w === 'number' && w <= 300);
 
+/**
+ * Kanit สูงกว่าฟอนต์ระบบมาก (ascent 1.10 + descent 0.40 = บรรทัด 1.5 เท่าของขนาด) ข้อความ ป้าย และ placeholder
+ * เลยดูห่างกันเกิน ตั้งบรรทัดเป็น 1.4 เท่า: ยังเหลือที่ให้สระบนกับวรรณยุกต์ซ้อนกัน (สูงสุดราว 1.05) และสระล่าง (0.26)
+ */
+const LINE = 1.4;
+
+/** ใส่ในสไตล์ของ TextInput ทุกตัว: Kanit + ไม่เผื่อช่องว่างบนล่างเพิ่ม (Android) และตัวหนังสืออยู่กลางช่อง */
+export const INPUT_FONT: TextStyle = { fontFamily: FONT.regular, includeFontPadding: false, textAlignVertical: 'center' };
+
 export function withFont(style: StyleProp<TextStyle>): TextStyle {
-  const { fontWeight, ...s } = StyleSheet.flatten(style) ?? {};
+  const { fontWeight, ...flat } = StyleSheet.flatten(style) ?? {};
+  const lineHeight = flat.lineHeight ?? (typeof flat.fontSize === 'number' ? Math.round(flat.fontSize * LINE) : undefined);
+  const s: TextStyle = { includeFontPadding: false, ...flat, ...(lineHeight !== undefined ? { lineHeight } : {}) };
   if (s.fontFamily === FONT.mono || s.fontFamily === FONT.monoMedium) {
     return { ...s, fontFamily: heavy(fontWeight) ? FONT.monoMedium : FONT.mono };
   }

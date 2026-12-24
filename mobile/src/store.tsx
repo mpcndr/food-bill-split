@@ -37,6 +37,30 @@ interface Persisted {
   onboarded: boolean;
   /** ดูวิธีใช้ (tutorial) จบหรือกดข้ามแล้ว */
   tutorialSeen: boolean;
+  /** สวิตช์นังหนูในแท็บฉัน (V7MeMascot) show/talk เก็บไว้ที่นี่ แล้วสรุปเป็น companion ให้ส่วนอื่นของแอปใช้ */
+  mascot: MascotSettings;
+  /** บิลที่ขึ้นแผ่นให้ดาว/ทิปตอนจบไปแล้ว (bill id -> ดาว, 0 = กดไว้คราวหน้าจนปิดไป) ขึ้นครั้งเดียวต่อบิล */
+  rated: Record<string, number>;
+}
+
+export interface MascotSettings {
+  /** โชว์นังหนูในแอป */
+  show: boolean;
+  /** ให้นังหนูพูดเอง */
+  talk: boolean;
+  /** ท่ากวน ๆ วันละครั้ง */
+  cheeky: boolean;
+  /** แผ่นให้ดาวและทิปตอนจบบิล */
+  tip: boolean;
+  /** ข้อความทวงใช้คำของนังหนู */
+  nag: boolean;
+}
+export type MascotKey = keyof MascotSettings;
+const MASCOT_ON: MascotSettings = { show: true, talk: true, cheeky: true, tip: true, nag: true };
+
+/** โหมดเดิม (ปกติ / เงียบ / ซ่อน) จากสวิตช์ */
+function modeOf(m: MascotSettings): CompanionMode {
+  return !m.show ? 'hidden' : m.talk ? 'normal' : 'quiet';
 }
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
@@ -47,7 +71,7 @@ export interface Gang {
   members: string[];
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [] };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {} };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -63,6 +87,10 @@ interface Store extends Persisted {
   addWealth: (amount: number) => void;
   markBeg: () => void;
   setCompanion: (mode: CompanionMode) => void;
+  /** เปิด/ปิดสวิตช์นังหนูหนึ่งตัว */
+  setMascot: (key: MascotKey, on: boolean) => void;
+  /** แผ่นจบบิลขึ้นแล้ว: stars 1-5 หรือ 0 = ข้าม */
+  markRated: (billId: string, stars: number) => void;
   setPayout: (id: string) => void;
   setPayQr: (uri: string | null, data?: string | null) => void;
   saveDraft: (d: ScanDraft) => void;
@@ -160,7 +188,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
-        if (raw) setState({ ...initial, ...(JSON.parse(raw) as Partial<Persisted>) });
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Partial<Persisted>;
+        // before the switches: take show/talk from the old mode
+        const mascot = saved.mascot ?? { ...MASCOT_ON, show: saved.companion !== 'hidden', talk: saved.companion !== 'quiet' };
+        setState({ ...initial, ...saved, mascot: { ...MASCOT_ON, ...mascot }, companion: modeOf({ ...MASCOT_ON, ...mascot }) });
       })
       .catch(() => undefined)
       .finally(() => {
@@ -265,7 +297,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteBill,
       addWealth: (amount) => setState((s) => ({ ...s, wealth: s.wealth + amount, lastDonate: Date.now() })),
       markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
-      setCompanion: (companion) => setState((s) => ({ ...s, companion })),
+      setCompanion: (companion) =>
+        setState((s) => {
+          const mascot = { ...s.mascot, show: companion !== 'hidden', talk: companion === 'hidden' ? s.mascot.talk : companion === 'normal' };
+          return { ...s, mascot, companion: modeOf(mascot) };
+        }),
+      setMascot: (key, on) =>
+        setState((s) => {
+          const mascot = { ...s.mascot, [key]: on };
+          return { ...s, mascot, companion: modeOf(mascot) };
+        }),
+      markRated: (billId, stars) => setState((s) => ({ ...s, rated: { ...s.rated, [billId]: stars } })),
       setPayout: (payout) => setState((s) => ({ ...s, payout })),
       setPayQr: (payQr, data = null) =>
         setState((s) => {
@@ -284,7 +326,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       flash,
       flashMood,
       setFlash,
-      cheekyOk: (key) => state.companion === 'normal' && state.cheeky?.[key] !== new Date().toDateString(),
+      cheekyOk: (key) => state.companion === 'normal' && state.mascot.cheeky && state.cheeky?.[key] !== new Date().toDateString(),
       setMyName: (myName) => setState((s) => ({ ...s, myName })),
       saveGang: (gang) => setState((s) => ({ ...s, gangs: [...(s.gangs ?? []).filter((g) => g.id !== gang.id), gang] })),
       removeGang: (id) => setState((s) => ({ ...s, gangs: (s.gangs ?? []).filter((g) => g.id !== id) })),

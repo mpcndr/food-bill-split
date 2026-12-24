@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Image, Keyboard, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { captureRef } from 'react-native-view-shot';
-import { scanFromURLAsync } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,14 +9,14 @@ import { Check, CircleCheck, Coins, ImagePlus, ReceiptText, MessageSquareText, Q
 import { computeSplit, currencyInfo, formatPromptPayId, isForeign, isThaiQr, normalizePromptPayId, payerOf, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, T } from '../../../src/components/ui';
-import { savePayQr } from '../../../src/drafts';
+import { pickBankQr as pickQr } from '../../../src/payQr';
 import { Companion, COMPANION_BOTTOM, type BubbleAction, type Mood } from '../../../src/components/Companion';
 import { PayCard } from '../../../src/components/PayCard';
 import { CoinFlow, type CoinShot } from '../../../src/components/CoinFlow';
 import { canBeg, countOpen, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { useKeyboardLift } from '../../../src/keyboard';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
-import { FONT } from '../../../src/fonts';
+import { FONT, INPUT_FONT } from '../../../src/fonts';
 
 /** ทิปน้อง: แต่ละคนเลือกเอง ปัดยอดขึ้นเป็นหลักสิบ ส่วนที่เกินคือทิป */
 const TIP_STEP = 10;
@@ -190,24 +188,7 @@ export default function SummaryScreen() {
   };
 
   /** The payee's own QR, saved from their bank app. */
-  const pickBankQr = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, base64: true });
-    const a = res.canceled ? null : res.assets?.[0];
-    if (!a?.base64) return;
-    const uri = savePayQr(a.base64);
-    // read the QR in the picture, so the picture we send has a clean QR (and amounts, for a Thai QR)
-    let data: string | null = null;
-    try {
-      const found = await scanFromURLAsync(uri, ['qr']);
-      data = found[0]?.data ?? null;
-    } catch {
-      data = null;
-    }
-    store.setPayQr(uri, data);
-    if (!data) Alert.alert('หา QR ในรูปไม่เจอ', 'หนูจะส่งรูปนี้ไปทั้งรูปแทน ถ้าอยากได้ QR คม ๆ ลองใช้รูปที่เห็น QR ชัด ไม่โดนตัด');
-  };
+  const pickBankQr = () => pickQr(store.setPayQr);
 
   const confirmDonate = () => {
     Keyboard.dismiss();
@@ -340,7 +321,7 @@ export default function SummaryScreen() {
               placeholder="เบอร์มือถือ หรือเลขบัตรประชาชน"
               placeholderTextColor={C.muted}
               accessibilityLabel="พร้อมเพย์สำหรับรับเงิน"
-              style={{ fontFamily: FONT.regular, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
+              style={{ ...INPUT_FONT, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16, color: C.ink }}
             />
             {store.payout && !promptpay ? <T style={{ color: C.accentInk, fontSize: 12 }}>ใส่เบอร์ 10 หลัก หรือเลขบัตร 13 หลัก</T> : null}
           </Card>
@@ -484,7 +465,7 @@ export default function SummaryScreen() {
                 keyboardType="decimal-pad"
                 placeholder="เช่น 99"
                 accessibilityLabel="ยอดที่อยากให้"
-                style={{ fontFamily: FONT.regular, backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, fontSize: 18, color: C.ink }}
+                style={{ ...INPUT_FONT, backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, fontSize: 18, color: C.ink }}
               />
             )}
             <T style={{ color: C.muted, fontSize: 11 }}>

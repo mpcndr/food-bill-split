@@ -28,6 +28,7 @@ export function NagCard({
   qrImage,
   qrData,
   payee,
+  cute = true,
 }: {
   shotRef: Ref<ViewHandle>;
   row: OwedRow;
@@ -37,6 +38,8 @@ export function NagCard({
   qrImage?: string | null;
   qrData?: string | null;
   payee: string | null;
+  /** สวิตช์ "นังหนูช่วยทวง": ปิด = ไม่มีนังหนูและคำของนังหนูในรูป */
+  cute?: boolean;
 }) {
   const mood = row.days >= 7 ? 'cry' : row.days >= 3 ? 'beg' : 'shy';
   const thai = !!qrData && isThaiQr(qrData);
@@ -51,7 +54,7 @@ export function NagCard({
     <View ref={shotRef} collapsable={false} style={{ width: WIDTH, backgroundColor: C.accentSoft, padding: 20 }}>
       {/* หัวม่วง ขอบล่างฉีก */}
       <View style={{ backgroundColor: C.strong, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14, minHeight: 128 }}>
-        <View style={{ paddingRight: 110 }}>
+        <View style={{ paddingRight: cute ? 110 : 0 }}>
           <T style={{ color: ON_DARK.muted, fontSize: 12, letterSpacing: 6 }}>ขอทาน</T>
           <T style={{ color: C.onStrong, fontSize: 22, fontWeight: '500' }} numberOfLines={2}>
             {row.billTitle}
@@ -61,7 +64,7 @@ export function NagCard({
             <T style={{ color: C.onStrong, fontSize: 13, fontWeight: '500' }}>{row.days ? `ค้าง ${row.days} วัน` : 'ส่งยอดวันนี้'}</T>
           </View>
         </View>
-        <Image source={mascotSource(mood)} resizeMode="contain" style={{ position: 'absolute', right: 10, bottom: -4, width: 112, height: 100 }} />
+        {cute ? <Image source={mascotSource(mood)} resizeMode="contain" style={{ position: 'absolute', right: 10, bottom: -4, width: 112, height: 100 }} /> : null}
       </View>
       <View style={{ backgroundColor: C.surface }}>
         <TornEdge color={C.strong} />
@@ -93,7 +96,7 @@ export function NagCard({
           <T style={[MONO, { fontSize: 28, fontWeight: '500' }]}>{fmt(row.amount)} ฿</T>
         </View>
         <Dashed style={{ marginTop: 12, marginBottom: 10 }} />
-        <T style={{ fontSize: 14, fontWeight: '500' }}>{nagNudge(row.days)}</T>
+        {cute ? <T style={{ fontSize: 14, fontWeight: '500' }}>{nagNudge(row.days)}</T> : null}
         <T style={{ fontSize: 12, fontWeight: '300', color: C.muted }}>{payLine}</T>
       </View>
       <TornEdge color={C.surface} />
