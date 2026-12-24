@@ -11,6 +11,7 @@ import { captureRef } from 'react-native-view-shot';
 import { CircleCheck, Share2, Undo2 } from 'lucide-react-native';
 import { computeSplit, formatDateTime, isForeign, payerOf, personReceipt, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
+import { RateWhenPaid } from '../../../src/components/RateWhenPaid';
 import { tierFor, useWealth } from '../../../src/companion';
 import { Button, Header, T } from '../../../src/components/ui';
 import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
@@ -122,6 +123,7 @@ export default function ReceiptScreen() {
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24 }}>
         <Button kind={canMark && !r.paidAt ? 'secondary' : 'primary'} label={busy ? 'กำลังทำรูป…' : 'ส่งใบรับเงิน'} icon={<Share2 size={20} color={canMark && !r.paidAt ? C.ink : C.onStrong} />} disabled={busy} onPress={share} />
       </View>
+      <RateWhenPaid billId={bill.id} />
     </SafeAreaView>
   );
 }

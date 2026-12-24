@@ -14,6 +14,8 @@ import { Avatar, T } from './ui';
 export interface PayRow {
   name: string;
   amount: number;
+  /** คนออกเงิน: อยู่ในรายชื่อด้วย แต่ไม่ต้องโอน */
+  payer?: boolean;
 }
 
 const NUM = { fontVariant: ['tabular-nums' as const] };
@@ -60,6 +62,20 @@ function AmountRow({ row }: { row: PayRow }) {
   );
 }
 
+/** แถวชื่อในรูปกลุ่ม: บางกว่าแบบคนเดียว คนเยอะรูปจะได้ไม่ยาวเกิน */
+function GroupRow({ row }: { row: PayRow }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tintFor(row.name), borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}>
+      <Avatar name={row.name} size={24} on />
+      <T style={{ fontWeight: '500', flex: 1 }} numberOfLines={1}>
+        {row.name}
+      </T>
+      {row.payer ? <T style={{ fontSize: 12 }}>คนออกเงิน</T> : null}
+      <T style={[{ fontSize: 17, fontWeight: '500' }, NUM]}>{fmt(row.amount)} ฿</T>
+    </View>
+  );
+}
+
 function PayeeLine({ promptpay, payee }: { promptpay: string | null; payee: string | null }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -76,15 +92,15 @@ function Caption({ children }: { children: string }) {
 }
 
 /**
- * rows with one person: that person's picture (QR with their amount, or the bank QR plus their amount).
- * more people: one QR for the whole group, no amount in it. The amounts go out as a separate text message,
- * so nobody has to pick the right QR out of many (a bank app reading a saved picture takes only one).
+ * single: that person's picture (QR with their amount, or the bank QR plus their amount).
+ * otherwise the whole group: everybody's amount and one QR without an amount, all in one picture, so it is sent once.
+ * One QR only: a bank app reading a saved picture takes only one. No payment channel yet = amounts without a QR.
  */
-export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, payee, rows, total }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; qrData?: string | null; payee: string | null; rows: PayRow[]; total: number }) {
+export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, payee, rows, single, total, note }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; qrData?: string | null; payee: string | null; rows: PayRow[]; single: boolean; total: number; note?: string }) {
   // bank QR read from the picture: drawn again so it is sharp; a Thai QR can carry each person's amount
   const thai = !!qrData && isThaiQr(qrData);
   const bankFor = (amount: number | null) => (qrData ? (thai ? setQrAmount(qrData, amount) : qrData) : null);
-  const personal = rows.length === 1 ? rows[0] : null;
+  const personal = single ? rows[0] : null;
   return (
     <View ref={shotRef} collapsable={false} style={{ width: WIDTH, backgroundColor: C.accentSoft, padding: 12 }}>
       <View style={{ backgroundColor: C.surface, borderRadius: R.xl, overflow: 'hidden' }}>
@@ -103,7 +119,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
           <Image source={MASCOT} resizeMode="contain" style={{ width: 104, height: 90, marginBottom: -14 }} />
         </View>
 
-        {/* QR: กลุ่มได้ QR อันเดียว (ยอดอยู่ในข้อความที่ส่งแยก) ส่งรายคนได้ QR ที่ใส่ยอดของคนนั้น */}
+        {/* QR: กลุ่มได้ QR อันเดียว (ยอดของทุกคนอยู่เหนือ QR) ส่งรายคนได้ QR ที่ใส่ยอดของคนนั้น */}
         <View style={{ padding: 16, gap: 12, alignItems: 'center' }}>
           {personal ? (
             qrData ? (
@@ -124,8 +140,18 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
                 <PersonQr row={personal} payload={promptPayPayload(promptpay, personal.amount)} />
                 <Caption>QR ใส่ยอดไว้แล้ว เปิดแอปธนาคาร สแกน กดจ่ายได้เลย</Caption>
               </>
-            ) : null
-          ) : qrData || qrImage || promptpay ? (
+            ) : (
+              <AmountRow row={personal} />
+            )
+          ) : (
+            <View style={{ alignSelf: 'stretch', gap: 6 }}>
+              {rows.map((r, i) => (
+                <GroupRow key={`${i}-${r.name}`} row={r} />
+              ))}
+              {note ? <Caption>{note}</Caption> : null}
+            </View>
+          )}
+          {!personal && (qrData || qrImage || promptpay) ? (
             <>
               <PayeeLine promptpay={qrData || qrImage ? null : promptpay} payee={payee} />
               <QrPlate>
@@ -137,7 +163,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
                   <QRCode value={promptPayPayload(promptpay!) ?? ''} size={220} color={C.ink} backgroundColor={C.surface} />
                 )}
               </QrPlate>
-              <Caption>สแกนแล้วใส่ยอดของตัวเอง ดูยอดในข้อความด้านบน</Caption>
+              <Caption>สแกนแล้วใส่ยอดของตัวเองตามรายชื่อด้านบน</Caption>
             </>
           ) : null}
         </View>

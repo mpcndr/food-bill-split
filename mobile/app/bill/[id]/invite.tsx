@@ -75,7 +75,7 @@ export default function InviteScreen() {
         )}
       </View>
       <Button label="ส่งรหัสให้เพื่อน" icon={<Share2 size={20} />} disabled={!code} onPress={() => void share()} />
-      {error ? <T style={{ color: C.accentInk }}>{error}</T> : null}
+      {error ? <T style={{ color: C.danger }}>{error}</T> : null}
 
       {pending.length ? (
         <>

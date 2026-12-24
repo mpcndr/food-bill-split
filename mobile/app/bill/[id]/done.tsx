@@ -3,7 +3,7 @@
  * เก็บครบแล้วประทับตรา "จ่ายครบ" แตะชื่อเพื่อไปใบรับเงินของคนนั้น ส่งทั้งใบเป็นรูปเข้าไลน์ได้
  * ยอดรายคนรวมกันได้รวมทั้งสิ้นพอดี ทิปนังหนูแยกไว้ท้ายใบ ไม่ปนกับค่าอาหาร
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,7 +17,7 @@ import { progressOf } from '../../../src/collect';
 import { tierFor, useWealth } from '../../../src/companion';
 import { Avatar, Button, Header, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
-import { TipSheet } from '../../../src/components/TipSheet';
+import { RateWhenPaid } from '../../../src/components/RateWhenPaid';
 import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
 import { MONO } from '../../../src/fonts';
 import { C, fmt } from '../../../src/theme';
@@ -41,15 +41,6 @@ export default function DoneScreen() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
   const shot = useRef<any>(null);
   const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
-  // แผ่นให้ดาว/ทิป (V7TipDone): ขึ้นครั้งเดียวต่อบิล ตอนเก็บครบ ถ้าสวิตช์นังหนูเปิดอยู่
-  const [tipOpen, setTipOpen] = useState(false);
-  const fullyPaid = !!bill && progressOf(bill, perms, store.myName).stage === 'done';
-  const wantsTip = fullyPaid && store.mascot.show && store.mascot.tip && store.rated?.[id] === undefined;
-  useEffect(() => {
-    if (!wantsTip) return;
-    const t = setTimeout(() => setTipOpen(true), 700);
-    return () => clearTimeout(t);
-  }, [wantsTip]);
   if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
   if (!bill || !split) return <MissingBill id={id} />;
 
@@ -83,7 +74,7 @@ export default function DoneScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title={done ? 'เก็บครบแล้ว' : 'ใบสรุปบิล'} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64, paddingBottom: 140, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 54, paddingBottom: 140, gap: 12 }}>
         <View>
           <View ref={shot} collapsable={false} style={{ backgroundColor: C.bg }}>
             <TornEdge color={C.surface} top />
@@ -160,7 +151,7 @@ export default function DoneScreen() {
         </View>
         <T style={{ textAlign: 'center', fontSize: 13, color: C.muted, fontWeight: '300' }}>แตะชื่อเพื่อดูใบรับเงินของแต่ละคน</T>
       </ScrollView>
-      <TipSheet billId={bill.id} headline={`${bill.title || bill.restaurant || 'บิลนี้'} เก็บครบแล้ว`} visible={tipOpen} onClose={() => setTipOpen(false)} />
+      <RateWhenPaid billId={bill.id} />
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24 }}>
         <Button label={busy ? 'กำลังทำรูป…' : 'ส่งใบสรุปเข้าไลน์'} icon={<Share2 size={20} color={C.onStrong} />} disabled={busy} onPress={share} />
       </View>

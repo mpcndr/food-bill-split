@@ -91,15 +91,15 @@ export default function JoinScreen() {
             <TextInput
               value={clean}
               onChangeText={setCode}
-              placeholder="เช่น K7QX2M"
+              placeholder="K7QX2M"
               placeholderTextColor={C.muted}
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={6}
               accessibilityLabel="รหัสเข้าบิล"
-              style={{ ...INPUT_FONT, backgroundColor: C.surface, borderRadius: R.md, padding: 16, fontSize: 28, letterSpacing: 8, textAlign: 'center', color: C.ink, fontWeight: '700' }}
+              style={{ ...INPUT_FONT, fontFamily: FONT.monoMedium, backgroundColor: C.surface, borderRadius: R.md, padding: 16, fontSize: 28, textAlign: 'center', color: C.ink }}
             />
-            {error ? <T style={{ color: C.accentInk }}>{error}</T> : null}
+            {error ? <T style={{ color: C.danger }}>{error}</T> : null}
             <Button label={busy ? 'กำลังส่ง…' : 'ขอเข้าบิล'} disabled={clean.length !== 6 || busy} onPress={() => void send()} />
           </>
         )}

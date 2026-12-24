@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { API_CODE, emptyBill, formatDateTime, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
+import { API_CODE, emptyBill, formatDateTime, newPerson, normalizePromptPayId, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
 import { ApiError, authApi, billsApi, type Account, type SignedIn } from './api';
 import { removePhoto, type ScanDraft } from './drafts';
 
@@ -33,6 +33,8 @@ interface Persisted {
   payQr: string | null;
   /** ข้อความใน QR ธนาคารที่อ่านได้จากรูป (null = อ่านไม่ได้ ส่งรูปเดิม) */
   payQrData: string | null;
+  /** ช่องทางที่เลือกใช้รับเงิน (null = ยังไม่เคยเลือก: มีรูป QR ใช้รูป ไม่มีใช้พร้อมเพย์) ใช้ผ่าน usePayChannel */
+  payVia: PayVia | null;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
   onboarded: boolean;
   /** ดูวิธีใช้ (tutorial) จบหรือกดข้ามแล้ว */
@@ -67,13 +69,15 @@ function modeOf(m: MascotSettings): CompanionMode {
 
 export type CompanionMode = 'normal' | 'quiet' | 'hidden';
 
+export type PayVia = 'promptpay' | 'qr';
+
 export interface Gang {
   id: string;
   name: string;
   members: string[];
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '' };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', payVia: null };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -87,7 +91,6 @@ interface Store extends Persisted {
   /** Asks the server; removes the bill only when the server allows it. */
   deleteBill: (id: string) => Promise<boolean>;
   addWealth: (amount: number) => void;
-  markBeg: () => void;
   setCompanion: (mode: CompanionMode) => void;
   /** เปิด/ปิดสวิตช์นังหนูหนึ่งตัว */
   setMascot: (key: MascotKey, on: boolean) => void;
@@ -97,6 +100,7 @@ interface Store extends Persisted {
   markNagAsked: () => void;
   setPayout: (id: string) => void;
   setPayQr: (uri: string | null, data?: string | null) => void;
+  setPayVia: (via: PayVia) => void;
   saveDraft: (d: ScanDraft) => void;
   removeDraft: (id: string) => void;
   /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
@@ -143,6 +147,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const billsRef = useRef<Record<string, Bill>>({});
   billsRef.current = state.bills;
+  const myNameRef = useRef('');
+  myNameRef.current = state.myName;
   /** Local edit counter per bill: a server reply only replaces the bill if nothing changed since it was sent. */
   const version = useRef<Record<string, number>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -242,7 +248,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   const createBill = useCallback(() => {
-    const b: Bill = { ...emptyBill(), people: [], title: '', date: formatDateTime(new Date()) };
+    // เราอยู่ในบิลของเราเสมอ ไม่ต้องเพิ่มชื่อตัวเอง (เอาออกได้ที่ "ใครมาบ้าง")
+    const me = myNameRef.current.trim();
+    const b: Bill = { ...emptyBill(), people: me ? [newPerson(me)] : [], title: '', date: formatDateTime(new Date()) };
     setState((s) => ({ ...s, bills: { ...s.bills, [b.id]: b } }));
     billsRef.current = { ...billsRef.current, [b.id]: b };
     scheduleSync(b.id, 0);
@@ -324,7 +332,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateBill,
       deleteBill,
       addWealth: (amount) => setState((s) => ({ ...s, wealth: s.wealth + amount, lastDonate: Date.now() })),
-      markBeg: () => setState((s) => ({ ...s, lastBeg: Date.now() })),
       setCompanion: (companion) =>
         setState((s) => {
           const mascot = { ...s.mascot, show: companion !== 'hidden', talk: companion === 'hidden' ? s.mascot.talk : companion === 'normal' };
@@ -343,6 +350,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (s.payQr && s.payQr !== payQr) removePhoto(s.payQr);
           return { ...s, payQr, payQrData: payQr ? data : null };
         }),
+      setPayVia: (payVia) => setState((s) => ({ ...s, payVia })),
       saveDraft: (d) => setState((s) => ({ ...s, drafts: { ...s.drafts, [d.id]: d } })),
       removeDraft: (id) =>
         setState((s) => {
@@ -390,6 +398,14 @@ export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('useStore must be used inside <StoreProvider>');
   return s;
+}
+
+/** ช่องทางรับเงินที่ใช้จริงตอนนี้: ตามที่เลือกไว้ ถ้าช่องที่เลือกยังไม่ได้ใส่ข้อมูล ใช้อีกช่องที่มี */
+export function usePayChannel(): { kind: PayVia | null; promptpay: string | null; qrImage: string | null; qrData: string | null } {
+  const { payout, payQr, payQrData, payVia } = useStore();
+  const promptpay = normalizePromptPayId(payout);
+  const kind: PayVia | null = payQr && (payVia !== 'promptpay' || !promptpay) ? 'qr' : promptpay ? 'promptpay' : null;
+  return { kind, promptpay: kind === 'promptpay' ? promptpay : null, qrImage: kind === 'qr' ? payQr : null, qrData: kind === 'qr' ? payQrData : null };
 }
 
 /** The bill with this id and an updater bound to it. */

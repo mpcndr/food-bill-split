@@ -55,13 +55,6 @@ export const GIFT_REACTIONS: { min: number; say: string }[] = [
 
 // ─── โดเนท ───────────────────────────────────────────────────────────────────
 
-export const DONATE_AMOUNTS = [1, 5, 10, 25, 50] as const;
-/** ยอดที่เลือกไว้ให้ก่อน น้องขอไม่เกิน 10 บาท */
-export const DONATE_DEFAULT = 10;
-/** ไม่ขอถี่กว่า 10 นาทีครั้ง */
-export const BEG_GAP_MS = 10 * 60 * 1000;
-/** โดเนทแล้วเว้น 30 วัน */
-export const DONATE_REST_MS = 30 * 24 * 60 * 60 * 1000;
 export const DONATE_PROMPTPAY = process.env.EXPO_PUBLIC_DONATE_PROMPTPAY ?? '';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -78,10 +71,6 @@ export const levelFor = tierFor;
 
 export function nextTier(wealth: number): WealthTier | null {
   return WEALTH_TIERS.find((l) => l.min > wealth) ?? null;
-}
-
-export function canBeg(lastBeg: number, lastDonate = 0, now = Date.now()): boolean {
-  return now - lastBeg >= BEG_GAP_MS && now - lastDonate >= DONATE_REST_MS;
 }
 
 const baht = (n: number) => (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '');

@@ -153,14 +153,14 @@ export function SectionTitle({ icon, title, right }: { icon?: ReactNode; title: 
 export function Field({ label, error, style, ...rest }: TextInputProps & { label: string; error?: string | null }) {
   return (
     <View style={{ gap: 4 }}>
-      <T style={[styles.label, error ? { color: C.accentInk } : null]}>{label}</T>
+      <T style={[styles.label, error ? { color: C.danger } : null]}>{label}</T>
       <TextInput
         placeholderTextColor={C.muted}
         accessibilityLabel={label}
         style={[styles.input, error ? styles.inputError : null, style]}
         {...rest}
       />
-      {error ? <T style={{ color: C.accentInk, fontSize: 12 }}>{error}</T> : null}
+      {error ? <T style={{ color: C.danger, fontSize: 12 }}>{error}</T> : null}
     </View>
   );
 }
@@ -231,7 +231,7 @@ export const styles = StyleSheet.create({
   segItem: { flex: 1, minHeight: 40, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: C.surface, ...shadow },
   input: { backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, minHeight: 48, fontSize: 16, color: C.ink, ...INPUT_FONT, ...shadow },
-  inputError: { borderWidth: 2, borderColor: C.accent, backgroundColor: C.accentSoft },
+  inputError: { borderWidth: 2, borderColor: C.danger, backgroundColor: C.dangerSoft },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: R.pill },
   stepBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

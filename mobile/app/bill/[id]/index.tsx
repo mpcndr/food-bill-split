@@ -58,7 +58,7 @@ export default function BillScreen() {
   const money = (n: number) => (isForeign(bill.currency) ? `${currencyInfo(bill.currency.code).symbol}${fmt(n)}` : `${fmt(n)} ฿`);
   const drafts = Object.values(store.drafts).filter((d) => d.billId === bill.id).sort((a, b) => a.createdAt - b.createdAt);
   const unassigned = bill.items.filter((i) => split.items.find((s) => s.itemId === i.id && !s.ok));
-  const ready = bill.people.length > 0 && bill.items.length > 0;
+  const ready = bill.people.length > 1 && bill.items.length > 0;
   const matched = split.statedTotal !== null && Math.abs(split.grandTotal - split.statedTotal) < 0.005;
   const progress = progressOf(bill, perms, store.myName);
   // V5Bill: รายการโชว์แค่ไม่กี่อันแรก เว้นแต่กด "ดูทั้งหมด" หรือยังมีจานที่ต้องเลือกคนกิน
@@ -67,7 +67,7 @@ export default function BillScreen() {
 
   let mood: Mood = 'idle';
   let say: string;
-  if (!bill.people.length) say = 'เริ่มจากใส่ชื่อเพื่อนก่อนน้า แล้วค่อยเอาใบเสร็จมาให้หนูดู~';
+  if (bill.people.length < 2) say = 'เริ่มจากใส่ชื่อเพื่อนก่อนน้า แล้วค่อยเอาใบเสร็จมาให้หนูดู~';
   else if (!bill.items.length) say = 'สแกนใบเสร็จหรือกรอกรายการได้เลย หนูรออยู่~';
   else if (unassigned.length && bill.splitMode === 'by-item') {
     mood = inspect ? 'inspect' : 'worry';
@@ -152,7 +152,7 @@ export default function BillScreen() {
             <ChevronRight size={18} color={C.accentInk} />
           </Pressable>
         ) : null}
-        {bill.people.length === 0 ? <Button kind="dashed" label="เพิ่มคนหาร" icon={<Plus size={20} color={C.ink} />} onPress={() => go('people')} /> : null}
+        {bill.people.length < 2 ? <Button kind="dashed" label="เพิ่มเพื่อนที่มาด้วย" icon={<Plus size={20} color={C.ink} />} onPress={() => go('people')} /> : null}
         {drafts.length > 0 && (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

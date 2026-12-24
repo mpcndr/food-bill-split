@@ -120,7 +120,9 @@ export default function PeopleSheet() {
   const friends = knownFriends(bills, gangs).filter((n) => !here.has(n) && n !== me);
   const groups = pastGroups(bills, bill.id, gangs);
   const canAdd = !!perms?.create.person;
-  const same = canAdd && !byHand && !bill.people.length ? likelyGroup(bills, bill.id, gangs) : null;
+  /** nobody but me yet */
+  const alone = names.every((x) => x === me);
+  const same = canAdd && !byHand && alone ? likelyGroup(bills, bill.id, gangs) : null;
 
   const n = bill.people.length;
   const say =
@@ -129,7 +131,7 @@ export default function PeopleSheet() {
       : n === 0
         ? 'ยังไม่มีใครเลย กินคนเดียวเหรอ~'
         : n === 1
-          ? 'คนเดียวก็ไม่ต้องหารนะ 555'
+          ? 'ใครมาด้วยอีกน้า ใส่ชื่อเพื่อนได้เลย~'
           : n >= 6
             ? `${n} คน! ปาร์ตี้ใหญ่เลย`
             : `${n} คนแล้ว ใครอีกน้า?`;
@@ -177,7 +179,7 @@ export default function PeopleSheet() {
                 setByHand(true);
               }}
             />
-            <Button label={`ใส่ทั้ง ${same.names.length} คน`} style={{ flex: 1, minHeight: 48 }} onPress={() => (same.gang ? applyGang(same.gang) : addNames(same.names))} />
+            <Button label={`ใส่ครบ ${new Set([...names, ...same.names.map(norm)]).size} คน`} style={{ flex: 1, minHeight: 48 }} onPress={() => (same.gang ? applyGang(same.gang) : addNames(same.names))} />
           </View>
         </View>
       ) : null}

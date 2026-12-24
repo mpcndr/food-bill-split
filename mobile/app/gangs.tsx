@@ -29,7 +29,7 @@ export default function Gangs() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="แก๊งเพื่อน" right={gangs.length ? <T style={{ color: C.muted, fontSize: 13 }}>{`${gangs.length} แก๊ง`}</T> : undefined} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 12, gap: 12 }}>
         <T style={{ color: C.muted, fontSize: 13, fontWeight: '300' }}>ตอนใส่คนในบิล แตะชื่อแก๊งทีเดียวได้ทุกคน</T>
 
         {gangs.map((g) => (
