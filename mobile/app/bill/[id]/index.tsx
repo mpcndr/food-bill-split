@@ -13,7 +13,7 @@ import { Companion, type Mood } from '../../../src/components/Companion';
 import { tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { progressOf } from '../../../src/collect';
 import { BillSteps } from '../../../src/components/BillSteps';
-import { Dashed, ReceiptCard } from '../../../src/components/Receipt';
+import { Dashed, ReceiptCard, Stamp } from '../../../src/components/Receipt';
 import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
 /** รายการที่โชว์ก่อนกด "ดูทั้งหมด" */
@@ -122,17 +122,7 @@ export default function BillScreen() {
           style={{ marginTop: store.companion === 'hidden' ? 0 : 30 }}
           perch={<Companion perch mood={mood} say={say} level={tierFor(wealth).name} />}
         >
-          {closed ? (
-            <View
-              accessible
-              accessibilityLabel={`ปิดจ็อบแล้ว ${formatDateTime(new Date(bill.closedAt!))}`}
-              style={{ position: 'absolute', right: 16, top: 34, padding: 3, borderWidth: 3, borderColor: C.coin, borderRadius: 12, transform: [{ rotate: '-10deg' }] }}
-            >
-              <View style={{ borderWidth: 1.5, borderColor: C.coin, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 1 }}>
-                <T style={{ color: C.coin, fontSize: 24, fontWeight: '500' }}>ปิดจ็อบ</T>
-              </View>
-            </View>
-          ) : null}
+          {closed ? <Stamp label="ปิดจ็อบ" date={formatDateTime(new Date(bill.closedAt!)).split(' ')[0]} color={C.coin} bg={C.ink} size={86} style={{ position: 'absolute', right: 14, top: 24, zIndex: 1 }} /> : null}
           <T style={{ color: ON_DARK.muted, fontSize: 14 }}>รวมทั้งบิล</T>
           {/* the whole bill, even while some dishes have nobody on them yet */}
           <T style={{ color: C.onStrong, fontSize: 34, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{money(split.billTotal)}</T>

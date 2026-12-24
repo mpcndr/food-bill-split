@@ -1,6 +1,7 @@
 /**
  * ใครมาบ้าง: จำเพื่อนให้
- * - เพื่อนที่เคยหารด้วย: ทุกชื่อจากบิลเก่าและแก๊ง เรียงจากคนที่หารด้วยบ่อยสุด แตะทีละคน
+ * - เราอยู่ในบิลที่เราสร้างเสมอ เอาออกไม่ได้
+ * - เพื่อนที่หารด้วยบ่อย: หารด้วยกัน 3 บิลขึ้นไป แตะทีละคน
  * - แก๊ง: กลุ่มที่ตั้งชื่อเก็บไว้ แตะทีเดียวได้ทั้งแก๊ง (คนที่มีอยู่แล้วไม่ซ้ำ) กดค้างเพื่อลบแก๊ง
  * - กด "เรียบร้อย" แล้วค่อยถามเรื่องแก๊ง ครั้งเดียวต่อกลุ่ม (gangAsk.ts)
  */
@@ -8,10 +9,9 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus, Users, X } from 'lucide-react-native';
-import { newPerson, type Bill } from '@bill/shared';
+import { ME_NAME, newPerson, personOf, type Bill } from '@bill/shared';
 import { notAllowed, sortedBills, useBill, useStore, type Gang } from '../../../src/store';
 import { Avatar, Button, T } from '../../../src/components/ui';
-import { CompanionNote } from '../../../src/components/Companion';
 import { GangSheet } from '../../../src/components/GangSheet';
 import { gangAsk, type GangAsk } from '../../../src/gangAsk';
 import { C, R, shadow } from '../../../src/theme';
@@ -19,44 +19,14 @@ import { FONT, INPUT_FONT } from '../../../src/fonts';
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** everybody we have split with, most often first */
-function knownFriends(bills: Bill[], gangs: Gang[]): string[] {
+/** หารด้วยกันกี่บิลขึ้นไปถึงจะแนะนำชื่อ */
+const OFTEN = 3;
+
+/** friends we split with often, most often first (this bill doesn't count) */
+function oftenFriends(bills: Bill[], currentId: string): string[] {
   const count = new Map<string, number>();
-  for (const b of bills) for (const p of b.people) count.set(norm(p.name), (count.get(norm(p.name)) ?? 0) + 1);
-  for (const g of gangs) for (const m of g.members) if (!count.has(norm(m))) count.set(norm(m), 0);
-  return [...count.entries()].filter(([n]) => n).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th')).map(([n]) => n);
-}
-
-/** groups from earlier bills that are not saved as a gang yet */
-function pastGroups(bills: Bill[], currentId: string, gangs: Gang[]) {
-  const seen = new Set(gangs.map((g) => [...g.members].map(norm).sort().join('|')));
-  const out: { label: string; names: string[] }[] = [];
-  for (const b of bills) {
-    if (b.id === currentId || b.people.length < 2) continue;
-    const names = b.people.map((p) => norm(p.name));
-    const key = [...names].sort().join('|');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ label: `${b.title || 'บิลเก่า'} (${names.length})`, names });
-    if (out.length >= 3) break;
-  }
-  return out;
-}
-
-/** บิลที่กด "เลือกเอง" แล้ว ไม่ถามเรื่องแก๊งอีก (จนกว่าจะเปิดแอปใหม่) */
-const pickedByHand = new Set<string>();
-
-/** คนกลุ่มที่น่าจะมาอีก: คนในบิลล่าสุด (ถ้าตรงกับแก๊งที่ตั้งไว้ ใช้แก๊งนั้น) ไม่มีบิลเก่าก็แก๊งแรก */
-function likelyGroup(bills: Bill[], currentId: string, gangs: Gang[]): { names: string[]; gang?: Gang } | null {
-  const last = bills.find((b) => b.id !== currentId && b.people.length >= 2);
-  if (last) {
-    const names = [...new Set(last.people.map((p) => norm(p.name)).filter(Boolean))];
-    const key = [...names].sort().join('|');
-    const gang = gangs.find((g) => [...g.members].map(norm).sort().join('|') === key);
-    if (names.length >= 2) return { names, gang };
-  }
-  const gang = gangs.find((g) => g.members.length >= 2);
-  return gang ? { names: gang.members, gang } : null;
+  for (const b of bills) if (b.id !== currentId) for (const n of new Set(b.people.map((p) => norm(p.name)))) if (n) count.set(n, (count.get(n) ?? 0) + 1);
+  return [...count.entries()].filter(([, c]) => c >= OFTEN).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th')).map(([n]) => n);
 }
 
 export default function PeopleSheet() {
@@ -67,7 +37,6 @@ export default function PeopleSheet() {
   /** the gang put in during this visit, to offer adding newcomers to it (gangAsk) */
   const [usedGang, setUsedGang] = useState<string | null>(null);
   const [ask, setAsk] = useState<GangAsk | null>(null);
-  const [byHand, setByHand] = useState(() => pickedByHand.has(id));
   const bills = useMemo(() => sortedBills(store.bills), [store.bills]);
   const gangs = store.gangs ?? [];
   if (!bill) return null;
@@ -115,30 +84,18 @@ export default function PeopleSheet() {
     ]);
 
   const names = bill.people.map((p) => norm(p.name));
-  const me = norm(store.myName);
-  const friends = knownFriends(bills, gangs).filter((n) => !here.has(n) && n !== me);
-  const groups = pastGroups(bills, bill.id, gangs);
+  const me = norm(store.myName) || ME_NAME;
+  const myId = personOf(bill, perms?.userId, store.myName);
+  const friends = oftenFriends(bills, bill.id).filter((n) => !here.has(n) && n !== me);
   const canAdd = !!perms?.create.person;
-  /** nobody but me yet */
-  const alone = names.every((x) => x === me);
-  const same = canAdd && !byHand && alone ? likelyGroup(bills, bill.id, gangs) : null;
 
   const done = () => {
-    const q = gangAsk(names, store.myName, gangs, store.gangAsked, usedGang);
+    const q = gangAsk(names, me, gangs, store.gangAsked, usedGang);
     if (q) setAsk(q);
     else router.back();
   };
 
   const n = bill.people.length;
-  const say =
-    n === 0
-      ? 'ยังไม่มีใครเลย กินคนเดียวเหรอ~'
-      : n === 1
-          ? 'ใครมาด้วยอีกน้า ใส่ชื่อเพื่อนได้เลย~'
-          : n >= 6
-            ? `${n} คน! ปาร์ตี้ใหญ่เลย`
-            : `${n} คนแล้ว ใครอีกน้า?`;
-
   const Chip = ({ label, onPress, onLongPress, strong }: { label: string; onPress: () => void; onLongPress?: () => void; strong?: boolean }) => (
     <Pressable
       accessibilityRole="button"
@@ -166,26 +123,6 @@ export default function PeopleSheet() {
         <T style={{ fontSize: 22, fontWeight: '600' }}>ใครมาบ้าง</T>
         <T style={{ color: C.muted }}>{n} คน</T>
       </View>
-      {same ? (
-        <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 14, gap: 10 }, shadow]}>
-          <View>
-            <T style={{ fontSize: 16, fontWeight: '500' }}>แก๊งเดิมไหม?</T>
-            <T style={{ color: C.muted, fontSize: 13 }}>{`${same.gang ? `${same.gang.name}: ` : ''}${same.names.join(', ')}`}</T>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button
-              kind="secondary"
-              label="เลือกเอง"
-              style={{ minHeight: 48 }}
-              onPress={() => {
-                pickedByHand.add(bill.id);
-                setByHand(true);
-              }}
-            />
-            <Button label={`ใส่ครบ ${new Set([...names, ...same.names.map(norm)]).size} คน`} style={{ flex: 1, minHeight: 48 }} onPress={() => (same.gang ? applyGang(same.gang) : addNames(same.names))} />
-          </View>
-        </View>
-      ) : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
           value={draft}
@@ -204,8 +141,8 @@ export default function PeopleSheet() {
         {bill.people.map((p) => (
           <View key={p.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: R.pill, padding: 4 }, shadow]}>
             <Avatar name={p.name} size={30} />
-            <T>{p.name}</T>
-            {perms?.people[p.id]?.delete && (
+            <T style={{ paddingRight: p.id === myId ? 8 : 0 }}>{p.id === myId && p.name !== ME_NAME ? `${p.name} (ฉัน)` : p.name}</T>
+            {perms?.people[p.id]?.delete && !(p.id === myId && perms.role === 'owner') && (
               <Pressable accessibilityRole="button" accessibilityLabel={`เอา ${p.name} ออก`} onPress={() => remove(p.id, p.name)} hitSlop={8} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
                 <X size={16} color={C.muted} />
               </Pressable>
@@ -214,25 +151,28 @@ export default function PeopleSheet() {
         ))}
       </View>
 
-      {(gangs.length > 0 || groups.length > 0) && (
+      {!store.myName ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <T style={{ fontSize: 13, color: C.accentInk }}>เพื่อนจะเห็นชื่อคุณว่า "ฉัน" แตะเพื่อตั้งชื่อเล่น</T>
+        </Pressable>
+      ) : null}
+
+      {gangs.length > 0 && (
         <View style={{ gap: 8 }}>
           <T style={{ color: C.muted, fontSize: 12 }}>แก๊ง แตะเพื่อใส่ทั้งแก๊ง (คนที่มีแล้วไม่ซ้ำ)</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {gangs.map((g) => (
               <Chip key={g.id} strong label={`${g.name} ${g.members.length}`} onPress={() => applyGang(g)} onLongPress={() => askRemoveGang(g)} />
             ))}
-            {groups.map((g) => (
-              <Chip key={g.label} strong label={g.label} onPress={() => addNames(g.names)} />
-            ))}
           </View>
         </View>
       )}
 
-      {(me && !here.has(me)) || friends.length > 0 ? (
+      {!myId || friends.length > 0 ? (
         <View style={{ gap: 8 }}>
-          <T style={{ color: C.muted, fontSize: 12 }}>เพื่อนที่เคยหารด้วย แตะทีละคน</T>
+          <T style={{ color: C.muted, fontSize: 12 }}>เพื่อนที่หารด้วยบ่อย แตะทีละคน</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {me && !here.has(me) ? <Chip label={`${me} (ฉัน)`} onPress={() => addNames([me])} /> : null}
+            {!myId ? <Chip label={`${me} (ฉัน)`} onPress={() => addNames([me])} /> : null}
             {friends.slice(0, 16).map((f) => (
               <Chip key={f} label={f} onPress={() => addNames([f])} />
             ))}
@@ -240,11 +180,10 @@ export default function PeopleSheet() {
         </View>
       ) : null}
 
-      <CompanionNote mood={n >= 6 ? 'cheer' : 'idle'} say={say} />
       <Button label="เรียบร้อย" onPress={done} />
       <GangSheet
         ask={ask}
-        people={names}
+        people={names.filter((x) => x !== ME_NAME)}
         onDone={() => {
           setAsk(null);
           // ให้แผ่นถามปิดก่อน แล้วค่อยปิดแผ่นนี้

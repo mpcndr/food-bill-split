@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { API_CODE, CLOSED, emptyBill, lockPermissions, formatDateTime, newPerson, normalizePromptPayId, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
+import { API_CODE, CLOSED, emptyBill, formatDateTime, lockPermissions, ME_NAME, newPerson, normalizePromptPayId, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
 import { ApiError, authApi, billsApi, type Account, type SignedIn } from './api';
 import { removePhoto, type ScanDraft } from './drafts';
 
@@ -291,10 +291,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   const createBill = useCallback(() => {
-    // เราอยู่ในบิลของเราเสมอ ไม่ต้องเพิ่มชื่อตัวเอง (เอาออกได้ที่ "ใครมาบ้าง")
-    const me = myNameRef.current.trim();
-    const mine = me ? newPerson(me) : null;
-    const b: Bill = { ...emptyBill(), people: mine ? [mine] : [], payerId: mine?.id ?? null, title: '', date: formatDateTime(new Date()) };
+    // เราอยู่ในบิลของเราเสมอ ไม่ต้องเพิ่มชื่อตัวเอง ยังไม่ได้ตั้งชื่อเล่นใช้ "ฉัน" ไปก่อน
+    const mine = newPerson(myNameRef.current.trim() || ME_NAME);
+    const b: Bill = { ...emptyBill(), people: [mine], payerId: mine.id, title: '', date: formatDateTime(new Date()) };
     setState((s) => ({ ...s, bills: { ...s.bills, [b.id]: b } }));
     billsRef.current = { ...billsRef.current, [b.id]: b };
     setDirty(b.id, true);
@@ -317,19 +316,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     scheduleSync(id);
   }, [scheduleSync, setDirty]);
 
-  // ชื่อเราในบิลผูกกับบัญชีเราเอง ไม่ต้องกด "นี่คือฉัน" (เฉพาะเมื่อมีชื่อนี้คนเดียวและยังไม่มีใครเลือก)
+  // คนสร้างบิลอยู่ในบิลของตัวเองเสมอ และชื่อเราผูกกับบัญชีเราเอง ไม่ต้องเพิ่มหรือกด "นี่คือฉัน"
   useEffect(() => {
-    const me = myNameRef.current.trim();
-    if (!me) return;
+    const me = state.myName.trim() || ME_NAME;
     for (const [id, p] of Object.entries(perms)) {
       const b = billsRef.current[id];
       if (!b || !p || b.closedAt) continue;
+      const mine = b.people.find((x) => x.userId === p.userId);
+      if (mine) {
+        // ตั้งชื่อเล่นแล้ว: เปลี่ยนจาก "ฉัน" เป็นชื่อนั้น
+        if (mine.name === ME_NAME && me !== ME_NAME && p.people[mine.id]?.edit) {
+          updateBill(id, (x) => ({ ...x, people: x.people.map((y) => (y.id === mine.id ? { ...y, name: me } : y)) }));
+        }
+        continue;
+      }
       const same = b.people.filter((x) => x.name.trim() === me);
-      if (same.length === 1 && !same[0].userId && p.people[same[0].id]?.claim) {
+      if (same.length === 1 && !same[0].userId && (me !== ME_NAME || p.role === 'owner') && p.people[same[0].id]?.claim) {
         updateBill(id, (x) => ({ ...x, people: x.people.map((y) => (y.id === same[0].id ? { ...y, userId: p.userId } : y)) }));
+      } else if (!same.length && p.role === 'owner' && !b.items.length) {
+        // บิลเก่าที่ยังไม่มีชื่อเรา เติมเฉพาะตอนยังไม่มีรายการ ยอดของบิลที่หารไปแล้วจะได้ไม่เปลี่ยน
+        const person = newPerson(me);
+        updateBill(id, (x) => ({ ...x, people: [person, ...x.people], payerId: x.payerId ?? person.id }));
       }
     }
-  }, [perms, updateBill]);
+  }, [perms, state.myName, updateBill]);
 
   const deleteBill = useCallback(async (id: string) => {
     try {

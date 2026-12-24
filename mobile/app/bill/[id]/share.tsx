@@ -3,7 +3,6 @@ import { Pencil, Trash2 } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, IconButton, Stepper, T } from '../../../src/components/ui';
-import { CompanionNote } from '../../../src/components/Companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function ShareSheet() {
@@ -31,8 +30,6 @@ export default function ShareSheet() {
   const total = bill.people.reduce((s, p) => s + (item.shares[p.id] ?? 0), 0);
   const ppp = total && item.lineTotal !== null ? item.lineTotal / total : 0;
 
-  // จานเดียวกินกันกี่คนก็ได้ จำนวนส่วนไม่ต้องเท่าจำนวนชิ้น
-  const say = !total ? 'ยังไม่มีใครกินเลย ใครกินบ้างคะ~' : `รวม ${total} ส่วน, หารให้แล้วน้า`;
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 14 }}>
@@ -77,7 +74,7 @@ export default function ShareSheet() {
           </View>
         );
       })}
-      {closed ? null : <CompanionNote mood={!total ? 'worry' : 'cheer'} say={say} tone={!total ? C.accentInk : C.ink} />}
+      {!total && !closed ? <T style={{ color: C.danger, fontSize: 13 }}>ยังไม่มีใครกินจานนี้</T> : null}
       <Button label={closed ? 'ปิด' : 'เรียบร้อย'} onPress={() => router.back()} />
     </ScrollView>
   );

@@ -18,7 +18,7 @@ import { tierFor, useWealth } from '../../../src/companion';
 import { Avatar, Button, Header, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { BillFinish } from '../../../src/components/BillFinish';
-import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
+import { Dashed, ReceiptLine, Stamp, TornEdge } from '../../../src/components/Receipt';
 import { MONO } from '../../../src/fonts';
 import { C, fmt } from '../../../src/theme';
 
@@ -130,14 +130,7 @@ export default function DoneScreen() {
               <T style={{ textAlign: 'center', fontSize: 12, color: C.muted, fontWeight: '300' }}>นังหนู, ชุด{tierFor(wealth).name}</T>
 
               {done ? (
-                <View
-                  accessibilityLabel={`ประทับตรา จ่ายครบ${lastPaid ? ` ${day(lastPaid)}` : ''}`}
-                  style={{ position: 'absolute', right: 14, top: 26, width: 100, height: 100, borderRadius: 50, borderWidth: 4, borderColor: C.strong, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }], opacity: 0.85, backgroundColor: 'rgba(255,255,255,0.4)' }}
-                >
-                  <View style={{ position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderRadius: 44, borderWidth: 2, borderColor: C.strong }} />
-                  <T style={{ color: C.strong, fontSize: 21, fontWeight: '500', lineHeight: 26 }}>จ่ายครบ</T>
-                  {lastPaid ? <T style={[MONO, { color: C.strong, fontSize: 11 }]}>{day(lastPaid)}</T> : null}
-                </View>
+                <Stamp label="จ่ายครบ" date={lastPaid ? day(lastPaid) : undefined} color={C.strong} bg="rgba(255,255,255,0.4)" style={{ position: 'absolute', right: 14, top: 26, opacity: 0.85 }} />
               ) : null}
             </View>
             <TornEdge color={C.surface} />

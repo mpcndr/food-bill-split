@@ -77,3 +77,18 @@ export function ProgressRing({ done, total, bg, size = 64 }: { done: number; tot
     </View>
   );
 }
+
+/** ตราปั๊มวงกลม: "จ่ายครบ" บนใบสรุปบิล และ "ปิดจ็อบ" บนการ์ดรวมทั้งบิล */
+export function Stamp({ label, date, color, bg, size = 100, style }: { label: string; date?: string; color: string; bg?: string; size?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`ประทับตรา ${label}${date ? ` ${date}` : ''}`}
+      style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: size * 0.04, borderColor: color, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }, style]}
+    >
+      <View style={{ position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderRadius: size / 2, borderWidth: size * 0.02, borderColor: color }} />
+      <T style={{ color, fontSize: size * 0.21, fontWeight: '500', lineHeight: size * 0.27 }}>{label}</T>
+      {date ? <T style={[MONO, { color, fontSize: size * 0.11 }]}>{date}</T> : null}
+    </View>
+  );
+}

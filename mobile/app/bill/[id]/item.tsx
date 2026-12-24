@@ -6,7 +6,6 @@ import { Trash2 } from 'lucide-react-native';
 import { newItem, type BillItem } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, Field, IconButton, MoneyField, Stepper, T } from '../../../src/components/ui';
-import { CompanionNote, type Mood } from '../../../src/components/Companion';
 import { C, R } from '../../../src/theme';
 
 export default function ItemSheet() {
@@ -79,16 +78,6 @@ export default function ItemSheet() {
       },
     ]);
 
-  let mood: Mood = 'idle';
-  let say = 'ใส่ชื่อกับราคาก็พอ ที่เหลือหนูจัดการ';
-  if (showError) {
-    mood = 'worry';
-    say = price === null || price <= 0 ? 'ราคาเท่าไหร่อะ หนูหารไม่ถูก~' : 'ตั้งชื่อรายการก่อนน้า';
-  } else if (saved) {
-    mood = 'cheer';
-    say = `บันทึกแล้ว ${saved} รายการ เก่งมาก!`;
-  } else if (valid) say = who.length ? `${who.length} คนกินนะ เดี๋ยวหนูหารให้` : 'ดูน่าอร่อยจัง~';
-
   return (
     <ScrollView
       style={{ backgroundColor: C.bg }}
@@ -140,7 +129,8 @@ export default function ItemSheet() {
           </View>
         </View>
       )}
-      <CompanionNote mood={mood} say={say} />
+      {/* นังหนูอยู่บนหน้าบิลข้างหลังแล้ว ในแผ่นไม่ต้องมีอีกตัว */}
+      {saved ? <T style={{ color: C.ok, fontSize: 13 }}>{`บันทึกแล้ว ${saved} รายการ`}</T> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!existing && <Button kind="secondary" label="+ เพิ่มอีก" style={{ width: 120 }} onPress={() => save(true)} />}
         <Button label="บันทึก" style={{ flex: 1 }} onPress={() => save(false)} />
