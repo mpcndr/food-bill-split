@@ -65,14 +65,14 @@ export function BillFinish({ billId, delay = 700, ask = false, onAsked }: { bill
               <T style={{ fontSize: 15, color: C.muted, textAlign: 'center' }}>{`${progress.debtors} คน รวม ${fmt(got)} ฿`}</T>
             </View>
             <T style={{ alignSelf: 'stretch', backgroundColor: C.soft, borderRadius: R.sm, overflow: 'hidden', padding: 12, fontSize: 13, textAlign: 'center' }}>
-              ปิดบิลแล้วจะดูได้อย่างเดียว แก้ เพิ่มรายการ หรือสแกนเพิ่มไม่ได้อีก
+              ปิดจ็อบแล้วจะดูได้อย่างเดียว แก้ เพิ่มรายการ หรือสแกนเพิ่มไม่ได้อีก
             </T>
-            <Button label="ครบแล้ว ปิดบิล" onPress={close} style={{ alignSelf: 'stretch' }} />
+            <Button label="ครบแล้ว ปิดจ็อบ" onPress={close} style={{ alignSelf: 'stretch' }} />
             <Button kind="secondary" label="ยังก่อน" onPress={notYet} style={{ alignSelf: 'stretch', minHeight: 48 }} />
           </View>
         </View>
       </Modal>
-      <TipSheet billId={billId} headline={`${bill.title || bill.restaurant || 'บิลนี้'} ปิดบิลแล้ว`} visible={rating} onClose={() => setRating(false)} />
+      <TipSheet billId={billId} headline={`${bill.title || bill.restaurant || 'บิลนี้'} ปิดจ็อบแล้ว`} visible={rating} onClose={() => setRating(false)} />
     </>
   );
 }

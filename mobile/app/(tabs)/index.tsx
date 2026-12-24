@@ -166,7 +166,7 @@ export default function Home() {
   const mascot = <Companion perch actions={nagActions} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : askNag ? `${askNag.name} ค้างมา ${askNag.days} วันแล้ว\nให้หนูทวงให้ไหม พี่ไม่ต้องพูดเอง` : say} />;
 
   const tagFor = (stage: BillStage, paid: number, debtors: number, closed: boolean) =>
-    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : closed ? 'ปิดบิลแล้ว' : 'รอปิดบิล';
+    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : closed ? 'ปิดจ็อบ' : 'รอปิดจ็อบ';
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>

@@ -14,7 +14,7 @@ import { tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { progressOf } from '../../../src/collect';
 import { BillSteps } from '../../../src/components/BillSteps';
 import { Dashed, ReceiptCard } from '../../../src/components/Receipt';
-import { C, fmt, ON_DARK, R, shadow, TINTS, TAG } from '../../../src/theme';
+import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
 /** รายการที่โชว์ก่อนกด "ดูทั้งหมด" */
 const PREVIEW = 3;
@@ -80,7 +80,7 @@ export default function BillScreen() {
       : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
   } else if (progress.stage === 'done') {
     mood = 'cheer';
-    say = closed ? 'บิลนี้จบสวย~' : canClose ? 'เก็บครบทุกคนแล้ว เย้~\nเงินเข้าครบก็กดปิดบิลได้เลย' : 'ทุกคนโอนครบแล้ว รอคนออกเงินปิดบิลน้า';
+    say = closed ? 'บิลนี้จบสวย~' : canClose ? 'เก็บครบทุกคนแล้ว เย้~\nเงินเข้าครบก็กดปิดจ็อบได้เลย' : 'ทุกคนโอนครบแล้ว รอคนออกเงินปิดจ็อบน้า';
   } else if (progress.stage === 'collect') {
     mood = 'collect';
     say = progress.owed.length ? `${progress.owed.map((d) => d.name).join(', ')} ยังไม่โอนน้า
@@ -103,12 +103,6 @@ export default function BillScreen() {
       />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 14 }} keyboardShouldPersistTaps="handled">
         <BillSteps progress={progress} />
-        {closed ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: TAG.doneBg, borderRadius: R.md, padding: 12 }}>
-            <Lock size={16} color={TAG.doneInk} />
-            <T style={{ flex: 1, fontSize: 13, color: TAG.doneInk }}>{`ปิดบิลแล้ว ${formatDateTime(new Date(bill.closedAt!))} ดูได้อย่างเดียว`}</T>
-          </View>
-        ) : null}
         {(syncError || (!closed && perms?.role !== 'owner')) && (
           <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>
             <T style={{ fontSize: 13, color: syncError ? C.accentInk : C.muted }}>
@@ -128,6 +122,17 @@ export default function BillScreen() {
           style={{ marginTop: store.companion === 'hidden' ? 0 : 30 }}
           perch={<Companion perch mood={mood} say={say} level={tierFor(wealth).name} />}
         >
+          {closed ? (
+            <View
+              accessible
+              accessibilityLabel={`ปิดจ็อบแล้ว ${formatDateTime(new Date(bill.closedAt!))}`}
+              style={{ position: 'absolute', right: 16, top: 34, padding: 3, borderWidth: 3, borderColor: C.coin, borderRadius: 12, transform: [{ rotate: '-10deg' }] }}
+            >
+              <View style={{ borderWidth: 1.5, borderColor: C.coin, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 1 }}>
+                <T style={{ color: C.coin, fontSize: 24, fontWeight: '500' }}>ปิดจ็อบ</T>
+              </View>
+            </View>
+          ) : null}
           <T style={{ color: ON_DARK.muted, fontSize: 14 }}>รวมทั้งบิล</T>
           {/* the whole bill, even while some dishes have nobody on them yet */}
           <T style={{ color: C.onStrong, fontSize: 34, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{money(split.billTotal)}</T>
@@ -138,7 +143,7 @@ export default function BillScreen() {
           <Dashed color={ON_DARK.line} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
             {/* who is in this bill: faces, +n past five, tap to see or change */}
-            <Pressable accessibilityRole="button" accessibilityLabel={`คนในบิล ${bill.people.map((p) => p.name).join(', ')} แตะเพื่อแก้`} onPress={() => go('people')} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`คนในบิล ${bill.people.map((p) => p.name).join(', ')} ${closed ? '' : 'แตะเพื่อแก้'}`} disabled={closed} onPress={() => go('people')} hitSlop={8}>
               {bill.people.length ? (
                 <AvatarStack names={bill.people.map((p) => p.name)} size={26} max={5} ring={C.ink} />
               ) : (
@@ -282,7 +287,7 @@ export default function BillScreen() {
         {progress.stage === 'done' ? (
           <>
             <Button kind={canClose ? 'secondary' : 'primary'} style={{ flex: 1 }} label="ดูใบสรุปบิล" icon={<ReceiptText size={20} color={C.onStrong} />} onPress={() => go('done')} />
-            {canClose ? <Button style={{ flex: 1 }} label="ปิดบิล" icon={<Lock size={18} color={C.onStrong} />} onPress={() => setAskClose(true)} /> : null}
+            {canClose ? <Button style={{ flex: 1 }} label="ปิดจ็อบ" icon={<Lock size={18} color={C.onStrong} />} onPress={() => setAskClose(true)} /> : null}
           </>
         ) : (
           <Button style={{ flex: 1 }} label={ready ? 'ดูว่าใครจ่ายเท่าไหร่' : 'ใส่คนกับรายการก่อน'} disabled={!ready} onPress={() => go('summary')} />
