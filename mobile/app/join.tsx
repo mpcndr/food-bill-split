@@ -11,7 +11,7 @@ import { useStore } from '../src/store';
 import { Button, Header, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
 import { C, R } from '../src/theme';
-import { FONT } from '../src/fonts';
+import { FONT, INPUT_FONT } from '../src/fonts';
 
 const POLL_MS = 4000;
 
@@ -96,7 +96,7 @@ export default function JoinScreen() {
               autoCorrect={false}
               maxLength={6}
               accessibilityLabel="รหัสเข้าบิล"
-              style={{ fontFamily: FONT.regular, backgroundColor: C.surface, borderRadius: R.md, padding: 16, fontSize: 28, letterSpacing: 8, textAlign: 'center', color: C.ink, fontWeight: '700' }}
+              style={{ ...INPUT_FONT, backgroundColor: C.surface, borderRadius: R.md, padding: 16, fontSize: 28, letterSpacing: 8, textAlign: 'center', color: C.ink, fontWeight: '700' }}
             />
             {error ? <T style={{ color: C.accentInk }}>{error}</T> : null}
             <Button label={busy ? 'กำลังส่ง…' : 'ขอเข้าบิล'} disabled={clean.length !== 6 || busy} onPress={() => void send()} />

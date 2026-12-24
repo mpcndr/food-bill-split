@@ -49,14 +49,10 @@ export function nagNudge(days: number): string {
 }
 
 /** นังหนูทวงแบบน่ารัก ไม่ประจาน ส่งให้คนนั้นคนเดียว */
-export function nagText(row: OwedRow, payout: string, payee: string): string {
+export function nagText(row: OwedRow, payout: string, payee: string, cute = true): string {
   const pp = normalizePromptPayId(payout);
-  const nudge = nagNudge(row.days);
-  return [
-    `${row.name} จ๋า ยอด${row.billTitle} ${fmt(row.amount)} บาท ยังค้างอยู่น้า`,
-    nudge,
-    ...(pp ? ['', `โอนพร้อมเพย์ ${formatPromptPayId(pp)}${payee ? ` (${payee})` : ''}`] : []),
-    '',
-    'นังหนู จากแอปขอทาน',
-  ].join('\n');
+  const pay = pp ? ['', `โอนพร้อมเพย์ ${formatPromptPayId(pp)}${payee ? ` (${payee})` : ''}`] : [];
+  // สวิตช์ "นังหนูช่วยทวง" ปิด: ข้อความธรรมดา ไม่มีคำของนังหนู
+  if (!cute) return [`${row.name} ยอด${row.billTitle} ${fmt(row.amount)} บาท ยังไม่ได้โอน`, ...pay, '', 'จากแอปขอทาน'].join('\n');
+  return [`${row.name} จ๋า ยอด${row.billTitle} ${fmt(row.amount)} บาท ยังค้างอยู่น้า`, nagNudge(row.days), ...pay, '', 'นังหนู จากแอปขอทาน'].join('\n');
 }

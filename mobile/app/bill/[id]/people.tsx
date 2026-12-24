@@ -14,7 +14,7 @@ import { notAllowed, sortedBills, useBill, useStore, type Gang } from '../../../
 import { Avatar, Button, T } from '../../../src/components/ui';
 import { CompanionNote } from '../../../src/components/Companion';
 import { C, R, shadow } from '../../../src/theme';
-import { FONT } from '../../../src/fonts';
+import { FONT, INPUT_FONT } from '../../../src/fonts';
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -152,7 +152,7 @@ export default function PeopleSheet() {
           placeholderTextColor={C.muted}
           accessibilityLabel="ชื่อคนหาร"
           returnKeyType="done"
-          style={[{ fontFamily: FONT.regular, flex: 1, backgroundColor: C.surface, borderRadius: 16, paddingHorizontal: 14, minHeight: 48, color: C.ink, fontSize: 16 }, shadow]}
+          style={[{ ...INPUT_FONT, flex: 1, backgroundColor: C.surface, borderRadius: 16, paddingHorizontal: 14, minHeight: 48, color: C.ink, fontSize: 16 }, shadow]}
         />
         <Button kind="ink" label="เพิ่ม" style={{ minHeight: 48 }} onPress={() => addNames(draft.split(','))} />
       </View>
@@ -222,7 +222,7 @@ export default function PeopleSheet() {
               placeholder="ชื่อแก๊ง เช่น ออฟฟิศ"
               placeholderTextColor={C.muted}
               accessibilityLabel="ชื่อแก๊ง"
-              style={{ fontFamily: FONT.regular, flex: 1, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, color: C.ink, fontSize: 16 }}
+              style={{ ...INPUT_FONT, flex: 1, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, color: C.ink, fontSize: 16 }}
             />
             <Button
               kind="ink"

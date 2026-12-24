@@ -79,7 +79,7 @@ export default function Home() {
     setTimeout(() => setReact(null), 3500);
   };
   const nag = async (row: OwedRow) => {
-    const res = await Share.share({ message: nagText(row, store.payout, store.myName) }).catch(() => null);
+    const res = await Share.share({ message: nagText(row, store.payout, store.myName, store.mascot.nag) }).catch(() => null);
     if (!res || res.action === Share.dismissedAction) return;
     flashBack(`ไปทวง${row.name}ให้แล้วน้า~\nแบบน่ารัก ๆ ไม่ประจาน`, 'collect');
     // ต่อด้วยรูปทวง (QR ใส่ยอดของคนนั้น) ถ้ามีพร้อมเพย์หรือ QR ธนาคาร
@@ -350,6 +350,7 @@ export default function Home() {
             qrImage={store.payQr}
             qrData={store.payQrData}
             payee={store.myName || null}
+            cute={store.mascot.nag}
           />
         ) : null}
       </View>
