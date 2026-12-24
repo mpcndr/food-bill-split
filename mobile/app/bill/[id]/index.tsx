@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Archive, Camera, ChevronRight, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
+import { MissingBill } from '../../../src/components/MissingBill';
 import { roomsApi } from '../../../src/api';
 import { AvatarStack, Button, Header, IconButton, IconTile, SectionTitle, T } from '../../../src/components/ui';
 import { Companion, type Mood } from '../../../src/components/Companion';
@@ -45,7 +46,8 @@ export default function BillScreen() {
   );
   // cheeky pose: a dish nobody ate yet (once a day)
   const inspect = useCheeky('inspect', !!bill && !!split && bill.splitMode === 'by-item' && split.items.some((s) => !s.ok));
-  if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
+  if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
+  if (!bill || !split) return <MissingBill id={id} />;
 
   const invite = () => (store.myName ? go('invite') : router.push({ pathname: '/profile', params: { then: `/bill/${bill.id}/invite` } }));
   const go = (screen: 'people' | 'item' | 'share' | 'summary' | 'done' | 'scan' | 'invite' | 'details', extra: Record<string, string> = {}) =>

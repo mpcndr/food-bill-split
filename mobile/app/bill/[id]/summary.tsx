@@ -5,21 +5,17 @@ import QRCode from 'react-native-qrcode-svg';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, CircleCheck, Coins, ImagePlus, ReceiptText, MessageSquareText, QrCode, Share2, X } from 'lucide-react-native';
+import { CircleCheck, ImagePlus, MessageSquareText, ReceiptText, QrCode, Share2, X } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatPromptPayId, isForeign, isThaiQr, normalizePromptPayId, payerOf, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, T } from '../../../src/components/ui';
 import { pickBankQr as pickQr } from '../../../src/payQr';
 import { Companion, COMPANION_BOTTOM, type BubbleAction, type Mood } from '../../../src/components/Companion';
 import { PayCard } from '../../../src/components/PayCard';
-import { CoinFlow, type CoinShot } from '../../../src/components/CoinFlow';
 import { canBeg, countOpen, DONATE_AMOUNTS, DONATE_DEFAULT, DONATE_PROMPTPAY, giftMessage, tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { useKeyboardLift } from '../../../src/keyboard';
 import { C, fmt, fmtShort, R, shadow } from '../../../src/theme';
 import { FONT, INPUT_FONT } from '../../../src/fonts';
-
-/** ทิปน้อง: แต่ละคนเลือกเอง ปัดยอดขึ้นเป็นหลักสิบ ส่วนที่เกินคือทิป */
-const TIP_STEP = 10;
 
 type Phase = 'cheer' | 'idle' | 'beg' | 'cry' | 'sob' | 'giveup' | 'pick' | 'thanks';
 
@@ -38,9 +34,6 @@ export default function SummaryScreen() {
   const keyboardLift = useKeyboardLift();
   const [sharing, setSharing] = useState(false);
   const [editPay, setEditPay] = useState(false);
-  /** เหรียญที่กำลังลอยไปหาน้อง และคำขอบคุณสั้น ๆ หลังเหรียญถึง */
-  const [coinShot, setCoinShot] = useState<CoinShot | null>(null);
-  const [thank, setThank] = useState<{ say: string; mood: Mood } | null>(null);
   /** picture for one person only (share from their card) */
   const [only, setOnly] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
@@ -70,40 +63,23 @@ export default function SummaryScreen() {
 
   /** "นี่คือฉัน" — the server checks it is really you and that you haven't picked someone else. */
   const claim = (pid: string) =>
-    perms?.people[pid]?.claim ? update((b) => ({ ...b, people: b.people.map((p) => (p.id === pid ? { ...p, userId: perms.userId } : p)) })) : notAllowed(perms, 'เลือกคนนี้');
+    perms?.people[pid]?.claim ? update((b) => ({ ...b, people: b.people.map((p) => (p.id === pid ? { ...p, userId: perms.userId } : p)) })) : notAllowed(perms, 'claim');
 
-  const toggleTip = (pid: string, at?: { x: number; y: number }) => {
-    if (!perms?.people[pid]?.tip) return notAllowed(perms, 'ทิปแทนคนอื่นไม่ได้ เจ้าตัวต้องกดเอง');
-    const t = tipById.get(pid);
-    const p = split.people.find((x) => x.personId === pid);
-    // turning it on: coins fly from the button to นังหนู, who thanks them when they land
-    if (at && t && p && t.step === 0) {
-      const gain = Math.ceil(p.total / TIP_STEP) * TIP_STEP - p.total;
-      setThank(null);
-      setCoinShot({ key: Date.now(), ...at });
-      const g = giftMessage(gain, wealth, wealth + gain);
-      setTimeout(
-        () =>
-          setThank(
-            gain > 0.004
-              ? { say: `${name(pid)} ทิปมา ${fmt(gain)} บาท\n${g.say}`, mood: g.levelUp ? 'levelup' : 'money' }
-              : { say: `ยอดลงตัวพอดี\nขอบคุณ${name(pid)}นะคะ`, mood: 'cheer' },
-          ),
-        900,
-      );
-      setTimeout(() => setThank(null), 3600);
-    } else if (t && t.step > 0 && store.cheekyOk('tease')) {
-      // took the tip back: a little tease, once a day
-      store.markCheeky('tease');
-      setThank({ say: 'อ้าว ปัดแล้วถอนเหรอ แบร่~', mood: 'tease' });
-      setTimeout(() => setThank(null), 3000);
-    }
-    update((b) => {
-      const next = { ...(b.tipBy ?? {}) };
-      if (next[pid]) delete next[pid];
-      else next[pid] = TIP_STEP;
-      return { ...b, tipBy: next };
-    });
+  /**
+   * เลิกให้ปัดเศษเป็นทิปแล้ว (เงินไปค้างที่คนออกเงิน ไม่ถึงนังหนู) บิลเก่าที่ปัดไว้ยังคิดยอดเดิม
+   * เพราะส่งยอดให้เพื่อนไปแล้ว เจ้าตัวเอาออกเองได้
+   */
+  const dropRounding = (pid: string) =>
+    update((b) => ({ ...b, tipBy: Object.fromEntries(Object.entries(b.tipBy ?? {}).filter(([k]) => k !== pid)) }));
+
+  /** จานที่ยังไม่มีคนกิน: ถามก่อนส่งยอดให้เพื่อน */
+  const uneaten = bill.splitMode === 'by-item' ? (original?.items.filter((i) => !i.ok && i.totalPortions === 0).length ?? 0) : 0;
+  const beforeSend = (send: () => void) => {
+    if (!uneaten) return send();
+    Alert.alert(`ยังมี ${uneaten} จานไม่มีคนกิน`, 'ถ้าส่งตอนนี้ ยอดของแต่ละคนอาจไม่ครบ', [
+      { text: 'กลับไปเลือก', style: 'cancel', onPress: () => router.back() },
+      { text: 'ส่งเลย', onPress: send },
+    ]);
   };
 
   const shareText = async (after = true) => {
@@ -112,7 +88,7 @@ export default function SummaryScreen() {
       const t = tipById.get(p.personId)!;
       const paid = me?.id === p.personId ? '  (คนออกเงิน)' : '';
       return t.tip > 0
-        ? `${name(p.personId)}  ${fmt(t.pay)} ฿  (ทิปนังหนู ${fmt(t.tip)})${paid}`
+        ? `${name(p.personId)}  ${fmt(t.pay)} ฿  (รวมปัดเศษ ${fmt(t.tip)})${paid}`
         : `${name(p.personId)}  ${fmt(p.total)} ฿${paid}`;
     });
     const lines = [
@@ -210,16 +186,13 @@ export default function SummaryScreen() {
   const flow: Record<Phase, { mood: Mood; say: string | null; actions?: BubbleAction[] }> = {
     cheer: {
       mood: laugh ? 'laugh' : eyeroll ? 'eyeroll' : 'cheer',
-      // the tip invite lives in นังหนู's bubble now, not in a card of its own
       say: !clean
         ? laugh
           ? 'คิกคิก ยอดไม่ตรงอ่ะ ใครพิมพ์เนี่ย~\nลองดูจุดที่หนูทำสีไว้น้า'
           : 'ยังมีจุดที่ต้องดูนิดนึงน้า'
         : eyeroll
           ? 'เปิดดูอีกแล้ว…\nยอดเท่าเดิมแหละค่ะคุณ'
-        : tip.totalTip > 0
-          ? `ยอดตรงเป๊ะ! ได้ทิป ${fmt(tip.totalTip)} บาทแล้ว\nขอบคุณน้าา`
-          : 'ยอดตรงเป๊ะ! ใครอยากทิปหนู\nกดปัดเศษในการ์ดตัวเองได้นะ',
+          : 'ยอดตรงเป๊ะ! ส่งให้เพื่อนได้เลยน้า',
     },
     idle: { mood: 'idle', say: null },
     beg: {
@@ -357,7 +330,6 @@ export default function SummaryScreen() {
           {split.people.map((p) => {
             const t = tipById.get(p.personId)!;
             const on = t.step > 0;
-            const rounded = Math.ceil(p.total / TIP_STEP) * TIP_STEP;
             return (
               <View key={p.personId} style={[{ width: '48%', backgroundColor: C.surface, borderRadius: R.lg, padding: 12, gap: 4 }, shadow]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -381,35 +353,27 @@ export default function SummaryScreen() {
                     <ReceiptText size={16} color={C.muted} />
                   </Pressable>
                   {p.personId !== me?.id && (promptpay || store.payQr) ? (
-                    <IconButton label={`ส่งยอดกับ QR ให้ ${name(p.personId)}`} onPress={() => shareQr(p.personId)} size={34} bg={C.soft}>
+                    <IconButton label={`ส่งยอดกับ QR ให้ ${name(p.personId)}`} onPress={() => beforeSend(() => void shareQr(p.personId))} size={34} bg={C.soft}>
                       <Share2 size={16} color={C.ink} />
                     </IconButton>
                   ) : null}
                 </View>
-                <T style={{ fontSize: 22, fontWeight: '600' }}>{on ? fmtShort(t.pay) : fmt(p.total)} ฿</T>
-                {!perms?.people[p.personId]?.tip ? (
-                  perms?.people[p.personId]?.claim ? (
-                    <Pressable accessibilityRole="button" onPress={() => claim(p.personId)} style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-                      <T style={{ fontSize: 12 }}>นี่คือฉัน</T>
-                    </Pressable>
-                  ) : (
-                    <View style={{ marginTop: 4, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                      {on && t.tip > 0 ? <Coins size={14} color={C.muted} /> : null}
-                      <T style={{ fontSize: 12, color: C.muted }}>{on ? (t.tip > 0 ? `ทิปนังหนู ${fmt(t.tip)}` : 'ยอดลงตัวพอดี') : 'เจ้าตัวเลือกทิปเอง'}</T>
-                    </View>
-                  )
-                ) : (
-                <Pressable
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${name(p.personId)} ทิปนังหนู ปัดเป็น ${fmtShort(rounded)}`}
-                  onPress={(e) => toggleTip(p.personId, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
-                  style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, backgroundColor: on ? C.strong : C.soft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                >
-                  {on ? t.tip > 0 ? <Coins size={14} color={C.onStrong} /> : <Check size={14} color={C.onStrong} /> : null}
-                  <T style={{ fontSize: 12, color: on ? C.onStrong : C.ink }}>{on ? (t.tip > 0 ? `ทิปนังหนู ${fmt(t.tip)}` : 'ยอดลงตัวพอดี') : `ปัดเป็น ${fmtShort(rounded)}`}</T>
-                </Pressable>
-                )}
+                <T style={{ fontSize: 22, fontWeight: '600' }}>{fmt(on ? t.pay : p.total)} ฿</T>
+                {perms?.people[p.personId]?.claim ? (
+                  <Pressable accessibilityRole="button" onPress={() => claim(p.personId)} style={{ marginTop: 4, minHeight: 34, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                    <T style={{ fontSize: 12 }}>นี่คือฉัน</T>
+                  </Pressable>
+                ) : null}
+                {on && t.tip > 0 ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 34 }}>
+                    <T style={{ flex: 1, fontSize: 12, color: C.muted }}>{`รวมปัดเศษ ${fmt(t.tip)}`}</T>
+                    {perms?.people[p.personId]?.tip ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`เอาปัดเศษของ ${name(p.personId)} ออก`} hitSlop={8} onPress={() => dropRounding(p.personId)} style={{ minHeight: 34, justifyContent: 'center' }}>
+                        <T style={{ fontSize: 12, color: C.accentInk }}>เอาออก</T>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
             );
           })}
@@ -418,13 +382,13 @@ export default function SummaryScreen() {
 
       <Companion
         bottom={keyboardLift ? keyboardLift + 12 : COMPANION_BOTTOM}
-        mood={thank ? thank.mood : f.mood}
-        say={thank ? thank.say : f.say}
+        mood={f.mood}
+        say={f.say}
         level={level.name}
-        actions={thank ? undefined : f.actions}
+        actions={f.actions}
         onPress={() => setPhase((p) => (p === 'idle' || p === 'cheer' || p === 'giveup' || p === 'thanks' ? 'beg' : 'idle'))}
       >
-        {!thank && phase === 'pick' ? (
+        {phase === 'pick' ? (
           <View style={{ gap: 6, marginTop: 8 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
               {DONATE_AMOUNTS.map((v) => (
@@ -478,11 +442,10 @@ export default function SummaryScreen() {
           </View>
         ) : null}
       </Companion>
-      <CoinFlow shot={coinShot} onDone={() => setCoinShot(null)} />
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
-        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} disabled={needsRate} onPress={() => void shareText()} />
-        <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing || needsRate} onPress={() => shareQr()} />
+        <Button kind="secondary" label="ข้อความ" style={{ width: 120 }} icon={<MessageSquareText size={18} />} disabled={needsRate} onPress={() => beforeSend(() => void shareText())} />
+        <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing || needsRate} onPress={() => beforeSend(() => void shareQr())} />
       </View>
 
       {/* รูปที่จะส่ง วาดไว้นอกจอ */}

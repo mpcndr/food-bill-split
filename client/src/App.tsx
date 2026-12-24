@@ -30,7 +30,6 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tipAmount, setTipAmount] = useState<number | undefined>(undefined);
 
   const update = useCallback((fn: (b: Bill) => Bill) => setBill((b) => ({ ...fn(b), updatedAt: new Date().toISOString() })), []);
   const split = useMemo(() => computeSplit(bill), [bill]);
@@ -88,7 +87,7 @@ export default function App() {
             ⬇️ Excel
           </button>
           <button disabled={busy} onClick={() => run('ดาวน์โหลด CSV แล้ว', () => exportBill(bill, 'csv'), beg)}>⬇️ CSV</button>
-          <button onClick={() => { setTipAmount(undefined); setDialog('donate'); }} title="เลี้ยงข้าวขอทานหน่อย">🥣 โดเนท</button>
+          <button onClick={() => setDialog('donate')} title="เลี้ยงข้าวขอทานหน่อย">🥣 โดเนท</button>
         </nav>
       </header>
 
@@ -137,11 +136,6 @@ export default function App() {
             split={split}
             update={update}
             onCopied={beg}
-            onDonateTip={(amount) => {
-              markAsked();
-              setTipAmount(amount);
-              setDialog('donate');
-            }}
           />
         </aside>
       </main>
@@ -169,11 +163,7 @@ export default function App() {
       )}
       {dialog === 'donate' && (
         <DonateDialog
-          tipAmount={tipAmount}
-          onClose={() => {
-            setDialog(null);
-            setTipAmount(undefined);
-          }}
+          onClose={() => setDialog(null)}
           onDonated={markDonated}
         />
       )}

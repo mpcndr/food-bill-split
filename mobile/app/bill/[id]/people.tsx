@@ -42,6 +42,22 @@ function pastGroups(bills: Bill[], currentId: string, gangs: Gang[]) {
   return out;
 }
 
+/** บิลที่กด "เลือกเอง" แล้ว ไม่ถามเรื่องแก๊งอีก (จนกว่าจะเปิดแอปใหม่) */
+const pickedByHand = new Set<string>();
+
+/** คนกลุ่มที่น่าจะมาอีก: คนในบิลล่าสุด (ถ้าตรงกับแก๊งที่ตั้งไว้ ใช้แก๊งนั้น) ไม่มีบิลเก่าก็แก๊งแรก */
+function likelyGroup(bills: Bill[], currentId: string, gangs: Gang[]): { names: string[]; gang?: Gang } | null {
+  const last = bills.find((b) => b.id !== currentId && b.people.length >= 2);
+  if (last) {
+    const names = [...new Set(last.people.map((p) => norm(p.name)).filter(Boolean))];
+    const key = [...names].sort().join('|');
+    const gang = gangs.find((g) => [...g.members].map(norm).sort().join('|') === key);
+    if (names.length >= 2) return { names, gang };
+  }
+  const gang = gangs.find((g) => g.members.length >= 2);
+  return gang ? { names: gang.members, gang } : null;
+}
+
 export default function PeopleSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { bill, update, perms } = useBill(id);
@@ -50,13 +66,14 @@ export default function PeopleSheet() {
   /** the gang put in during this visit, to offer adding newcomers to it */
   const [usedGang, setUsedGang] = useState<string | null>(null);
   const [gangName, setGangName] = useState('');
+  const [byHand, setByHand] = useState(() => pickedByHand.has(id));
   const bills = useMemo(() => sortedBills(store.bills), [store.bills]);
   const gangs = store.gangs ?? [];
   if (!bill) return null;
 
   const here = new Set(bill.people.map((p) => norm(p.name)));
   const addNames = (names: string[]) => {
-    if (!perms?.create.person) return notAllowed(perms, 'เพิ่มคนในบิลนี้');
+    if (!perms?.create.person) return notAllowed(perms, 'addPerson');
     const clean = names.map(norm).filter(Boolean);
     update((b) => {
       const have = new Set(b.people.map((p) => norm(p.name)));
@@ -103,6 +120,7 @@ export default function PeopleSheet() {
   const friends = knownFriends(bills, gangs).filter((n) => !here.has(n) && n !== me);
   const groups = pastGroups(bills, bill.id, gangs);
   const canAdd = !!perms?.create.person;
+  const same = canAdd && !byHand && !bill.people.length ? likelyGroup(bills, bill.id, gangs) : null;
 
   const n = bill.people.length;
   const say =
@@ -143,6 +161,26 @@ export default function PeopleSheet() {
         <T style={{ fontSize: 22, fontWeight: '600' }}>ใครมาบ้าง</T>
         <T style={{ color: C.muted }}>{n} คน</T>
       </View>
+      {same ? (
+        <View style={[{ backgroundColor: C.surface, borderRadius: R.md, padding: 14, gap: 10 }, shadow]}>
+          <View>
+            <T style={{ fontSize: 16, fontWeight: '500' }}>แก๊งเดิมไหม?</T>
+            <T style={{ color: C.muted, fontSize: 13 }}>{`${same.gang ? `${same.gang.name}: ` : ''}${same.names.join(', ')}`}</T>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button
+              kind="secondary"
+              label="เลือกเอง"
+              style={{ minHeight: 48 }}
+              onPress={() => {
+                pickedByHand.add(bill.id);
+                setByHand(true);
+              }}
+            />
+            <Button label={`ใส่ทั้ง ${same.names.length} คน`} style={{ flex: 1, minHeight: 48 }} onPress={() => (same.gang ? applyGang(same.gang) : addNames(same.names))} />
+          </View>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
           value={draft}

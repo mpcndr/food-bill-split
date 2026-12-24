@@ -161,7 +161,7 @@ export default function ScanScreen() {
 
   const confirm = () => {
     if (!parsed) return;
-    if (!perms?.create.item || !perms.create.receipt) return notAllowed(perms, 'เพิ่มรายการในบิลนี้');
+    if (!perms?.create.item || !perms.create.receipt) return notAllowed(perms, 'addItem');
     const items: ParsedItem[] = parsed.items.map(({ key: _k, priceText: _p, learned: _l, ...it }) => it);
     update((b) => addParsedReceipt(b, { ...parsed, items }));
     // teach OCR: what it read vs what the person kept (rows added by hand have no OCR text)

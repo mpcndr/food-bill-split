@@ -107,7 +107,8 @@ export default function Home() {
     store.updateBill(row.billId, (b) => ({ ...b, paidAt: { ...(b.paidAt ?? {}), [row.personId]: new Date().toISOString() } }));
     setJustPaid(row);
     setTimeout(() => setJustPaid((j) => (j === row ? null : j)), 4000);
-    flashBack(`${row.name} โอนแล้ว เย้~\nเหลือเก็บอีก ${Math.max(0, owed.rows.length - 1)} คน`, 'cheer');
+    const left = owed.rows.length - 1;
+    flashBack(left > 0 ? `${row.name} โอนแล้ว เย้~\nเหลือเก็บอีก ${left} คน` : `${row.name} โอนแล้ว ครบทุกคนแล้ว~\nพี่ไม่ต้องตามใครแล้วนะ`, 'cheer');
   };
   const undoPaid = (row: OwedRow) => {
     store.updateBill(row.billId, (b) => {
@@ -132,14 +133,31 @@ export default function Home() {
   const say =
     store.flash ??
     (owed.rows.length
-      ? `${owedNames.slice(0, 2).join('กับ')}${owedNames.length > 2 ? ` และอีก ${owedNames.length - 2} คน` : ''} ยังไม่โอนน้า\nให้หนูไปทวงไหม~`
+      ? `${owedNames.slice(0, 2).join('กับ')}${owedNames.length > 2 ? ` และอีก ${owedNames.length - 2} คน` : ''} ยังไม่โอนน้า\n${store.nagAsked === now.toDateString() ? 'อยากทวงเมื่อไหร่บอกหนูน้า' : 'ให้หนูไปทวงไหม~'}`
       : !bills.length
         ? 'ยังไม่มีบิลเลย~ ถ่ายใบเสร็จแรกให้หนูดูหน่อย'
         : allCollected
           ? 'ไม่มีใครค้างเลย เก่งมาก~ วันนี้ไปกินอะไรดี'
           : 'วันนี้กินอะไรมา~ กดปุ่มกล้องตรงกลางได้เลย');
 
-  const mascot = <Companion perch level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : say} />;
+  // ค้างเกิน 3 วัน: นังหนูอาสาทวงคนที่ค้างนานสุดให้ วันละครั้ง
+  const oldest = owed.rows[0];
+  const askNag = !react && !store.flash && store.mascot.nag && store.companion === 'normal' && oldest && oldest.days >= 3 && store.nagAsked !== now.toDateString() ? oldest : null;
+  const nagActions = askNag
+    ? [
+        { label: 'ไว้ก่อน', onPress: store.markNagAsked },
+        {
+          label: 'ทวงเลย',
+          primary: true,
+          onPress: () => {
+            store.markNagAsked();
+            void nag(askNag);
+          },
+        },
+      ]
+    : undefined;
+
+  const mascot = <Companion perch actions={nagActions} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : askNag ? `${askNag.name}ค้างมา ${askNag.days} วันแล้ว\nให้หนูทวงให้ไหม พี่ไม่ต้องพูดเอง` : say} />;
 
   const tagFor = (stage: BillStage, paid: number, debtors: number) =>
     stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : 'เก็บครบ';

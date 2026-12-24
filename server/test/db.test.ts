@@ -44,7 +44,7 @@ describe('database', { skip: URL ? false : 'ไม่ได้ตั้ง TEST_
   });
   beforeEach(async () => {
     await db().query(
-      'TRUNCATE kt_bills, kt_user_names, kt_invites, kt_account_links, kt_profiles, kt_app_state, kt_vision_usage, kt_feedback RESTART IDENTITY',
+      'TRUNCATE kt_bills, kt_deleted_bills, kt_user_names, kt_invites, kt_account_links, kt_profiles, kt_app_state, kt_vision_usage, kt_feedback RESTART IDENTITY',
     );
   });
   after(async () => {
@@ -60,6 +60,21 @@ describe('database', { skip: URL ? false : 'ไม่ได้ตั้ง TEST_
     assert.equal((await store.getBill('b1'))?.ownerId, 'u_a');
     assert.equal(await store.deleteBill('b1'), true);
     assert.equal(await store.deleteBill('b1'), false);
+    assert.equal(await store.wasDeleted('b1'), true, 'a deleted bill is remembered');
+    assert.equal(await store.wasDeleted('b2'), false);
+    assert.equal(await store.wasDeleted('never'), false, 'a bill made offline can still be created');
+  });
+
+  test('starting over: bills go, stay gone, and users keep their names', async () => {
+    await store.saveBill(bill('b1', { ownerId: 'u_a' }));
+    await store.saveBill(bill('b2', { ownerId: 'u_b' }));
+    await rooms.setName('u_a', 'เอ');
+    const code = await rooms.inviteCode('b1');
+    assert.deepEqual(await store.clearBills(), { bills: 2, feedback: 0 });
+    assert.equal(await store.getBill('b1'), null);
+    assert.equal(await store.wasDeleted('b2'), true, 'a phone cannot send it back');
+    assert.equal(await rooms.billForCode(code), null);
+    assert.equal(await rooms.getName('u_a'), 'เอ');
   });
 
   test('sign-in moves a device user into the account', async () => {

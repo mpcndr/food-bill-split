@@ -1,11 +1,23 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { FONT_FILES } from '../src/fonts';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../src/store';
+import { ErrorScreen } from '../src/components/ErrorScreen';
 import { C } from '../src/theme';
+
+/** แอปพังระหว่างวาดหน้า: อยู่นอก StoreProvider ห้ามใช้ useStore หรือ router ตรงนี้ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => console.error(error), [error]);
+  return (
+    <SafeAreaProvider>
+      <ErrorScreen kind="crash" primary={{ label: 'ลองใหม่', onPress: () => void retry() }} />
+    </SafeAreaProvider>
+  );
+}
 
 export default function RootLayout() {
   // Kanit ต้องโหลดก่อน ไม่งั้นหน้าแรกจะกระพริบจากฟอนต์ระบบ ถ้าโหลดพลาดก็เปิดแอปต่อด้วยฟอนต์ระบบ

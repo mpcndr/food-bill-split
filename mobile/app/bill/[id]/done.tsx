@@ -12,6 +12,7 @@ import { captureRef } from 'react-native-view-shot';
 import { ChevronRight, Share2 } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign, payerOf, receiptNo, roundUpForTip, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
+import { MissingBill } from '../../../src/components/MissingBill';
 import { progressOf } from '../../../src/collect';
 import { tierFor, useWealth } from '../../../src/companion';
 import { Avatar, Button, Header, T } from '../../../src/components/ui';
@@ -49,7 +50,8 @@ export default function DoneScreen() {
     const t = setTimeout(() => setTipOpen(true), 700);
     return () => clearTimeout(t);
   }, [wantsTip]);
-  if (!bill || !split) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><Header title="ไม่พบบิล" /></SafeAreaView>;
+  if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
+  if (!bill || !split) return <MissingBill id={id} />;
 
   const progress = progressOf(bill, perms, store.myName);
   const done = progress.stage === 'done';
@@ -133,7 +135,7 @@ export default function DoneScreen() {
               <ReceiptLine left="รวมทั้งสิ้น" right={billMoney(split.grandTotal)} size={20} strong />
               {cur ? <ReceiptLine left={`คิดเป็นบาท (1 ${cur.code} = ${bill.currency!.rate} ฿)`} right={fmt(split.people.reduce((a, p) => a + thb(p.total), 0))} muted /> : null}
               <Dashed />
-              <T style={{ textAlign: 'center', fontSize: 14, marginTop: 4 }}>{tip.totalTip > 0 ? `ได้ทิปนังหนู ${fmt(tip.totalTip)} บาท ขอบคุณน้า` : 'หารด้วยแอปขอทาน'}</T>
+              <T style={{ textAlign: 'center', fontSize: 14, marginTop: 4 }}>{'หารด้วยแอปขอทาน'}</T>
               <T style={{ textAlign: 'center', fontSize: 12, color: C.muted, fontWeight: '300' }}>นังหนู, ชุด{tierFor(wealth).name}</T>
 
               {done ? (

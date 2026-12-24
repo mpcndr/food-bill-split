@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TIP_STEPS, formatMoney, roundUpForTip, type Bill, type SplitResult } from '@bill/shared';
+import { formatMoney, roundUpForTip, type Bill, type SplitResult } from '@bill/shared';
 import { Card, IssueList } from './ui.tsx';
 
 interface Props {
@@ -7,10 +7,9 @@ interface Props {
   split: SplitResult;
   update: (fn: (b: Bill) => Bill) => void;
   onCopied?: () => void;
-  onDonateTip?: (amount: number) => void;
 }
 
-export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Props) {
+export function SummaryCard({ bill, split, update, onCopied }: Props) {
   const [copied, setCopied] = useState(false);
   const name = (id: string) => bill.people.find((p) => p.id === id)?.name ?? '?';
   const sum = split.people.reduce((s, p) => s + p.total, 0);
@@ -19,14 +18,9 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
   const tip = roundUpForTip(split, tipBy);
   const tipById = new Map(tip.rows.map((r) => [r.personId, r]));
   const tipOn = tip.rows.some((r) => r.step > 0);
-  const tippers = tip.rows.filter((r) => r.tip > 0).length;
-  const setTip = (personId: string, step: number) =>
-    update((b) => {
-      const next = { ...(b.tipBy ?? {}) };
-      if (step > 0) next[personId] = step;
-      else delete next[personId];
-      return { ...b, tipBy: next };
-    });
+  // เลิกให้ปัดเศษเป็นทิปแล้ว บิลเก่าที่ปัดไว้ยังคิดยอดเดิม และเอาออกได้
+  const dropRounding = (personId: string) =>
+    update((b) => ({ ...b, tipBy: Object.fromEntries(Object.entries(b.tipBy ?? {}).filter(([k]) => k !== personId)) }));
 
   const copy = async () => {
     const lines = [
@@ -34,11 +28,10 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
       ...split.people.map((p) => {
         const t = tipById.get(p.personId)!;
         return t.tip > 0
-          ? `• ${name(p.personId)}: ${formatMoney(t.pay)} ฿ (ยอดจริง ${formatMoney(p.total)} · ให้นังหนู ${formatMoney(t.tip)})`
+          ? `• ${name(p.personId)}: ${formatMoney(t.pay)} ฿ (ยอดจริง ${formatMoney(p.total)} · ปัดเศษ ${formatMoney(t.tip)})`
           : `• ${name(p.personId)}: ${formatMoney(p.total)} ฿`;
       }),
       `รวม ${formatMoney(split.grandTotal)} ฿`,
-      ...(tip.totalTip > 0 ? [`🥣 ปัดเศษให้นังหนู รวม ${formatMoney(tip.totalTip)} ฿`] : []),
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -55,25 +48,6 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
 
   return (
     <Card title="💳 สรุปยอดแต่ละคน" className="summary" actions={<button onClick={copy}>{copied ? 'คัดลอกแล้ว ✓' : '📋 คัดลอก'}</button>}>
-      <div className="tip-box">
-        <div className="tip-head">
-          <span className="tip-avatar" aria-hidden="true">🥣</span>
-          <div className="tip-text">
-            <strong>ปัดเศษ ให้นังหนู (ไม่บังคับ)</strong>
-            <span>
-              {tippers > 0
-                ? `${tippers} คนปัดให้แล้ว · น้องได้ ${formatMoney(tip.totalTip)} ฿`
-                : 'ใครอยากปัด เลือกที่ช่อง “ปัดให้น้อง” ในแถวของตัวเอง'}
-            </span>
-          </div>
-        </div>
-        {tip.totalTip > 0 && onDonateTip && (
-          <button className="primary tip-donate" onClick={() => onDonateTip(tip.totalTip)}>
-            โดเนท {formatMoney(tip.totalTip)} ฿ ให้น้อง
-          </button>
-        )}
-      </div>
-
       <table className="summary-table">
         <thead>
           <tr>
@@ -82,7 +56,7 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
             <th className="n">SC/VAT/อื่น</th>
             {split.adjustment !== 0 && <th className="n">ปัดเศษ</th>}
             <th className="n">ยอดจริง</th>
-            <th className="n">ปัดให้น้อง</th>
+            {tipOn && <th className="n">ปัดเพิ่ม</th>}
             {tipOn && <th className="n">โอนจริง</th>}
           </tr>
         </thead>
@@ -96,21 +70,17 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
                 <td className="n">{formatMoney(p.charges)}</td>
                 {split.adjustment !== 0 && <td className="n">{formatMoney(p.adjustment)}</td>}
                 <td className={`n ${tipOn ? '' : 'total'}`}>{formatMoney(p.total)}</td>
-                <td className="n">
-                  <select
-                    className="tip-select"
-                    aria-label={`${name(p.personId)} ปัดเศษให้น้อง`}
-                    value={t.step}
-                    onChange={(e) => setTip(p.personId, Number(e.target.value))}
-                  >
-                    <option value={0}>ไม่ปัด</option>
-                    {TIP_STEPS.map((s) => (
-                      <option key={s} value={s}>ทีละ {s} ฿</option>
-                    ))}
-                  </select>
-                </td>
                 {tipOn && (
-                  <td className="n total" title={t.tip ? `ให้นังหนู ${formatMoney(t.tip)} ฿` : 'ลงตัวพอดี'}>
+                  <td className="n">
+                    {t.step > 0 && (
+                      <button aria-label={`เอาปัดเศษของ ${name(p.personId)} ออก`} onClick={() => dropRounding(p.personId)}>
+                        เอาออก
+                      </button>
+                    )}
+                  </td>
+                )}
+                {tipOn && (
+                  <td className="n total" title={t.tip ? `ปัดเศษ ${formatMoney(t.tip)} ฿` : 'ลงตัวพอดี'}>
                     {formatMoney(t.pay)}
                     {t.tip > 0 && <div className="tip-mini">+{formatMoney(t.tip)}</div>}
                   </td>
@@ -126,7 +96,7 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
             <td className="n">{formatMoney(split.chargesTotal)}</td>
             {split.adjustment !== 0 && <td className="n">{formatMoney(split.adjustment)}</td>}
             <td className={`n ${tipOn ? '' : 'total'}`}>{formatMoney(sum)}</td>
-            <td className="n">{tip.totalTip > 0 ? `+${formatMoney(tip.totalTip)}` : ''}</td>
+            {tipOn && <td className="n">{tip.totalTip > 0 ? `+${formatMoney(tip.totalTip)}` : ''}</td>}
             {tipOn && <td className="n total">{formatMoney(tip.totalPay)}</td>}
           </tr>
         </tfoot>
@@ -151,7 +121,7 @@ export function SummaryCard({ bill, split, update, onCopied, onDonateTip }: Prop
         {clean ? '✅ ผลรวมทุกคนตรงกับยอดบิล' : '⚠️ ยังมีจุดที่ต้องตรวจสอบ'}
       </p>
       {tip.totalTip > 0 && (
-        <p className="muted small-text">ไฟล์ Excel/CSV ที่ export ยังเป็นยอดจริงตามใบเสร็จ ส่วนที่ปัดขึ้นเป็นเงินโดเนทให้นังหนู</p>
+        <p className="muted small-text">ไฟล์ Excel/CSV ที่ export ยังเป็นยอดจริงตามใบเสร็จ ไม่รวมส่วนที่ปัดขึ้น</p>
       )}
       <IssueList issues={split.issues} />
     </Card>

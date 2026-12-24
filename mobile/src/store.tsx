@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { emptyBill, formatDateTime, type Bill, type BillPermissions } from '@bill/shared';
+import { API_CODE, emptyBill, formatDateTime, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
 import { ApiError, authApi, billsApi, type Account, type SignedIn } from './api';
 import { removePhoto, type ScanDraft } from './drafts';
 
@@ -41,6 +41,8 @@ interface Persisted {
   mascot: MascotSettings;
   /** บิลที่ขึ้นแผ่นให้ดาว/ทิปตอนจบไปแล้ว (bill id -> ดาว, 0 = กดไว้คราวหน้าจนปิดไป) ขึ้นครั้งเดียวต่อบิล */
   rated: Record<string, number>;
+  /** วันที่นังหนูถามว่าให้ทวงไหมครั้งล่าสุด (toDateString) ถามวันละครั้ง */
+  nagAsked: string;
 }
 
 export interface MascotSettings {
@@ -71,7 +73,7 @@ export interface Gang {
   members: string[];
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {} };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '' };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -91,6 +93,8 @@ interface Store extends Persisted {
   setMascot: (key: MascotKey, on: boolean) => void;
   /** แผ่นจบบิลขึ้นแล้ว: stars 1-5 หรือ 0 = ข้าม */
   markRated: (billId: string, stars: number) => void;
+  /** ตอบนังหนูแล้วว่าจะให้ทวงไหม วันนี้ไม่ถามอีก */
+  markNagAsked: () => void;
   setPayout: (id: string) => void;
   setPayQr: (uri: string | null, data?: string | null) => void;
   saveDraft: (d: ScanDraft) => void;
@@ -143,6 +147,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const version = useRef<Record<string, number>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
+  /** Take a bill off this phone, with its drafts. */
+  const dropLocal = useCallback((id: string) => {
+    clearTimeout(timers.current[id]);
+    delete timers.current[id];
+    const { [id]: _bill, ...left } = billsRef.current;
+    billsRef.current = left;
+    setSyncError((e) => ({ ...e, [id]: undefined }));
+    setState((s) => {
+      const { [id]: _gone, ...rest } = s.bills;
+      // its drafts go too
+      const drafts = Object.fromEntries(Object.entries(s.drafts).filter(([, d]) => d.billId !== id));
+      for (const d of Object.values(s.drafts)) if (d.billId === id) removePhoto(d.photo);
+      return { ...s, bills: rest, drafts };
+    });
+  }, []);
+
+  /** The server says the bill was deleted (by its owner, maybe on another phone): remove our copy and say so. */
+  const goneFromServer = useCallback(
+    (id: string, err: unknown): boolean => {
+      if (!(err instanceof ApiError && err.code === API_CODE.BILL_DELETED)) return false;
+      const mine = billsRef.current[id];
+      if (mine) {
+        dropLocal(id);
+        Alert.alert(mine.title || mine.restaurant || 'บิลไม่มีชื่อ', err.message);
+      }
+      return true;
+    },
+    [dropLocal],
+  );
+
   const syncNow = useCallback(async (id: string) => {
     const local = billsRef.current[id];
     if (!local) return;
@@ -153,6 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSyncError((e) => ({ ...e, [id]: undefined }));
       if ((version.current[id] ?? 0) === sent) setState((s) => (s.bills[id] ? { ...s, bills: { ...s.bills, [id]: res.bill } } : s));
     } catch (err) {
+      if (goneFromServer(id, err)) return;
       const msg = err instanceof Error ? err.message : String(err);
       setSyncError((e) => ({ ...e, [id]: msg }));
       if (err instanceof ApiError && err.status === 403) {
@@ -166,7 +201,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-  }, []);
+  }, [goneFromServer]);
 
   const scheduleSync = useCallback(
     (id: string, delay = 500) => {
@@ -236,16 +271,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return false;
       }
     }
-    clearTimeout(timers.current[id]);
-    setState((s) => {
-      const { [id]: _gone, ...rest } = s.bills;
-      // its drafts go too
-      const drafts = Object.fromEntries(Object.entries(s.drafts).filter(([, d]) => d.billId !== id));
-      for (const d of Object.values(s.drafts)) if (d.billId === id) removePhoto(d.photo);
-      return { ...s, bills: rest, drafts };
-    });
+    dropLocal(id);
     return true;
-  }, []);
+  }, [dropLocal]);
 
   const flushSync = useCallback(async () => {
     const waiting = Object.keys(timers.current);
@@ -308,6 +336,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...s, mascot, companion: modeOf(mascot) };
         }),
       markRated: (billId, stars) => setState((s) => ({ ...s, rated: { ...s.rated, [billId]: stars } })),
+      markNagAsked: () => setState((s) => ({ ...s, nagAsked: new Date().toDateString() })),
       setPayout: (payout) => setState((s) => ({ ...s, payout })),
       setPayQr: (payQr, data = null) =>
         setState((s) => {
@@ -338,7 +367,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refreshBill: async (id) => {
         const sent = version.current[id] ?? 0;
         if (timers.current[id]) return; // local edits waiting to go out
-        const fresh = await billsApi.get(id).catch(() => null);
+        const fresh = await billsApi.get(id).catch((err) => (goneFromServer(id, err), null));
         if (!fresh || (version.current[id] ?? 0) !== sent) return;
         setState((s) => (s.bills[id] ? { ...s, bills: { ...s.bills, [id]: fresh.bill } } : s));
         setPerms((p) => ({ ...p, [id]: fresh.permissions }));
@@ -351,7 +380,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       unsynced: () => Object.keys(timers.current).length + Object.values(syncError).filter(Boolean).length,
       signOut,
     }),
-    [state, ready, perms, syncError, flash, flashMood, setFlash, syncNow, createBill, updateBill, deleteBill, flushSync, signedIn, signOut],
+    [state, ready, perms, syncError, flash, flashMood, setFlash, syncNow, createBill, updateBill, deleteBill, flushSync, signedIn, signOut, goneFromServer],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -376,7 +405,7 @@ export function sortedBills(bills: Record<string, Bill>): Bill[] {
   return Object.values(bills).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** Shown when the server has not (yet) granted an action. */
-export function notAllowed(perms: BillPermissions | undefined, what: string) {
-  Alert.alert('ทำไม่ได้นะ', perms ? `คุณไม่มีสิทธิ์${what}` : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ สิทธิ์มาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง');
+/** Shown when the server has not (yet) granted an action. The words come from the server (DENIED in shared/src/permissions.ts). */
+export function notAllowed(perms: BillPermissions | undefined, what: DeniedAction) {
+  Alert.alert('ทำไม่ได้นะ', perms ? (perms.denied?.[what] ?? 'คุณไม่มีสิทธิ์ทำสิ่งนี้') : 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ สิทธิ์มาจากเซิร์ฟเวอร์เท่านั้น ลองใหม่อีกครั้ง');
 }

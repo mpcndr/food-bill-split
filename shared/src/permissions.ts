@@ -110,6 +110,19 @@ export interface ObjPerms {
   delete: boolean;
 }
 
+/** ข้อความตอนกดสิ่งที่ไม่มีสิทธิ์ เซิร์ฟเวอร์ส่งไปกับ permissions แอปแค่แสดง */
+export const DENIED = {
+  addPerson: 'คุณเพิ่มคนในบิลนี้ไม่ได้',
+  addItem: 'คุณเพิ่มรายการในบิลนี้ไม่ได้',
+  editItem: 'แก้รายการนี้ได้เฉพาะคนที่เพิ่ม',
+  editShare: 'คุณแก้ว่าใครกินอะไรไม่ได้',
+  addCharge: 'เพิ่มค่าใช้จ่ายได้เฉพาะเจ้าของบิล',
+  markPaid: 'ยืนยันว่าได้รับเงินได้เฉพาะเจ้าของบิล',
+  claim: 'เลือกคนนี้ไม่ได้ อาจมีคนเลือกไปแล้ว หรือคุณเลือกคนอื่นไว้',
+  tip: 'ทิปแทนคนอื่นไม่ได้ เจ้าตัวต้องกดเอง',
+} as const;
+export type DeniedAction = keyof typeof DENIED;
+
 /** What the server sends to a client together with a bill. Clients render from this only. */
 export interface BillPermissions {
   userId: string;
@@ -120,6 +133,8 @@ export interface BillPermissions {
   receipts: Record<string, ObjPerms>;
   items: Record<string, ObjPerms & { share: boolean }>;
   charges: Record<string, ObjPerms>;
+  /** what to tell the user when one of these is not allowed */
+  denied: Record<DeniedAction, string>;
 }
 
 export function permissionsFor(bill: Bill, userId: string): BillPermissions {
@@ -146,6 +161,7 @@ export function permissionsFor(bill: Bill, userId: string): BillPermissions {
     receipts: map(bill.receipts, (r) => ({ edit: c('receipt', 'edit', r), delete: c('receipt', 'delete', r) })),
     items: map(bill.items, (i) => ({ edit: c('item', 'edit', i), delete: c('item', 'delete', i), share: c('share', 'edit') })),
     charges: map(bill.charges, (x) => ({ edit: c('charge', 'edit', x), delete: c('charge', 'delete', x) })),
+    denied: DENIED,
   };
 }
 

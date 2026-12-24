@@ -11,6 +11,7 @@
     "train:export": "node scripts/export-training.mjs",
     "db:import": "tsx src/dbCli.ts import",
     "db:backup": "tsx src/dbCli.ts backup",
+    "db:clear": "tsx src/dbCli.ts clear",
     "feedback": "tsx src/dbCli.ts feedback"
   },
   "dependencies": {

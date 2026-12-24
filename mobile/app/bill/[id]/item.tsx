@@ -27,7 +27,7 @@ export default function ItemSheet() {
 
   const save = (more: boolean) => {
     if (!valid) return setTried(true);
-    if (existing ? !perms?.items[existing.id]?.edit : !perms?.create.item) return notAllowed(perms, existing ? 'แก้รายการนี้ (แก้ได้เฉพาะคนที่เพิ่ม)' : 'เพิ่มรายการในบิลนี้');
+    if (existing ? !perms?.items[existing.id]?.edit : !perms?.create.item) return notAllowed(perms, existing ? 'editItem' : 'addItem');
     const shares = Object.fromEntries(
       who.map((pid) => [pid, existing && (existing.shares[pid] ?? 0) > 0 ? existing.shares[pid] : 1]),
     );
