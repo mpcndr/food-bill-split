@@ -6,7 +6,7 @@ import { parseNumber } from '@bill/shared';
 import { C, R, shadow, tintFor } from '../theme';
 import { FONT, withFont, INPUT_FONT } from '../fonts';
 
-export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number }) {
+export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number; ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip'; accessibilityLabel?: string }) {
   return (
     <Text style={withFont([styles.text, style])} {...rest}>
       {children}

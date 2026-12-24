@@ -49,19 +49,20 @@ export default function ShareSheet() {
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 14 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <T style={{ fontSize: 22, fontWeight: '600' }} numberOfLines={2}>
-            {item.name || item.nameTh}
-          </T>
-          <T style={{ color: C.muted, fontSize: 13 }}>{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `${item.qty} ชิ้น` : ''].filter(Boolean).join(', ')}</T>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 6, marginRight: 8 }}>
-          {p?.edit && (
-            <IconButton label="แก้รายการ" size={36} bg={C.line} onPress={() => router.replace({ pathname: '/bill/[id]/item', params: { id: bill.id, itemId: item.id } })}>
-              <Pencil size={16} color={C.ink} />
-            </IconButton>
-          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {/* ชื่อยาวย่อตรงกลาง เห็นทั้งต้นและท้าย ชื่อเต็มดูได้ตอนกดแก้ */}
+            <T style={{ fontSize: 22, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={item.name || item.nameTh}>
+              {item.name || item.nameTh}
+            </T>
+            {p?.edit && !closed ? (
+              <IconButton label="แก้รายการ" size={32} bg={C.line} onPress={() => router.replace({ pathname: '/bill/[id]/item', params: { id: bill.id, itemId: item.id } })}>
+                <Pencil size={15} color={C.ink} />
+              </IconButton>
+            ) : null}
+          </View>
+          <T style={{ color: C.muted, fontSize: 13 }} numberOfLines={1} ellipsizeMode="middle">{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `${item.qty} ชิ้น` : ''].filter(Boolean).join(', ')}</T>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T style={{ fontSize: 22 }}>{item.lineTotal === null ? '?' : `${fmt(item.lineTotal)} ฿`}</T>
