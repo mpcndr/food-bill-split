@@ -45,6 +45,8 @@ interface Persisted {
   rated: Record<string, number>;
   /** วันที่นังหนูถามว่าให้ทวงไหมครั้งล่าสุด (toDateString) ถามวันละครั้ง */
   nagAsked: string;
+  /** กลุ่มที่ถามเรื่องแก๊งไปแล้ว (key จาก gangAsk.ts) ไม่ถามซ้ำ */
+  gangAsked: string[];
   /** bills with edits the server hasn't got yet. The others are read from the server on start, never sent back */
   dirty: Record<string, true>;
 }
@@ -79,7 +81,7 @@ export interface Gang {
   members: string[];
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', payVia: null, dirty: {} };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', gangAsked: [], payVia: null, dirty: {} };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -117,6 +119,7 @@ interface Store extends Persisted {
   /** add or replace a gang (same id = replace) */
   saveGang: (gang: Gang) => void;
   removeGang: (id: string) => void;
+  markGangAsked: (key: string) => void;
   /** a bill someone shared with us (after the owner approved) */
   adoptBill: (bill: Bill, permissions: BillPermissions) => void;
   /** take the server's copy of a shared bill, unless we have edits not sent yet */
@@ -426,6 +429,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cheekyOk: (key) => state.companion === 'normal' && state.mascot.cheeky && state.cheeky?.[key] !== new Date().toDateString(),
       setMyName: (myName) => setState((s) => ({ ...s, myName })),
       saveGang: (gang) => setState((s) => ({ ...s, gangs: [...(s.gangs ?? []).filter((g) => g.id !== gang.id), gang] })),
+      markGangAsked: (key) => setState((s) => ({ ...s, gangAsked: [...s.gangAsked.filter((k) => k !== key), key].slice(-100) })),
       removeGang: (id) => setState((s) => ({ ...s, gangs: (s.gangs ?? []).filter((g) => g.id !== id) })),
       adoptBill: (bill, permissions) => {
         version.current[bill.id] = (version.current[bill.id] ?? 0) + 1;
