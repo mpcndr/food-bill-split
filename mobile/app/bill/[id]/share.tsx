@@ -44,7 +44,7 @@ export default function ShareSheet() {
         : total < max
           ? `ลงไป ${total} จาก ${max} ชิ้น ถ้าไม่ใส่เพิ่ม จะหารทั้งหมดตามนี้`
           : eaters < bill.people.length || !equal
-            ? `ครบ ${max} ชิ้นแล้ว`
+            ? `ครบ ${max} ชิ้นแล้ว${bill.people.some((p) => stepPieces(item.shares, p.id, 1, item.qty)) ? ' กด + ให้อีกคน = แบ่งกันคนละครึ่งชิ้น' : ''}`
             : '';
 
   return (

@@ -1,8 +1,10 @@
 /**
  * ใครกินกี่ชิ้น: กติกาเดียวใช้ทั้งหน้าเลือกคนกินและหน้าแก้รายการ
  * - จานเดียว (x1): กินหรือไม่กิน คนที่กินหารเท่ากัน
- * - หลายชิ้น (xN): นับเป็นชิ้น คนหนึ่งไม่เกิน N และรวมทุกคนไม่เกิน N
+ * - หลายชิ้น (xN): นับเป็นชิ้น ครึ่งชิ้นได้ (แบ่งชิ้นเดียวกันสองคน) รวมทุกคนไม่เกิน N
  *   ยกเว้นทุกคนคนละ 1 คือแบ่งกันกิน (2 จาน กิน 4 คน) อันนี้คนเกินจำนวนชิ้นได้
+ * - ครบ N แล้วกดเพิ่มให้อีกคน = แบ่งครึ่งชิ้นจากคนที่มีมากกว่า (A 2 แล้วกด B -> A 1.5, B 0.5)
+ *   ทำเฉพาะตอนที่มีคนเดียวให้แบ่ง ถ้ามีหลายคนเดาไม่ได้ว่าของใคร
  */
 type Shares = Record<string, number>;
 
@@ -21,10 +23,10 @@ export function sharedEqually(shares: Shares): boolean {
 }
 
 function allowed(shares: Shares, qty: number | null): boolean {
-  return sum(shares) <= maxPieces(qty) || Object.values(shares).every((n) => n <= 1);
+  return sum(shares) <= maxPieces(qty) || Object.values(eaters(shares)).every((n) => n === 1);
 }
 
-/** One piece more or less for a person; null when that isn't possible. Old half portions go to whole ones. */
+/** More or less for a person; null when that isn't possible. */
 export function stepPieces(shares: Shares, id: string, by: 1 | -1, qty: number | null): Shares | null {
   const now = shares[id] ?? 0;
   if (maxPieces(qty) === 1) {
@@ -34,10 +36,19 @@ export function stepPieces(shares: Shares, id: string, by: 1 | -1, qty: number |
     else delete next[id];
     return next;
   }
-  const v = by === 1 ? Math.floor(now) + 1 : Math.ceil(now) - 1;
-  if (v < 0) return null;
-  const next = eaters({ ...shares, [id]: v });
-  return by === -1 || allowed(next, qty) ? next : null;
+  const put = (v: number, from: Shares = shares) => eaters({ ...from, [id]: v });
+  if (by === -1) {
+    if (now <= 0) return null;
+    const next = put(Math.ceil(now * 2 - 1) / 2);
+    // แบ่งกันกินเกินจำนวนชิ้นอยู่ ไม่มีครึ่ง เอาออกเลย
+    return allowed(next, qty) ? next : put(0);
+  }
+  // คนใหม่เริ่มที่ 1 ชิ้นถ้ายังเหลือ จากนั้นทีละครึ่ง
+  for (const v of now > 0 ? [Math.floor(now * 2 + 1) / 2] : [1, 0.5]) if (allowed(put(v), qty)) return put(v);
+  const donors = Object.entries(shares).filter(([k, n]) => k !== id && n >= now + 1);
+  if (donors.length !== 1) return null;
+  const next = put(now + 0.5, { ...shares, [donors[0][0]]: donors[0][1] - 0.5 });
+  return allowed(next, qty) ? next : null;
 }
 
 /** After the number of pieces or the eaters changed: portions that no longer fit become an equal split. */
