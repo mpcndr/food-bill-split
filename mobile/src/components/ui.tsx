@@ -1,7 +1,7 @@
 import { cloneElement, isValidElement, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { Check, ChevronLeft, Minus, Plus } from 'lucide-react-native';
+import { Check, ChevronLeft, Minus, Plus, Trash2 } from 'lucide-react-native';
 import { parseNumber } from '@bill/shared';
 import { C, R, shadow, tintFor } from '../theme';
 import { FONT, withFont, INPUT_FONT } from '../fonts';
@@ -87,6 +87,15 @@ export function IconButton({ label, onPress, children, size = 44, bg = C.surface
       style={({ pressed }) => [styles.iconBtn, { width: size, height: size, backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}
     >
       {children}
+    </Pressable>
+  );
+}
+
+/** ถังขยะไอคอนอย่างเดียว อยู่ขวาสุดของแถวปุ่มล่าง ข้างปุ่มหลัก */
+export function DeleteButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.btn, { width: 56, paddingHorizontal: 0, backgroundColor: C.dangerSoft, opacity: pressed ? 0.7 : 1 }]}>
+      <Trash2 size={22} color={C.danger} />
     </Pressable>
   );
 }

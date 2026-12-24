@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Trash2 } from 'lucide-react-native';
 import { fitPieces, newItem, type BillItem } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
-import { Avatar, Button, Field, IconButton, MoneyField, Stepper, T } from '../../../src/components/ui';
+import { Avatar, Button, Field, DeleteButton, MoneyField, Stepper, T } from '../../../src/components/ui';
 import { C, R } from '../../../src/theme';
 
 export default function ItemSheet() {
@@ -88,14 +87,7 @@ export default function ItemSheet() {
       onContentSizeChange={(_w, h) => fit(h)}
     >
       {detent ? <Stack.Screen options={{ sheetAllowedDetents: [detent, 1] }} /> : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
-        {existing && perms?.items[existing.id]?.delete ? (
-          <IconButton label="ลบรายการ" onPress={remove} bg={C.line}>
-            <Trash2 size={20} color={C.accentInk} />
-          </IconButton>
-        ) : null}
-      </View>
+      <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
       <Field label="ชื่อรายการ" value={name} onChangeText={setName} placeholder="เช่น ข้าวผัดกุ้ง" error={showError && !name.trim() && !nameTh.trim() ? 'ใส่ชื่อรายการ' : null} />
       <Field label="คำแปล (ไม่ใส่ก็ได้)" value={nameTh} onChangeText={setNameTh} placeholder="เช่น แซลมอนย่าง" />
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
@@ -135,6 +127,7 @@ export default function ItemSheet() {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!existing && <Button kind="secondary" label="+ เพิ่มอีก" style={{ width: 120 }} onPress={() => save(true)} />}
         <Button label="บันทึก" style={{ flex: 1 }} onPress={() => save(false)} />
+        {existing && perms?.items[existing.id]?.delete ? <DeleteButton label="ลบรายการ" onPress={remove} /> : null}
       </View>
     </ScrollView>
   );

@@ -1,9 +1,9 @@
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { maxPieces, sharedEqually, stepPieces } from '@bill/shared';
-import { Check, Pencil, Trash2 } from 'lucide-react-native';
+import { Check, Pencil } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { notAllowed, useBill } from '../../../src/store';
-import { Avatar, Button, IconButton, Stepper, T } from '../../../src/components/ui';
+import { Avatar, Button, DeleteButton, IconButton, Stepper, T } from '../../../src/components/ui';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function ShareSheet() {
@@ -62,11 +62,6 @@ export default function ShareSheet() {
               <Pencil size={16} color={C.ink} />
             </IconButton>
           )}
-          {p?.delete && (
-            <IconButton label="ลบรายการ" size={36} bg={C.line} onPress={remove}>
-              <Trash2 size={16} color={C.accentInk} />
-            </IconButton>
-          )}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T style={{ fontSize: 22 }}>{item.lineTotal === null ? '?' : `${fmt(item.lineTotal)} ฿`}</T>
@@ -115,7 +110,10 @@ export default function ShareSheet() {
       })}
       {note ? <T style={{ color: C.muted, fontSize: 13 }}>{note}</T> : null}
       {!total && !closed ? <T style={{ color: C.danger, fontSize: 13 }}>ยังไม่มีใครกินจานนี้</T> : null}
-      <Button label={closed ? 'ปิด' : 'เรียบร้อย'} onPress={() => router.back()} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button label={closed ? 'ปิด' : 'เรียบร้อย'} style={{ flex: 1 }} onPress={() => router.back()} />
+        {p?.delete && !closed ? <DeleteButton label="ลบรายการ" onPress={remove} /> : null}
+      </View>
     </ScrollView>
   );
 }
