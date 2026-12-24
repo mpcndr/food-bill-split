@@ -130,7 +130,7 @@ export default function DoneScreen() {
               <T style={{ textAlign: 'center', fontSize: 12, color: C.muted, fontWeight: '300' }}>นังหนู, ชุด{tierFor(wealth).name}</T>
 
               {done ? (
-                <Stamp label="จ่ายครบ" date={lastPaid ? day(lastPaid) : undefined} color={C.strong} bg="rgba(255,255,255,0.4)" style={{ position: 'absolute', right: 14, top: 26, opacity: 0.85 }} />
+                <Stamp label="จ่ายครบ" date={lastPaid ? day(lastPaid) : undefined} color={C.ok} bg="rgba(255,255,255,0.4)" style={{ position: 'absolute', right: 14, top: 26, opacity: 0.85 }} />
               ) : null}
             </View>
             <TornEdge color={C.surface} />
