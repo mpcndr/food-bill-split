@@ -1,16 +1,16 @@
 /**
  * แท็บฉัน: ของตั้งค่าทั้งหมดรวมที่เดียว (เดิมกระจายอยู่มุมบนขวาของหน้าแรก)
- * ชื่อเล่นกับเข้าระบบ / พร้อมเพย์รับเงิน / นังหนู (สวิตช์, /mascot) / แก๊งเพื่อน (/gangs) / เข้าบิลเพื่อน / วิธีใช้ / เวอร์ชัน
+ * ชื่อเล่นกับเข้าระบบ / พร้อมเพย์รับเงิน / นังหนู (สวิตช์, /mascot) / แก๊งเพื่อน (/gangs) / วิธีใช้ (เข้าบิลเพื่อนอยู่หน้าแรก) / เวอร์ชัน
  * หน้าตาตาม V7Me ใน canvas
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronRight, CircleHelp, DoorOpen, MessageCircle, Users, Wallet } from 'lucide-react-native';
-import { APP_BUILT, APP_VERSION, formatPromptPayId, normalizePromptPayId } from '@bill/shared';
+import { ChevronRight, CircleHelp, MessageCircle, Users, Wallet } from 'lucide-react-native';
+import { APP_BUILT, APP_VERSION, formatPromptPayId } from '@bill/shared';
 import { serverVersion } from '../../src/api';
-import { useStore } from '../../src/store';
+import { usePayChannel, useStore } from '../../src/store';
 import { Avatar, IconTile, T } from '../../src/components/ui';
 import { Companion } from '../../src/components/Companion';
 import { tierFor, useWealth } from '../../src/companion';
@@ -38,7 +38,7 @@ export default function Me() {
   useEffect(() => {
     serverVersion().then(setServer);
   }, []);
-  const pp = normalizePromptPayId(store.payout);
+  const pay = usePayChannel();
   const gangs = store.gangs ?? [];
 
   const switchesOn = Object.values(store.mascot).filter(Boolean).length;
@@ -66,12 +66,11 @@ export default function Me() {
             icon={<Wallet size={18} color={C.ink} />}
             tint={TINTS[2]}
             title="ช่องทางรับเงิน"
-            value={store.payQr ? 'QR ธนาคาร' : pp ? formatPromptPayId(pp) : 'ยังไม่ใส่'}
+            value={pay.kind === 'qr' ? 'QR ธนาคาร' : pay.promptpay ? formatPromptPayId(pay.promptpay) : 'ยังไม่ใส่'}
             onPress={() => router.push('/payout')}
           />
           <Row icon={<MessageCircle size={18} color={C.ink} />} tint={TINTS[1]} title="นังหนู" value={store.mascot.show ? `เปิดอยู่ ${switchesOn} จาก 5` : 'ซ่อนอยู่'} onPress={() => router.push('/mascot')} />
           <Row icon={<Users size={18} color={C.ink} />} tint={TINTS[0]} title="แก๊งเพื่อน" value={gangs.length ? `${gangs.length} แก๊ง` : 'ยังไม่มี'} onPress={() => router.push('/gangs')} />
-          <Row icon={<DoorOpen size={18} color={C.ink} />} tint={TINTS[3]} title="เข้าบิลของเพื่อน" value="ใส่รหัส" onPress={() => router.push('/join')} />
           <Row icon={<CircleHelp size={18} color={C.ink} />} tint={TINTS[4]} title="วิธีใช้" onPress={() => router.push('/tutorial')} last />
         </View>
 

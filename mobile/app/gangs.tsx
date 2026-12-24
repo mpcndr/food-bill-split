@@ -29,7 +29,7 @@ export default function Gangs() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="แก๊งเพื่อน" right={gangs.length ? <T style={{ color: C.muted, fontSize: 13 }}>{`${gangs.length} แก๊ง`}</T> : undefined} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64, gap: 12 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 12, gap: 12 }}>
         <T style={{ color: C.muted, fontSize: 13, fontWeight: '300' }}>ตอนใส่คนในบิล แตะชื่อแก๊งทีเดียวได้ทุกคน</T>
 
         {gangs.map((g) => (
@@ -67,7 +67,7 @@ export default function Gangs() {
           <T>ตั้งแก๊งใหม่</T>
         </Pressable>
         <T style={{ fontSize: 12, fontWeight: '300', color: C.muted, textAlign: 'center' }}>
-          {gangs.length ? 'แตะดินสอเพื่อเปลี่ยนชื่อ เพิ่มหรือเอาคนออก หรือลบแก๊ง บิลเก่าไม่เปลี่ยน' : 'หรือตอนใส่คนในบิล กด "เก็บเป็นแก๊ง" ก็ได้'}
+          {gangs.length ? 'แตะดินสอเพื่อเปลี่ยนชื่อ เพิ่มหรือเอาคนออก หรือลบแก๊ง บิลเก่าไม่เปลี่ยน' : 'หรือใส่คนในบิลก่อน แล้วแอปจะถามให้ว่าจำเป็นแก๊งไหม'}
         </T>
       </ScrollView>
     </SafeAreaView>

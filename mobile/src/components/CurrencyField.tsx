@@ -75,7 +75,7 @@ export function CurrencyField({ value, onChange, disabled }: { value: BillCurren
           </T>
         </View>
       ) : null}
-      {error ? <T style={{ fontSize: 12, color: C.accentInk }}>{error}</T> : null}
+      {error ? <T style={{ fontSize: 12, color: C.danger }}>{error}</T> : null}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>

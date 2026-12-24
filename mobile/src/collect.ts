@@ -1,9 +1,9 @@
 /**
  * เก็บเงิน: บิลไหนถึงขั้นไหน ใครยังไม่โอนให้เรา และข้อความที่นังหนูใช้ทวง
- * คนออกเงิน = คนที่เรากด "นี่คือฉัน" ในบิล หรือคนที่ชื่อตรงกับชื่อเล่นของเรา
+ * คนออกเงินเลือกไว้ในบิล (payerId) หน้าแรกนับเฉพาะบิลที่เราเป็นคนออกเงิน
  */
 import { useMemo } from 'react';
-import { billProgress, formatPromptPayId, normalizePromptPayId, payerOf, type Bill, type BillProgress, type BillPermissions, type Debt } from '@bill/shared';
+import { billProgress, formatPromptPayId, normalizePromptPayId, payerOf, personOf, type Bill, type BillProgress, type BillPermissions, type Debt } from '@bill/shared';
 import { splitInThb } from './companion';
 import { useStore } from './store';
 import { fmt } from './theme';
@@ -19,7 +19,7 @@ export interface OwedRow extends Debt {
   days: number;
 }
 
-/** Everybody who still owes me, across my bills, oldest first. Only bills I own and already sent. */
+/** Everybody who still owes me, across the bills I paid for, oldest first. Only bills already sent. */
 export function useOwed(): { rows: OwedRow[]; total: number; paid: number; debtors: number; bills: number } {
   const store = useStore();
   return useMemo(() => {
@@ -29,8 +29,8 @@ export function useOwed(): { rows: OwedRow[]; total: number; paid: number; debto
     let bills = 0;
     for (const b of Object.values(store.bills)) {
       const perms = store.perms[b.id];
-      if (perms && perms.role !== 'owner') continue;
       const p = progressOf(b, perms, store.myName);
+      if (!p.payerId || p.payerId !== personOf(b, perms?.userId, store.myName) || perms?.bill.collector === false) continue;
       if (p.stage !== 'collect' && p.stage !== 'done') continue;
       paid += p.paid;
       debtors += p.debtors;

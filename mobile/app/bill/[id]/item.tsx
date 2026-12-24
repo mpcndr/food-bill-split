@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Alert, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Trash2 } from 'lucide-react-native';
 import { newItem, type BillItem } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
@@ -19,6 +20,14 @@ export default function ItemSheet() {
   const [who, setWho] = useState<string[]>(existing ? Object.keys(existing.shares).filter((k) => (existing.shares[k] ?? 0) > 0) : []);
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState(0);
+  // แผ่นสูงพอดีกับของข้างใน ปุ่มบันทึกจะได้ไม่ตกขอบจอ (ขึ้นทีละ 5% และไม่หดกลับ แผ่นจะได้ไม่ขยับไปมา)
+  const { height: screen } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [detent, setDetent] = useState<number | null>(null);
+  const fit = (content: number) => {
+    const need = Math.ceil(((content + insets.bottom) / (screen - insets.top - 10)) * 20) / 20;
+    setDetent((d) => Math.max(d ?? 0.5, Math.min(0.95, need)));
+  };
   if (!bill) return null;
 
   const receiptId = existing?.receiptId ?? bill.receipts[bill.receipts.length - 1].id;
@@ -81,7 +90,14 @@ export default function ItemSheet() {
   } else if (valid) say = who.length ? `${who.length} คนกินนะ เดี๋ยวหนูหารให้` : 'ดูน่าอร่อยจัง~';
 
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ backgroundColor: C.bg }}
+      contentContainerStyle={{ padding: 18, gap: 12 }}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      onContentSizeChange={(_w, h) => fit(h)}
+    >
+      {detent ? <Stack.Screen options={{ sheetAllowedDetents: [detent, 1] }} /> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
         {existing && perms?.items[existing.id]?.delete ? (

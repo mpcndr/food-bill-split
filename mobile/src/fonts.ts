@@ -35,8 +35,12 @@ const light = (w: TextStyle['fontWeight']) => (typeof w === 'string' ? Number(w)
  */
 const LINE = 1.4;
 
+/**
+ * letterSpacing: 0 ต้องใส่ไว้: iOS เอาช่องกรอกเก่ามาใช้ซ้ำ ถ้าช่องก่อนหน้าเคยเว้นตัวอักษร placeholder ของช่องใหม่จะห่างตาม
+ * และอย่าใส่ letterSpacing ใน TextInput ช่องไหน
+ */
 /** ใส่ในสไตล์ของ TextInput ทุกตัว: Kanit + ไม่เผื่อช่องว่างบนล่างเพิ่ม (Android) และตัวหนังสืออยู่กลางช่อง */
-export const INPUT_FONT: TextStyle = { fontFamily: FONT.regular, includeFontPadding: false, textAlignVertical: 'center' };
+export const INPUT_FONT: TextStyle = { fontFamily: FONT.regular, includeFontPadding: false, textAlignVertical: 'center', letterSpacing: 0 };
 
 export function withFont(style: StyleProp<TextStyle>): TextStyle {
   const { fontWeight, ...flat } = StyleSheet.flatten(style) ?? {};

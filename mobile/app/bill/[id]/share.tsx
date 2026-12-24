@@ -13,6 +13,7 @@ export default function ShareSheet() {
   if (!bill || !item) return null;
 
   const p = perms?.items[item.id];
+  const closed = !!bill.closedAt;
   const remove = () =>
     Alert.alert('ลบรายการนี้?', item.name || item.nameTh, [
       { text: 'ยกเลิก', style: 'cancel' },
@@ -29,13 +30,9 @@ export default function ShareSheet() {
     !p?.share ? notAllowed(perms, 'editShare') : update((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? { ...i, shares } : i)) }));
   const total = bill.people.reduce((s, p) => s + (item.shares[p.id] ?? 0), 0);
   const ppp = total && item.lineTotal !== null ? item.lineTotal / total : 0;
-  const over = item.qty !== null && total > item.qty;
 
-  const say = !total
-    ? 'ยังไม่มีใครกินเลย ใครกินบ้างคะ~'
-    : over
-      ? `รวม ${total} ส่วน เกินจำนวนจริง (${item.qty} ชิ้น) ใครแอบกินเพิ่ม?`
-      : `รวม ${total} ส่วน, หารให้แล้วน้า`;
+  // จานเดียวกินกันกี่คนก็ได้ จำนวนส่วนไม่ต้องเท่าจำนวนชิ้น
+  const say = !total ? 'ยังไม่มีใครกินเลย ใครกินบ้างคะ~' : `รวม ${total} ส่วน, หารให้แล้วน้า`;
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 14 }}>
@@ -63,10 +60,10 @@ export default function ShareSheet() {
           <T style={{ color: C.muted, fontSize: 12 }}>ส่วนละ {total ? fmt(ppp) : '-'} ฿</T>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      {closed ? null : <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button kind="secondary" style={{ minHeight: 40, backgroundColor: C.accentSoft }} label="ทุกคนคนละ 1" onPress={() => setShares(Object.fromEntries(bill.people.map((p) => [p.id, 1])))} />
         <Button kind="secondary" style={{ minHeight: 40 }} label="ล้าง" onPress={() => setShares({})} />
-      </View>
+      </View>}
       {bill.people.map((p) => {
         const n = item.shares[p.id] ?? 0;
         return (
@@ -76,12 +73,12 @@ export default function ShareSheet() {
               <T style={{ fontWeight: '600' }}>{p.name}</T>
               <T style={{ color: C.muted, fontSize: 12 }}>{n ? `${fmt(n * ppp)} ฿` : 'ไม่ได้กิน'}</T>
             </View>
-            <Stepper label={p.name} value={n} step={0.5} tone={n ? C.accentSoft : C.soft} onChange={(v) => setShares({ ...item.shares, [p.id]: v })} />
+            {closed ? <T style={{ color: C.muted, paddingRight: 8 }}>{n ? `${n} ส่วน` : ''}</T> : <Stepper label={p.name} value={n} step={0.5} tone={n ? C.accentSoft : C.soft} onChange={(v) => setShares({ ...item.shares, [p.id]: v })} />}
           </View>
         );
       })}
-      <CompanionNote mood={!total || over ? 'worry' : 'cheer'} say={say} tone={!total || over ? C.accentInk : C.ink} />
-      <Button label="เรียบร้อย" onPress={() => router.back()} />
+      {closed ? null : <CompanionNote mood={!total ? 'worry' : 'cheer'} say={say} tone={!total ? C.accentInk : C.ink} />}
+      <Button label={closed ? 'ปิด' : 'เรียบร้อย'} onPress={() => router.back()} />
     </ScrollView>
   );
 }

@@ -14,10 +14,11 @@ import { captureRef } from 'react-native-view-shot';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, UtensilsCrossed, Wallet } from 'lucide-react-native';
-import { computeSplit, currencyInfo, isForeign, normalizePromptPayId, type BillStage } from '@bill/shared';
-import { sortedBills, useStore } from '../../src/store';
+import { computeSplit, currencyInfo, isForeign, type BillStage } from '@bill/shared';
+import { sortedBills, usePayChannel, useStore } from '../../src/store';
 import { Button, IconTile, SectionTitle, T, Avatar } from '../../src/components/ui';
 import { NagCard } from '../../src/components/NagCard';
+import { BillFinish } from '../../src/components/BillFinish';
 import { MONO } from '../../src/fonts';
 import { Companion, type Mood } from '../../src/components/Companion';
 import { Dashed, ProgressRing, ReceiptCard } from '../../src/components/Receipt';
@@ -42,6 +43,9 @@ const STAGE_TAG: Record<BillStage, { bg: string; fg: string }> = {
 
 export default function Home() {
   const store = useStore();
+  const pay = usePayChannel();
+  /** the bill whose last person was just marked as paid: ask for stars once the undo card is gone */
+  const [finished, setFinished] = useState<string | null>(null);
   const bills = sortedBills(store.bills);
   const wealth = useWealth();
   const level = tierFor(wealth).name;
@@ -79,11 +83,11 @@ export default function Home() {
     setTimeout(() => setReact(null), 3500);
   };
   const nag = async (row: OwedRow) => {
-    const res = await Share.share({ message: nagText(row, store.payout, store.myName, store.mascot.nag) }).catch(() => null);
+    const res = await Share.share({ message: nagText(row, pay.promptpay ?? '', store.myName, store.mascot.nag) }).catch(() => null);
     if (!res || res.action === Share.dismissedAction) return;
     flashBack(`ไปทวง${row.name}ให้แล้วน้า~\nแบบน่ารัก ๆ ไม่ประจาน`, 'collect');
     // ต่อด้วยรูปทวง (QR ใส่ยอดของคนนั้น) ถ้ามีพร้อมเพย์หรือ QR ธนาคาร
-    if (!normalizePromptPayId(store.payout) && !store.payQr) return;
+    if (!pay.kind) return;
     Alert.alert('ส่งรูปทวงต่อไหม', `รูปมี QR ใส่ยอด ${fmt(row.amount)} บาทไว้แล้ว ${row.name}สแกนจ่ายได้เลย`, [
       { text: 'ไม่ต้อง', style: 'cancel' },
       { text: 'ส่งรูป', onPress: () => void nagPicture(row) },
@@ -107,6 +111,7 @@ export default function Home() {
     store.updateBill(row.billId, (b) => ({ ...b, paidAt: { ...(b.paidAt ?? {}), [row.personId]: new Date().toISOString() } }));
     setJustPaid(row);
     setTimeout(() => setJustPaid((j) => (j === row ? null : j)), 4000);
+    if (!owed.rows.some((r) => r !== row && r.billId === row.billId)) setFinished(row.billId);
     const left = owed.rows.length - 1;
     flashBack(left > 0 ? `${row.name} โอนแล้ว เย้~\nเหลือเก็บอีก ${left} คน` : `${row.name} โอนแล้ว ครบทุกคนแล้ว~\nพี่ไม่ต้องตามใครแล้วนะ`, 'cheer');
   };
@@ -115,6 +120,7 @@ export default function Home() {
       const { [row.personId]: _gone, ...rest } = b.paidAt ?? {};
       return { ...b, paidAt: rest };
     });
+    setFinished(null);
     setJustPaid(null);
     setReact(null);
   };
@@ -157,10 +163,10 @@ export default function Home() {
       ]
     : undefined;
 
-  const mascot = <Companion perch actions={nagActions} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : askNag ? `${askNag.name}ค้างมา ${askNag.days} วันแล้ว\nให้หนูทวงให้ไหม พี่ไม่ต้องพูดเอง` : say} />;
+  const mascot = <Companion perch actions={nagActions} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : askNag ? `${askNag.name} ค้างมา ${askNag.days} วันแล้ว\nให้หนูทวงให้ไหม พี่ไม่ต้องพูดเอง` : say} />;
 
-  const tagFor = (stage: BillStage, paid: number, debtors: number) =>
-    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : 'เก็บครบ';
+  const tagFor = (stage: BillStage, paid: number, debtors: number, closed: boolean) =>
+    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : closed ? 'ปิดบิลแล้ว' : 'รอปิดบิล';
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
@@ -199,16 +205,6 @@ export default function Home() {
                 </Pressable>
               </View>
             </ReceiptCard>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/join')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accentSoft, borderRadius: 20, padding: 12, paddingHorizontal: 14, minHeight: 64, opacity: pressed ? 0.85 : 1 })}>
-              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-                <UserPlus size={20} color={C.accentInk} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontSize: 15 }}>เพื่อนเป็นคนเปิดบิล?</T>
-                <T style={{ fontSize: 12, fontWeight: '300', color: C.accentInk }}>ใส่รหัส 6 ตัวที่เพื่อนส่งมา ช่วยกันใส่รายการได้</T>
-              </View>
-              <ChevronRight size={18} color={C.accentInk} />
-            </Pressable>
           </>
         ) : (
           <ReceiptCard color={C.strong} style={{ marginTop: store.companion === 'hidden' ? 0 : 30 }} perch={mascot}>
@@ -258,6 +254,17 @@ export default function Home() {
           </ReceiptCard>
         )}
 
+        {/* เข้าบิลของเพื่อน: อยู่หน้าแรกเสมอ */}
+        <Pressable accessibilityRole="button" onPress={() => router.push('/join')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accentSoft, borderRadius: 20, padding: 10, paddingHorizontal: 14, minHeight: 60, opacity: pressed ? 0.85 : 1 })}>
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
+            <UserPlus size={20} color={C.accentInk} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T style={{ fontSize: 15 }}>เข้าบิลของเพื่อน</T>
+            <T style={{ fontSize: 12, fontWeight: '300', color: C.accentInk }}>ใส่รหัส 6 ตัวที่เพื่อนส่งมา</T>
+          </View>
+          <ChevronRight size={18} color={C.accentInk} />
+        </Pressable>
         {(owed.rows.length > 0 || justPaid) && (
           <View style={{ gap: 8 }}>
             <SectionTitle icon={<Wallet size={16} color={C.accentInk} />} title="ใครยังไม่โอน" right={`${owedNames.length} คน`} />
@@ -312,7 +319,7 @@ export default function Home() {
         {bills.map((b, i) => {
           const s = computeSplit(b);
           const p = progressOf(b, store.perms[b.id], store.myName);
-          const tag = STAGE_TAG[p.stage];
+          const tag = STAGE_TAG[p.stage === 'done' && !b.closedAt ? 'collect' : p.stage];
           const canDelete = !!store.perms[b.id]?.bill.delete;
           const openDelete = () => router.push({ pathname: '/bill/[id]/delete', params: { id: b.id } });
           return (
@@ -335,7 +342,7 @@ export default function Home() {
                   </T>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ backgroundColor: tag.bg, borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 1 }}>
-                      <T style={{ color: tag.fg, fontSize: 12, fontWeight: '600' }}>{tagFor(p.stage, p.paid, p.debtors)}</T>
+                      <T style={{ color: tag.fg, fontSize: 12, fontWeight: '600' }}>{tagFor(p.stage, p.paid, p.debtors, !!b.closedAt)}</T>
                     </View>
                     <T style={{ color: C.muted, fontSize: 12, flex: 1 }} numberOfLines={1}>
                       {b.date ? b.date.split(' ')[0] : ''}
@@ -354,6 +361,8 @@ export default function Home() {
         </Pressable>
       ) : null}
 
+      {finished ? <BillFinish billId={finished} delay={4300} /> : null}
+
       {/* รูปทวงที่จะส่ง วาดไว้นอกจอ */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>
         {nagRow ? (
@@ -364,9 +373,9 @@ export default function Home() {
               const b = store.bills[nagRow.billId];
               return b ? [b.restaurant, b.date.split(' ')[0]].filter(Boolean).join(', ') : '';
             })()}
-            promptpay={normalizePromptPayId(store.payout)}
-            qrImage={store.payQr}
-            qrData={store.payQrData}
+            promptpay={pay.promptpay}
+            qrImage={pay.qrImage}
+            qrData={pay.qrData}
             payee={store.myName || null}
             cute={store.mascot.nag}
           />

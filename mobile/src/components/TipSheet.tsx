@@ -66,6 +66,7 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
     onClose();
   };
 
+  // "ไว้คราวหน้า" นับรวมทั้งแผ่น เลือกยอดแล้วเปลี่ยนใจก็ไม่เริ่มนับใหม่ ครบ 3 ครั้งคือจบ
   const skipNext = () => {
     if (skip >= 3) return;
     const n = skip + 1;
@@ -181,7 +182,6 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
                       accessibilityState={{ selected: on }}
                       onPress={() => {
                         setTip(v);
-                        setSkip(0);
                         setPick(Math.floor(Math.random() * LINES[v].length));
                       }}
                       style={{ flex: 1, minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.strong : C.line, backgroundColor: on ? C.strong : C.surface, alignItems: 'center', justifyContent: 'center' }}

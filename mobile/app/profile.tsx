@@ -122,7 +122,7 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
     <Header title="ชื่อและการเข้าระบบ" />
-    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 64, gap: 14 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12, gap: 14 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', gap: 8, marginTop: 8 }}>
         <Avatar name={clean || '?'} size={64} />
         <T style={{ fontSize: 20, fontWeight: '700' }}>เพื่อนจะเห็นคุณชื่ออะไรดี</T>
@@ -187,7 +187,7 @@ export default function ProfileScreen() {
         </View>
       ) : null}
 
-      {error ? <T style={{ color: C.accentInk }}>{error}</T> : null}
+      {error ? <T style={{ color: C.danger }}>{error}</T> : null}
 
       <T style={{ marginTop: 'auto', color: C.muted, fontSize: 12, textAlign: 'center' }}>
         {`แอป ${APP_VERSION} (${APP_BUILT})`}

@@ -43,7 +43,7 @@ export default function MascotSettings() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <Header title="นังหนู" />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 12, gap: 14 }}>
         <View style={{ backgroundColor: C.accentSoft, borderRadius: R.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: m.show ? 1 : 0.45 }}>
           <Image source={tier.image} resizeMode="contain" accessibilityLabel={`นังหนูชุด${tier.name}`} style={{ width: 92, height: 80 }} />
           <View style={{ flex: 1, gap: 4 }}>
