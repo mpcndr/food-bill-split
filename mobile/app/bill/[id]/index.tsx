@@ -122,7 +122,7 @@ export default function BillScreen() {
           style={{ marginTop: store.companion === 'hidden' ? 0 : 30 }}
           perch={<Companion perch mood={mood} say={say} level={tierFor(wealth).name} />}
         >
-          {closed ? <Stamp label="ปิดจ็อบ" date={formatDateTime(new Date(bill.closedAt!)).split(' ')[0]} color={C.coin} bg={C.ink} size={86} style={{ position: 'absolute', right: 14, top: 24, zIndex: 1 }} /> : null}
+          {closed ? <Stamp label="ปิดจ็อบ" date={formatDateTime(new Date(bill.closedAt!)).split(' ')[0]} color={C.okOnInk} bg={C.ink} size={86} tilt={12} style={{ position: 'absolute', right: 14, top: 24, zIndex: 1 }} /> : null}
           <T style={{ color: ON_DARK.muted, fontSize: 14 }}>รวมทั้งบิล</T>
           {/* the whole bill, even while some dishes have nobody on them yet */}
           <T style={{ color: C.onStrong, fontSize: 34, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{money(split.billTotal)}</T>
