@@ -770,3 +770,49 @@ test('bill progress: steps, payer and who still owes', async () => {
   // without a payer nobody is chased
   assert.equal(billProgress(b, null).owed.length, 0);
 });
+
+test('money is confirmed by the payer, and a closed bill is read-only for everybody', async () => {
+  const { authorizeChange, permissionsFor, setMemberRole, emptyBill, newItem, newPerson, payerOf } = await import('../src/index.ts');
+  const A = 'user-a';
+  const B = 'user-b';
+  const [a, b] = [newPerson('เอ'), newPerson('บี')];
+  const draft = { ...emptyBill(), people: [{ ...a, userId: A }, b], payerId: a.id };
+  draft.items = [newItem(draft.receipts[0].id, { name: 'ข้าว', qty: 1, lineTotal: 100, shares: { [a.id]: 1, [b.id]: 1 } })];
+  let bill = authorizeChange(null, draft, A).bill;
+  bill = setMemberRole(bill, A, B, 'editor').bill;
+  const now = '2026-12-24T10:00:00.000Z';
+
+  // the owner chose บี as the payer: until บี is in the bill the owner confirms, then only บี does
+  bill = authorizeChange(bill, { ...bill, payerId: b.id }, A).bill;
+  assert.equal(payerOf(bill, A, 'เอ'), b.id, 'the same payer for everybody');
+  assert.equal(permissionsFor(bill, A).bill.collector, true);
+  bill = authorizeChange(bill, { ...bill, people: bill.people.map((p) => (p.id === b.id ? { ...p, userId: B } : p)) }, B).bill;
+  assert.equal(permissionsFor(bill, A).bill.collector, false);
+  assert.equal(permissionsFor(bill, B).bill.collector, true);
+
+  // the owner's phone cannot mark money, but its other edits still go through
+  const byOwner = authorizeChange(bill, { ...bill, title: 'ชาบู', paidAt: { [a.id]: now } }, A);
+  assert.equal(byOwner.violations.length, 0);
+  assert.equal(byOwner.bill.title, 'ชาบู');
+  assert.equal(byOwner.bill.paidAt, undefined);
+
+  // closing needs everybody's money, and the payer
+  assert.ok(authorizeChange(bill, { ...bill, closedAt: now }, B).violations.length, 'เอ has not paid');
+  bill = authorizeChange(bill, { ...bill, paidAt: { [a.id]: now } }, B).bill;
+  assert.ok(authorizeChange(bill, { ...bill, closedAt: now }, A).violations.length, 'the owner is not the payer');
+  const closed = authorizeChange(bill, { ...bill, closedAt: now }, B);
+  assert.equal(closed.violations.length, 0);
+  bill = closed.bill;
+  assert.equal(bill.closedAt, now);
+
+  // nothing changes any more: no items, no reopening, not even by the owner or the payer
+  for (const who of [A, B]) {
+    assert.equal(authorizeChange(bill, { ...bill, updatedAt: 'later' }, who).violations.length, 0, 'the same bill again is fine');
+    assert.ok(authorizeChange(bill, { ...bill, items: [...bill.items, newItem(bill.receipts[0].id, { name: 'น้ำ' })] }, who).violations.length);
+    assert.ok(authorizeChange(bill, { ...bill, closedAt: undefined }, who).violations.length);
+    assert.ok(authorizeChange(bill, { ...bill, paidAt: {} }, who).violations.length);
+    assert.equal(permissionsFor(bill, who).create.item, false);
+    assert.equal(permissionsFor(bill, who).bill.edit, false);
+  }
+  assert.equal(permissionsFor(bill, A).bill.delete, true, 'the creator can still delete it');
+});

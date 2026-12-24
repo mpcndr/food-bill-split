@@ -17,6 +17,7 @@
  * Delete is always 'own': only the creator of an object can delete it.
  */
 import type { Bill, BillItem, Charge, MemberRole, Person, Receipt } from './types.ts';
+import { billProgress, payerOf } from './progress.ts';
 
 export type Role = 'owner' | MemberRole;
 export type Rule = 'any' | 'own' | 'self' | false;
@@ -117,17 +118,46 @@ export const DENIED = {
   editItem: 'แก้รายการนี้ได้เฉพาะคนที่เพิ่ม',
   editShare: 'คุณแก้ว่าใครกินอะไรไม่ได้',
   addCharge: 'เพิ่มค่าใช้จ่ายได้เฉพาะเจ้าของบิล',
-  markPaid: 'ยืนยันว่าได้รับเงินได้เฉพาะเจ้าของบิล',
+  markPaid: 'คนออกเงินเท่านั้นที่ยืนยันว่าเงินเข้าแล้วได้',
   claim: 'เลือกคนนี้ไม่ได้ อาจมีคนเลือกไปแล้ว หรือคุณเลือกคนอื่นไว้',
   tip: 'ทิปแทนคนอื่นไม่ได้ เจ้าตัวต้องกดเอง',
 } as const;
 export type DeniedAction = keyof typeof DENIED;
 
+/** บิลที่คนออกเงินปิดแล้ว */
+export const CLOSED = 'บิลนี้ปิดแล้ว ดูได้อย่างเดียว';
+
+/**
+ * The user who confirms that money arrived and closes the bill: the payer, once they are in the bill with their own
+ * account ("นี่คือฉัน"). Until then the owner does it for them, or nobody could.
+ */
+export function collectorOf(bill: Bill): string | null {
+  const payer = bill.people.find((p) => p.id === payerOf(bill, bill.ownerId));
+  const role = payer?.userId ? roleOf(bill, payer.userId) : null;
+  return role && role !== 'pending' ? payer!.userId! : (bill.ownerId ?? null);
+}
+
+/** A closed bill can be looked at (and deleted by its creator), nothing else. */
+export function lockPermissions(p: BillPermissions): BillPermissions {
+  const off = <T extends object>(list: Record<string, T>) => Object.fromEntries(Object.entries(list).map(([id, x]) => [id, Object.fromEntries(Object.keys(x).map((k) => [k, false])) as T]));
+  return {
+    ...p,
+    bill: { ...p.bill, edit: false, manageMembers: false },
+    create: { person: false, receipt: false, item: false, charge: false },
+    people: off(p.people),
+    receipts: off(p.receipts),
+    items: off(p.items),
+    charges: off(p.charges),
+    denied: Object.fromEntries(Object.keys(DENIED).map((k) => [k, CLOSED])) as BillPermissions['denied'],
+  };
+}
+
 /** What the server sends to a client together with a bill. Clients render from this only. */
 export interface BillPermissions {
   userId: string;
   role: Role | null;
-  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean };
+  /** collector: this user confirms the money (see collectorOf) */
+  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean; collector: boolean };
   create: { person: boolean; receipt: boolean; item: boolean; charge: boolean };
   people: Record<string, ObjPerms & { claim: boolean; tip: boolean }>;
   receipts: Record<string, ObjPerms>;
@@ -142,7 +172,7 @@ export function permissionsFor(bill: Bill, userId: string): BillPermissions {
   const c = (o: PermObject, a: PermAction, t?: { createdBy?: string; userId?: string }) => allows(rule(role, o, a), userId, t);
   const claimedByMe = bill.people.some((p) => p.userId === userId);
   const map = <T extends { id: string }, R>(list: T[], fn: (x: T) => R) => Object.fromEntries(list.map((x) => [x.id, fn(x)]));
-  return {
+  const perms: BillPermissions = {
     userId,
     role,
     bill: {
@@ -150,6 +180,7 @@ export function permissionsFor(bill: Bill, userId: string): BillPermissions {
       edit: c('bill', 'edit'),
       delete: c('bill', 'delete', { createdBy: bill.ownerId }),
       manageMembers: c('member', 'edit'),
+      collector: collectorOf(bill) === userId,
     },
     create: { person: c('person', 'create'), receipt: c('receipt', 'create'), item: c('item', 'create'), charge: c('charge', 'create') },
     people: map(bill.people, (p) => ({
@@ -163,6 +194,7 @@ export function permissionsFor(bill: Bill, userId: string): BillPermissions {
     charges: map(bill.charges, (x) => ({ edit: c('charge', 'edit', x), delete: c('charge', 'delete', x) })),
     denied: DENIED,
   };
+  return bill.closedAt ? lockPermissions(perms) : perms;
 }
 
 export interface Violation {
@@ -178,7 +210,9 @@ export interface ChangeResult {
   violations: Violation[];
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** JSON with the keys in one order: Postgres (jsonb) gives a stored bill back with its keys rearranged. */
+const canon = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 const strip = <T extends object>(o: T, keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
 /**
@@ -191,6 +225,7 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
     const stamp = <T extends { createdBy?: string }>(x: T): T => ({ ...x, createdBy: userId });
     const bill: Bill = {
       ...next,
+      closedAt: undefined,
       ownerId: userId,
       members: {},
       people: next.people.map((p) => ({ ...stamp(p), userId: p.userId === userId ? userId : undefined })),
@@ -216,8 +251,16 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   }
   const ok = (o: PermObject, a: PermAction, t?: { createdBy?: string; userId?: string }) => allows(rule(role, o, a), userId, t);
 
+  // Closed: the same bill coming in again is fine (phones send their copy), any change is not.
+  if (prev.closedAt) {
+    const body = (b: Bill) =>
+      [b.title, b.restaurant, b.date, b.splitMode, b.matchStatedTotal, b.currency ?? null, b.payerId ?? null, b.closedAt ?? null, b.sentAt ?? null, b.paidAt ?? {}, b.tipBy ?? {}, ...[b.people, b.receipts, b.items, b.charges].map((l) => (l as object[]).map((x) => strip(x, ['createdBy'])))];
+    if (!same(body(prev), body(next))) deny('bill', 'edit', CLOSED);
+    return { bill: prev, violations };
+  }
+
   // Bill-level fields
-  const billKeys = ['title', 'restaurant', 'date', 'splitMode', 'matchStatedTotal', 'currency', 'paidAt', 'sentAt'] as const;
+  const billKeys = ['title', 'restaurant', 'date', 'splitMode', 'matchStatedTotal', 'currency', 'payerId'] as const;
   if (billKeys.some((k) => !same(prev[k], next[k])) && !ok('bill', 'edit')) deny('bill', 'edit', 'แก้ข้อมูลบิลได้เฉพาะเจ้าของบิล');
 
   // Collections: create / edit / delete per object, keeping createdBy from the stored copy.
@@ -278,9 +321,23 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
     if (!ok('tip', 'edit', person)) deny('tip', 'edit', 'การปัดเศษให้นังหนู เจ้าตัวต้องกดเอง', pid);
   }
 
+  // Money: only the collector marks it. Others may send an older copy, so theirs is replaced instead of refused.
+  const collects = collectorOf(prev) === userId;
+  const money = {
+    paidAt: collects ? next.paidAt : prev.paidAt,
+    sentAt: collects || role === 'owner' ? next.sentAt : prev.sentAt,
+    closedAt: undefined as string | undefined,
+  };
+  if (next.closedAt) {
+    const whole = { ...next, ...money, ownerId: prev.ownerId, people };
+    if (!collects) deny('bill', 'edit', 'คนออกเงินเท่านั้นที่ปิดบิลได้');
+    else if (billProgress(whole, payerOf(whole, prev.ownerId)).stage !== 'done') deny('bill', 'edit', 'ยังมีคนที่ยังไม่ได้ยืนยันว่าเงินเข้า ปิดบิลไม่ได้');
+    else money.closedAt = next.closedAt;
+  }
+
   if (violations.length) return { bill: prev, violations };
   return {
-    bill: { ...next, ownerId: prev.ownerId, members: prev.members ?? {}, createdAt: prev.createdAt, people, receipts, items, charges },
+    bill: { ...next, ...money, ownerId: prev.ownerId, members: prev.members ?? {}, createdAt: prev.createdAt, people, receipts, items, charges },
     violations,
   };
 }

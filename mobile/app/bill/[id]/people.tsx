@@ -93,6 +93,7 @@ export default function PeopleSheet() {
           const { [pid]: _gone, ...rest } = i.shares;
           return { ...i, shares: rest };
         }),
+        payerId: b.payerId === pid ? null : b.payerId,
         tipBy: Object.fromEntries(Object.entries(b.tipBy ?? {}).filter(([k]) => k !== pid)),
       }));
     if (!used) return doRemove();

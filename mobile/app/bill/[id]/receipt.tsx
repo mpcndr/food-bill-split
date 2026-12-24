@@ -11,7 +11,7 @@ import { captureRef } from 'react-native-view-shot';
 import { CircleCheck, Share2, Undo2 } from 'lucide-react-native';
 import { computeSplit, formatDateTime, isForeign, payerOf, personReceipt, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, useStore } from '../../../src/store';
-import { RateWhenPaid } from '../../../src/components/RateWhenPaid';
+import { BillFinish } from '../../../src/components/BillFinish';
 import { tierFor, useWealth } from '../../../src/companion';
 import { Button, Header, T } from '../../../src/components/ui';
 import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
@@ -44,7 +44,7 @@ export default function ReceiptScreen() {
   const r = personReceipt(bill, split, person, tip);
   const payerId = payerOf(bill, perms?.userId, store.myName);
   const payer = bill.people.find((p) => p.id === payerId);
-  const canMark = !!perms?.bill.edit;
+  const canMark = !!perms?.bill.collector && !bill.closedAt && person !== payerId;
 
   const setPaid = (paid: boolean) => {
     if (!canMark) return notAllowed(perms, 'markPaid');
@@ -118,12 +118,14 @@ export default function ReceiptScreen() {
           ) : (
             <Button label={`ได้รับเงินจาก ${r.name} แล้ว`} icon={<CircleCheck size={20} color={C.onStrong} />} onPress={() => setPaid(true)} />
           )
+        ) : !r.paidAt && payer && person !== payerId && !perms?.bill.collector ? (
+          <T style={{ textAlign: 'center', color: C.muted, fontSize: 13 }}>{`รอ ${payer.name} ยืนยันว่าเงินเข้าแล้ว`}</T>
         ) : null}
       </ScrollView>
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24 }}>
         <Button kind={canMark && !r.paidAt ? 'secondary' : 'primary'} label={busy ? 'กำลังทำรูป…' : 'ส่งใบรับเงิน'} icon={<Share2 size={20} color={canMark && !r.paidAt ? C.ink : C.onStrong} />} disabled={busy} onPress={share} />
       </View>
-      <RateWhenPaid billId={bill.id} />
+      <BillFinish billId={bill.id} />
     </SafeAreaView>
   );
 }

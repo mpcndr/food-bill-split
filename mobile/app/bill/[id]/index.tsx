@@ -2,9 +2,10 @@ import { useCallback, useMemo, useState, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Camera, ChevronRight, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
+import { Archive, Camera, ChevronRight, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
+import { BillFinish } from '../../../src/components/BillFinish';
 import { MissingBill } from '../../../src/components/MissingBill';
 import { roomsApi } from '../../../src/api';
 import { AvatarStack, Button, Header, IconButton, IconTile, SectionTitle, T } from '../../../src/components/ui';
@@ -13,7 +14,7 @@ import { tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { progressOf } from '../../../src/collect';
 import { BillSteps } from '../../../src/components/BillSteps';
 import { Dashed, ReceiptCard } from '../../../src/components/Receipt';
-import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
+import { C, fmt, ON_DARK, R, shadow, TINTS, TAG } from '../../../src/theme';
 
 /** รายการที่โชว์ก่อนกด "ดูทั้งหมด" */
 const PREVIEW = 3;
@@ -27,6 +28,7 @@ export default function BillScreen() {
   // shared bill: take the latest copy each time the screen shows; owner: how many friends are waiting
   const [waiting, setWaiting] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const [askClose, setAskClose] = useState(false);
   const shared = !!bill && Object.keys(bill.members ?? {}).length > 0;
   useFocusEffect(
     useCallback(() => {
@@ -61,6 +63,8 @@ export default function BillScreen() {
   const ready = bill.people.length > 1 && bill.items.length > 0;
   const matched = split.statedTotal !== null && Math.abs(split.grandTotal - split.statedTotal) < 0.005;
   const progress = progressOf(bill, perms, store.myName);
+  const closed = !!bill.closedAt;
+  const canClose = progress.stage === 'done' && !closed && !!perms?.bill.collector;
   // V5Bill: รายการโชว์แค่ไม่กี่อันแรก เว้นแต่กด "ดูทั้งหมด" หรือยังมีจานที่ต้องเลือกคนกิน
   const allShown = showAll || bill.items.length <= PREVIEW || (bill.splitMode === 'by-item' && unassigned.length > 0);
   const shownItems = allShown ? bill.items : bill.items.slice(0, PREVIEW);
@@ -76,7 +80,7 @@ export default function BillScreen() {
       : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
   } else if (progress.stage === 'done') {
     mood = 'cheer';
-    say = 'เก็บครบทุกคนแล้ว เย้~ บิลนี้จบสวย';
+    say = closed ? 'บิลนี้จบสวย~' : canClose ? 'เก็บครบทุกคนแล้ว เย้~\nเงินเข้าครบก็กดปิดบิลได้เลย' : 'ทุกคนโอนครบแล้ว รอคนออกเงินปิดบิลน้า';
   } else if (progress.stage === 'collect') {
     mood = 'collect';
     say = progress.owed.length ? `${progress.owed.map((d) => d.name).join(', ')} ยังไม่โอนน้า
@@ -91,15 +95,21 @@ export default function BillScreen() {
       <Header
         title={bill.title || 'บิลใหม่'}
         subtitle={bill.date ? bill.date.split(' ')[0] : bill.restaurant || undefined}
-        right={
+        right={closed ? undefined : (
           <IconButton label="รายละเอียดบิล แก้ชื่อ ร้าน วันที่ วิธีหาร ค่าบริการ" onPress={() => go('details')} bg={C.surface}>
             <Pencil size={20} color={C.ink} />
           </IconButton>
-        }
+        )}
       />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 14 }} keyboardShouldPersistTaps="handled">
         <BillSteps progress={progress} />
-        {(syncError || perms?.role !== 'owner') && (
+        {closed ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: TAG.doneBg, borderRadius: R.md, padding: 12 }}>
+            <Lock size={16} color={TAG.doneInk} />
+            <T style={{ flex: 1, fontSize: 13, color: TAG.doneInk }}>{`ปิดบิลแล้ว ${formatDateTime(new Date(bill.closedAt!))} ดูได้อย่างเดียว`}</T>
+          </View>
+        ) : null}
+        {(syncError || (!closed && perms?.role !== 'owner')) && (
           <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>
             <T style={{ fontSize: 13, color: syncError ? C.accentInk : C.muted }}>
               {syncError
@@ -152,8 +162,8 @@ export default function BillScreen() {
             <ChevronRight size={18} color={C.accentInk} />
           </Pressable>
         ) : null}
-        {bill.people.length < 2 ? <Button kind="dashed" label="เพิ่มเพื่อนที่มาด้วย" icon={<Plus size={20} color={C.ink} />} onPress={() => go('people')} /> : null}
-        {drafts.length > 0 && (
+        {bill.people.length < 2 && !closed ? <Button kind="dashed" label="เพิ่มเพื่อนที่มาด้วย" icon={<Plus size={20} color={C.ink} />} onPress={() => go('people')} /> : null}
+        {drafts.length > 0 && !closed && (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Archive size={16} color={C.muted} />
@@ -233,9 +243,9 @@ export default function BillScreen() {
                 <Fragment key={it.id}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => (it.lineTotal === null || bill.splitMode === 'equal' ? go('item', { itemId: it.id }) : go('share', { itemId: it.id }))}
-                  onLongPress={() => go('item', { itemId: it.id })}
-                  style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, paddingLeft: 10, paddingRight: 4, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
+                  onPress={() => (closed ? go('share', { itemId: it.id }) : it.lineTotal === null || bill.splitMode === 'equal' ? go('item', { itemId: it.id }) : go('share', { itemId: it.id }))}
+                  onLongPress={() => (closed ? undefined : go('item', { itemId: it.id }))}
+                  style={[{ backgroundColor: bad && bill.splitMode === 'by-item' ? C.accentSoft : C.surface, borderRadius: 20, paddingLeft: 10, paddingRight: perms?.items[it.id]?.delete ? 4 : 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }, shadow]}
                 >
                   <IconTile size={40} tint={bad && bill.splitMode === 'by-item' ? C.surface : TINTS[idx % TINTS.length]}>
                     <T style={{ fontWeight: '700', fontSize: 13 }}>{it.qty === null ? '?' : `${it.qty}x`}</T>
@@ -259,7 +269,7 @@ export default function BillScreen() {
               );
             })
           )}
-          {bill.items.length > 0 && allShown && (
+          {bill.items.length > 0 && allShown && !closed && (
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button kind="dashed" style={{ flex: 1 }} label="เพิ่มรายการ" icon={<Plus size={18} color={C.ink} />} onPress={() => go('item')} />
               <Button kind="dashed" style={{ flex: 1 }} label="สแกนเพิ่ม" icon={<Camera size={18} color={C.ink} />} onPress={() => go('scan')} />
@@ -270,11 +280,15 @@ export default function BillScreen() {
 
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
         {progress.stage === 'done' ? (
-          <Button style={{ flex: 1 }} label="ดูใบสรุปบิล" icon={<ReceiptText size={20} color={C.onStrong} />} onPress={() => go('done')} />
+          <>
+            <Button kind={canClose ? 'secondary' : 'primary'} style={{ flex: 1 }} label="ดูใบสรุปบิล" icon={<ReceiptText size={20} color={C.onStrong} />} onPress={() => go('done')} />
+            {canClose ? <Button style={{ flex: 1 }} label="ปิดบิล" icon={<Lock size={18} color={C.onStrong} />} onPress={() => setAskClose(true)} /> : null}
+          </>
         ) : (
           <Button style={{ flex: 1 }} label={ready ? 'ดูว่าใครจ่ายเท่าไหร่' : 'ใส่คนกับรายการก่อน'} disabled={!ready} onPress={() => go('summary')} />
         )}
       </View>
+      <BillFinish billId={bill.id} ask={askClose} onAsked={() => setAskClose(false)} />
     </SafeAreaView>
   );
 }

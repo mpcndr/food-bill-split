@@ -30,26 +30,34 @@ export interface BillProgress {
   debtors: number;
 }
 
-/** The person who paid: claimed by this user, else the one with this user's nickname. */
-export function payerOf(bill: Bill, userId: string | null | undefined, myName?: string | null): string | null {
+/** The person this user is in the bill: claimed by them, else the one with their nickname. */
+export function personOf(bill: Bill, userId: string | null | undefined, myName?: string | null): string | null {
   const claimed = userId ? bill.people.find((p) => p.userId === userId) : undefined;
   if (claimed) return claimed.id;
   const name = myName?.trim();
-  const named = name ? bill.people.filter((p) => p.name.trim() === name) : [];
+  const named = name ? bill.people.filter((p) => p.name.trim() === name && !p.userId) : [];
   return named.length === 1 ? named[0].id : null;
+}
+
+/** The person who paid: chosen in the bill, else (older bills) the owner. The same for everybody who looks at the bill. */
+export function payerOf(bill: Bill, userId?: string | null, myName?: string | null): string | null {
+  if (bill.payerId && bill.people.some((p) => p.id === bill.payerId)) return bill.payerId;
+  if (bill.ownerId && bill.ownerId !== userId) return personOf(bill, bill.ownerId);
+  return personOf(bill, userId, myName);
 }
 
 /** `split` may be given already converted to baht (foreign bills), else it is computed here. */
 export function billProgress(bill: Bill, payerId: string | null, split: SplitResult = computeSplit(bill)): BillProgress {
   const items = bill.people.length > 0 && bill.items.length > 0;
   const splitDone = items && split.items.every((i) => i.ok) && !split.issues.some((i) => i.level === 'error');
-  const sent = !!bill.sentAt;
   const pay = new Map(roundUpForTip(split, bill.tipBy ?? {}).rows.map((r) => [r.personId, r.pay]));
   const debtorList = payerId ? split.people.filter((p) => p.personId !== payerId && p.total > 0) : [];
   const owed = debtorList
     .filter((p) => !bill.paidAt?.[p.personId])
     .map((p) => ({ personId: p.personId, name: bill.people.find((x) => x.id === p.personId)?.name ?? '', amount: pay.get(p.personId) ?? p.total }));
-  const collected = splitDone && sent && debtorList.length > 0 && owed.length === 0;
-  const stage: BillStage = !items ? 'items' : !splitDone ? 'split' : !sent ? 'send' : !collected ? 'collect' : 'done';
+  const collected = !!bill.closedAt || (splitDone && debtorList.length > 0 && owed.length === 0);
+  // everybody paid: the amounts obviously reached them, even if nobody pressed send
+  const sent = !!bill.sentAt || collected;
+  const stage: BillStage = bill.closedAt ? 'done' : !items ? 'items' : !splitDone ? 'split' : !sent ? 'send' : !collected ? 'collect' : 'done';
   return { steps: { items, split: splitDone, sent, collected }, stage, payerId, owed: splitDone ? owed : [], paid: debtorList.length - owed.length, debtors: debtorList.length };
 }

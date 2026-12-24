@@ -85,10 +85,14 @@ export interface Bill {
   currency?: BillCurrency | null;
   /** ปัดเศษให้น้องขอทาน — แต่ละคนเลือกเอง: personId -> ปัดขึ้นทีละกี่บาท (1/5/10). ไม่มี = ไม่ปัด. */
   tipBy?: Record<string, number>;
-  /** คนออกเงินยืนยันว่าได้รับเงินแล้ว: personId -> ISO time. Owner only. */
+  /** คนออกเงินยืนยันว่าได้รับเงินแล้ว: personId -> ISO time. Only the payer (collectorOf in permissions.ts). */
   paidAt?: Record<string, string>;
   /** When the owner first sent the amounts to the group (ส่งยอด). Owner only. */
   sentAt?: string;
+  /** The person who paid the restaurant (personId). Everybody else transfers to them. Chosen by the owner. */
+  payerId?: string | null;
+  /** The payer confirmed all the money arrived: the bill is finished and read-only, for good. */
+  closedAt?: string;
   /** Creator of the bill. Set by the server. */
   ownerId?: string;
   /** Other users in the bill room and their role. Changed by the owner only. */

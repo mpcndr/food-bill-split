@@ -17,7 +17,7 @@ import { progressOf } from '../../../src/collect';
 import { tierFor, useWealth } from '../../../src/companion';
 import { Avatar, Button, Header, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
-import { RateWhenPaid } from '../../../src/components/RateWhenPaid';
+import { BillFinish } from '../../../src/components/BillFinish';
 import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
 import { MONO } from '../../../src/fonts';
 import { C, fmt } from '../../../src/theme';
@@ -151,7 +151,7 @@ export default function DoneScreen() {
         </View>
         <T style={{ textAlign: 'center', fontSize: 13, color: C.muted, fontWeight: '300' }}>แตะชื่อเพื่อดูใบรับเงินของแต่ละคน</T>
       </ScrollView>
-      <RateWhenPaid billId={bill.id} />
+      <BillFinish billId={bill.id} />
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24 }}>
         <Button label={busy ? 'กำลังทำรูป…' : 'ส่งใบสรุปเข้าไลน์'} icon={<Share2 size={20} color={C.onStrong} />} disabled={busy} onPress={share} />
       </View>

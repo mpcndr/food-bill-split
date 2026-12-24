@@ -18,7 +18,7 @@ import { computeSplit, currencyInfo, isForeign, type BillStage } from '@bill/sha
 import { sortedBills, usePayChannel, useStore } from '../../src/store';
 import { Button, IconTile, SectionTitle, T, Avatar } from '../../src/components/ui';
 import { NagCard } from '../../src/components/NagCard';
-import { RateWhenPaid } from '../../src/components/RateWhenPaid';
+import { BillFinish } from '../../src/components/BillFinish';
 import { MONO } from '../../src/fonts';
 import { Companion, type Mood } from '../../src/components/Companion';
 import { Dashed, ProgressRing, ReceiptCard } from '../../src/components/Receipt';
@@ -165,8 +165,8 @@ export default function Home() {
 
   const mascot = <Companion perch actions={nagActions} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : askNag ? `${askNag.name} ค้างมา ${askNag.days} วันแล้ว\nให้หนูทวงให้ไหม พี่ไม่ต้องพูดเอง` : say} />;
 
-  const tagFor = (stage: BillStage, paid: number, debtors: number) =>
-    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : 'เก็บครบ';
+  const tagFor = (stage: BillStage, paid: number, debtors: number, closed: boolean) =>
+    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : closed ? 'ปิดบิลแล้ว' : 'รอปิดบิล';
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
@@ -319,7 +319,7 @@ export default function Home() {
         {bills.map((b, i) => {
           const s = computeSplit(b);
           const p = progressOf(b, store.perms[b.id], store.myName);
-          const tag = STAGE_TAG[p.stage];
+          const tag = STAGE_TAG[p.stage === 'done' && !b.closedAt ? 'collect' : p.stage];
           const canDelete = !!store.perms[b.id]?.bill.delete;
           const openDelete = () => router.push({ pathname: '/bill/[id]/delete', params: { id: b.id } });
           return (
@@ -342,7 +342,7 @@ export default function Home() {
                   </T>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ backgroundColor: tag.bg, borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 1 }}>
-                      <T style={{ color: tag.fg, fontSize: 12, fontWeight: '600' }}>{tagFor(p.stage, p.paid, p.debtors)}</T>
+                      <T style={{ color: tag.fg, fontSize: 12, fontWeight: '600' }}>{tagFor(p.stage, p.paid, p.debtors, !!b.closedAt)}</T>
                     </View>
                     <T style={{ color: C.muted, fontSize: 12, flex: 1 }} numberOfLines={1}>
                       {b.date ? b.date.split(' ')[0] : ''}
@@ -361,7 +361,7 @@ export default function Home() {
         </Pressable>
       ) : null}
 
-      {finished ? <RateWhenPaid billId={finished} delay={4300} /> : null}
+      {finished ? <BillFinish billId={finished} delay={4300} /> : null}
 
       {/* รูปทวงที่จะส่ง วาดไว้นอกจอ */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>

@@ -20,6 +20,8 @@ export interface PayRow {
 
 const NUM = { fontVariant: ['tabular-nums' as const] };
 const WIDTH = 380;
+/** เกินกี่คนถึงแบ่งรายชื่อในรูปกลุ่มเป็น 2 คอลัมน์ รูปจะได้ไม่ยาว */
+const TWO_COLUMNS_OVER = 6;
 const MASCOT = require('../../assets/mascot/main.png');
 const APP_ICON = require('../../assets/icon.png');
 
@@ -63,9 +65,19 @@ function AmountRow({ row }: { row: PayRow }) {
 }
 
 /** แถวชื่อในรูปกลุ่ม: บางกว่าแบบคนเดียว คนเยอะรูปจะได้ไม่ยาวเกิน */
-function GroupRow({ row }: { row: PayRow }) {
+function GroupRow({ row, half }: { row: PayRow; half: boolean }) {
+  if (half) {
+    return (
+      <View style={{ width: '49%', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: tintFor(row.name), borderRadius: 10, paddingHorizontal: 10, minHeight: 32 }}>
+        <T style={{ fontSize: 14, fontWeight: '500', flex: 1 }} numberOfLines={1}>
+          {row.payer ? `★ ${row.name}` : row.name}
+        </T>
+        <T style={[{ fontSize: 14, fontWeight: '500' }, NUM]}>{fmt(row.amount)}</T>
+      </View>
+    );
+  }
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tintFor(row.name), borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}>
+    <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tintFor(row.name), borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 }}>
       <Avatar name={row.name} size={24} on />
       <T style={{ fontWeight: '500', flex: 1 }} numberOfLines={1}>
         {row.name}
@@ -145,9 +157,12 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
             )
           ) : (
             <View style={{ alignSelf: 'stretch', gap: 6 }}>
-              {rows.map((r, i) => (
-                <GroupRow key={`${i}-${r.name}`} row={r} />
-              ))}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6 }}>
+                {rows.map((r, i) => (
+                  <GroupRow key={`${i}-${r.name}`} row={r} half={rows.length > TWO_COLUMNS_OVER} />
+                ))}
+              </View>
+              {!qrData && !qrImage && !promptpay && payee ? <Caption>{`โอนให้ ${payee}`}</Caption> : null}
               {note ? <Caption>{note}</Caption> : null}
             </View>
           )}
@@ -163,7 +178,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
                   <QRCode value={promptPayPayload(promptpay!) ?? ''} size={220} color={C.ink} backgroundColor={C.surface} />
                 )}
               </QrPlate>
-              <Caption>สแกนแล้วใส่ยอดของตัวเองตามรายชื่อด้านบน</Caption>
+              <Caption>{`สแกนแล้วใส่ยอดของตัวเองตามรายชื่อด้านบน${rows.length > TWO_COLUMNS_OVER ? ' (★ คนออกเงิน)' : ''}`}</Caption>
             </>
           ) : null}
         </View>

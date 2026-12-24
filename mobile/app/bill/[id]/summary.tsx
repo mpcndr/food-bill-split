@@ -4,13 +4,13 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CircleCheck, QrCode, Share2, Wallet } from 'lucide-react-native';
-import { computeSplit, currencyInfo, formatPromptPayId, isForeign, payerOf, roundUpForTip, toThb } from '@bill/shared';
+import { ChevronDown, CircleCheck, HandCoins, QrCode, Share2, Wallet } from 'lucide-react-native';
+import { computeSplit, currencyInfo, formatPromptPayId, isForeign, payerOf, personOf, roundUpForTip, toThb } from '@bill/shared';
 import { notAllowed, useBill, usePayChannel, useStore } from '../../../src/store';
 import { Avatar, Button, Card, Header, IconButton, Pill, T } from '../../../src/components/ui';
 import { Companion, COMPANION_BOTTOM, type Mood } from '../../../src/components/Companion';
 import { PayCard } from '../../../src/components/PayCard';
-import { RateWhenPaid } from '../../../src/components/RateWhenPaid';
+import { BillFinish } from '../../../src/components/BillFinish';
 import { countOpen, tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
@@ -20,7 +20,9 @@ export default function SummaryScreen() {
   const store = useStore();
   const wealth = useWealth();
   const [sharing, setSharing] = useState(false);
-  const pay = usePayChannel();
+  const channel = usePayChannel();
+  /** เปิดรายชื่อให้เลือกคนออกเงิน */
+  const [picking, setPicking] = useState(false);
   /** picture for one person only (share from their card) */
   const [only, setOnly] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
@@ -70,18 +72,30 @@ export default function SummaryScreen() {
   };
 
   const markSent = () => {
-    // the group got the amounts: the bill moves on to collecting (owner's bill only)
-    if (perms?.role === 'owner' && !bill.sentAt) update((b) => ({ ...b, sentAt: new Date().toISOString() }));
+    // the group got the amounts: the bill moves on to collecting (owner or payer)
+    if ((perms?.role === 'owner' || perms?.bill.collector) && !bill.sentAt) update((b) => ({ ...b, sentAt: new Date().toISOString() }));
   };
 
-  // คนที่ออกเงินไปก่อน = คนที่กด "นี่คือฉัน" บนเครื่องนี้ ไม่ต้องมี QR ของตัวเอง
+  // เงินทุกคนโอนให้คนออกเงิน QR ในรูปเป็นของเครื่องนี้ จึงใส่เฉพาะเมื่อเราเป็นคนออกเงิน
   const payerId = payerOf(bill, perms?.userId, store.myName);
-  const me = bill.people.find((p) => p.id === payerId);
-  const payRows = split.people.map((p) => ({ id: p.personId, name: name(p.personId), amount: tipById.get(p.personId)?.pay ?? p.total, payer: p.personId === me?.id }));
+  const payer = bill.people.find((p) => p.id === payerId);
+  const iPaid = !!payer && payer.id === personOf(bill, perms?.userId, store.myName);
+  const closed = !!bill.closedAt;
+  const pay = iPaid ? channel : { kind: null, promptpay: null, qrImage: null, qrData: null };
+  const canPick = !!perms?.bill.edit && !Object.keys(bill.paidAt ?? {}).length;
+  const pickPayer = (pid: string) => {
+    update((b) => ({ ...b, payerId: pid }));
+    setPicking(false);
+  };
+  const payRows = split.people.map((p) => ({ id: p.personId, name: name(p.personId), amount: tipById.get(p.personId)?.pay ?? p.total, payer: p.personId === payerId }));
 
   /** ส่งครั้งเดียวจบ: รูปเดียวมีทั้งยอดของทุกคน (หรือของคนเดียว) และ QR */
   const send = async (onlyId: string | null = null) => {
-    if (!pay.kind) {
+    if (!payer) {
+      setPicking(true);
+      return Alert.alert('ใครออกเงินไปก่อน', 'เลือกก่อนนะ เพื่อนจะได้รู้ว่าต้องโอนให้ใคร');
+    }
+    if (iPaid && !pay.kind) {
       Alert.alert('ยังไม่ได้ใส่ช่องทางรับเงิน', 'ใส่แล้วเพื่อนสแกนจ่ายจากรูปได้เลย', [
         { text: 'ใส่เลย', onPress: () => router.push('/payout') },
         { text: 'ส่งแบบไม่มี QR', onPress: () => void sharePicture(onlyId) },
@@ -160,7 +174,37 @@ export default function SummaryScreen() {
               </View>
             ))}
 
-        <Pressable
+        <View style={[{ backgroundColor: C.surface, borderRadius: R.md, paddingHorizontal: 14, borderWidth: payer ? 0 : 1.5, borderColor: C.danger }, shadow]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`คนออกเงิน ${payer?.name ?? 'ยังไม่ได้เลือก'}`} disabled={!canPick} onPress={() => setPicking((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 }}>
+            <HandCoins size={18} color={C.accentInk} />
+            <T style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
+              {payer ? `คนออกเงิน ${payer.name}${iPaid ? ' (ฉัน)' : ''}` : 'ใครออกเงินไปก่อน?'}
+            </T>
+            {canPick ? <ChevronDown size={18} color={C.accentInk} /> : null}
+          </Pressable>
+          {canPick && (picking || !payer) ? (
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 14 }}>
+              {bill.people.map((p) => {
+                const on = p.id === payerId;
+                return (
+                  <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => pickPayer(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: R.pill, paddingLeft: 5, paddingRight: 12, backgroundColor: on ? C.strong : C.soft }}>
+                    <Avatar name={p.name} size={30} />
+                    <T style={{ fontSize: 14, color: on ? C.onStrong : C.ink }}>{p.name}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+          {payer && !iPaid && !closed ? (
+            <T style={{ fontSize: 12, color: C.muted, paddingBottom: 12 }}>
+              {perms?.bill.collector
+                ? `${payer.name} ยังไม่ได้เข้าบิลในแอป คุณยืนยันเงินแทนไปก่อนได้`
+                : `${payer.name} เป็นคนยืนยันว่าเงินเข้า และส่งรูปที่มี QR ได้จากเครื่องของเขา`}
+            </T>
+          ) : null}
+        </View>
+
+        {iPaid && !closed ? <Pressable
           accessibilityRole="button"
           accessibilityLabel={`ช่องทางรับเงิน ${payLabel} แตะเพื่อเปลี่ยน`}
           onPress={() => router.push('/payout')}
@@ -171,7 +215,7 @@ export default function SummaryScreen() {
             {payLabel}
           </T>
           <T style={{ color: C.accentInk, fontSize: 14 }}>{pay.kind ? 'เปลี่ยน' : 'ใส่เลย'}</T>
-        </Pressable>
+        </Pressable> : null}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {split.people.map((p) => {
@@ -197,7 +241,7 @@ export default function SummaryScreen() {
                   <T style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
                     {name(p.personId)}
                   </T>
-                  {p.personId !== me?.id ? (
+                  {p.personId !== payerId && !closed ? (
                     <IconButton label={`ส่งยอดกับ QR ให้ ${name(p.personId)}`} onPress={() => beforeSend(() => void send(p.personId))} size={34} bg={C.soft}>
                       <Share2 size={16} color={C.ink} />
                     </IconButton>
@@ -226,11 +270,13 @@ export default function SummaryScreen() {
       </ScrollView>
 
       <Companion bottom={COMPANION_BOTTOM} mood={mood} say={say} level={level.name} />
-      <RateWhenPaid billId={bill.id} />
+      <BillFinish billId={bill.id} />
 
-      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
-        <Button label={sharing ? 'กำลังทำรูป…' : 'ส่งยอด + QR เข้าไลน์'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing || needsRate} onPress={() => beforeSend(() => void send())} />
-      </View>
+      {closed ? null : (
+        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
+          <Button label={sharing ? 'กำลังทำรูป…' : pay.kind ? 'ส่งยอด + QR เข้าไลน์' : 'ส่งยอดเข้าไลน์'} style={{ flex: 1 }} icon={<QrCode size={20} />} disabled={sharing || needsRate} onPress={() => beforeSend(() => void send())} />
+        </View>
+      )}
 
       {/* รูปที่จะส่ง วาดไว้นอกจอ */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>
@@ -241,7 +287,7 @@ export default function SummaryScreen() {
           promptpay={pay.promptpay}
           qrImage={pay.qrImage}
           qrData={pay.qrData}
-          payee={me?.name ?? null}
+          payee={payer?.name ?? null}
           rows={only ? payRows.filter((r) => r.id === only) : payRows}
           single={!!only}
           total={split.grandTotal}
