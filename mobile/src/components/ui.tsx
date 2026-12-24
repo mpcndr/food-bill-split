@@ -189,14 +189,14 @@ export function MoneyField({ label, value, onChange, error }: { label: string; v
   );
 }
 
-export function Stepper({ value, onChange, step = 1, min = 0, label, tone = C.line }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string; tone?: string }) {
+export function Stepper({ value, onChange, step = 1, min = 0, label, tone = C.line, canAdd = true, canRemove = true }: { value: number; onChange: (v: number) => void; canAdd?: boolean; canRemove?: boolean; step?: number; min?: number; label: string; tone?: string }) {
   return (
     <View style={[styles.stepper, { backgroundColor: tone }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`ลด ${label}`} onPress={() => onChange(Math.max(min, +(value - step).toFixed(2)))} style={styles.stepBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`ลด ${label}`} disabled={!canRemove} accessibilityState={{ disabled: !canRemove }} onPress={() => onChange(Math.max(min, +(value - step).toFixed(2)))} style={[styles.stepBtn, { opacity: canRemove ? 1 : 0.25 }]}>
         <Minus size={20} color={C.ink} />
       </Pressable>
       <T style={{ minWidth: 34, textAlign: 'center', fontSize: 18, fontWeight: '600' }}>{value}</T>
-      <Pressable accessibilityRole="button" accessibilityLabel={`เพิ่ม ${label}`} onPress={() => onChange(+(value + step).toFixed(2))} style={styles.stepBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`เพิ่ม ${label}`} disabled={!canAdd} accessibilityState={{ disabled: !canAdd }} onPress={() => onChange(+(value + step).toFixed(2))} style={[styles.stepBtn, { opacity: canAdd ? 1 : 0.25 }]}>
         <Plus size={20} color={C.ink} />
       </Pressable>
     </View>

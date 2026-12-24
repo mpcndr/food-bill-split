@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, useWindowDimensions, View } from 'react-n
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Trash2 } from 'lucide-react-native';
-import { newItem, type BillItem } from '@bill/shared';
+import { fitPieces, newItem, type BillItem } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, Field, IconButton, MoneyField, Stepper, T } from '../../../src/components/ui';
 import { C, R } from '../../../src/theme';
@@ -36,9 +36,10 @@ export default function ItemSheet() {
   const save = (more: boolean) => {
     if (!valid) return setTried(true);
     if (existing ? !perms?.items[existing.id]?.edit : !perms?.create.item) return notAllowed(perms, existing ? 'editItem' : 'addItem');
-    const shares = Object.fromEntries(
+    const picked = Object.fromEntries(
       who.map((pid) => [pid, existing && (existing.shares[pid] ?? 0) > 0 ? existing.shares[pid] : 1]),
     );
+    const shares = !existing || qty !== existing.qty || who.some((pid) => !existing.shares[pid]) ? fitPieces(picked, qty) : picked;
     const patch: Partial<BillItem> = { name: name.trim(), nameTh: nameTh.trim(), qty, lineTotal: price, shares };
     update((b) => {
       if (existing) {
