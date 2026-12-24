@@ -14,14 +14,10 @@
  * RS256 signature against Apple's published keys, the issuer, the audience (APPLE_AUDIENCES) and expiry.
  */
 import { createHash, createPublicKey, randomBytes, verify as verifySig, type JsonWebKey } from 'node:crypto';
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
+import { db, tx } from './db.ts';
 
 export type Provider = 'line' | 'google' | 'apple';
 export const PROVIDERS: Provider[] = ['line', 'google', 'apple'];
-
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const FILE = path.join(DATA_DIR, 'accounts.json');
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
 const LINE_ID = process.env.LINE_CHANNEL_ID || '';
@@ -40,36 +36,7 @@ export interface Profile {
   picture: string | null;
 }
 
-interface Accounts {
-  /** "line:<sub>" -> user id */
-  links: Record<string, string>;
-  /** user id -> how they signed in last */
-  profiles: Record<string, Profile>;
-}
-
-let cache: Accounts | null = null;
-let writing: Promise<void> = Promise.resolve();
-
-async function load(): Promise<Accounts> {
-  if (cache) return cache;
-  try {
-    cache = { links: {}, profiles: {}, ...(JSON.parse(await fs.readFile(FILE, 'utf8')) as Partial<Accounts>) };
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    cache = { links: {}, profiles: {} };
-  }
-  return cache;
-}
-
-function persist(data: Accounts): Promise<void> {
-  writing = writing.then(async () => {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const tmp = `${FILE}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(data, null, 2));
-    await fs.rename(tmp, FILE);
-  });
-  return writing;
-}
+// Postgres tables account_links ("line:<sub>" -> user id) and profiles (user id -> how they signed in last).
 
 /** Which buttons the app may show. Apple needs no server keys. */
 export function enabledProviders(): Record<Provider, boolean> {
@@ -81,7 +48,8 @@ export function enabledProviders(): Record<Provider, boolean> {
 }
 
 export async function profileOf(userId: string): Promise<Profile | null> {
-  return (await load()).profiles[userId] ?? null;
+  const { rows } = await db().query<Profile>('SELECT provider, name, picture FROM kt_profiles WHERE user_id = $1', [userId]);
+  return rows[0] ?? null;
 }
 
 export interface Identity {
@@ -96,22 +64,23 @@ export interface Identity {
  * must move to it (null when the device already is the account).
  */
 export async function signIn(identity: Identity, deviceUserId: string): Promise<{ userId: string; mergeFrom: string | null }> {
-  const data = await load();
   const key = `${identity.provider}:${identity.sub}`;
-  const existing = data.links[key];
-  // A device already signed in to another account keeps that account's bills; the new identity starts from this device.
-  const userId = existing ?? deviceUserId;
-  if (!existing) data.links[key] = userId;
-  const before = data.profiles[userId];
-  data.profiles[userId] = {
-    provider: identity.provider,
-    name: identity.name ?? before?.name ?? null,
-    picture: identity.picture ?? before?.picture ?? null,
-  };
-  await persist(data);
-  const deviceIsAccount = Object.values(data.links).includes(deviceUserId) && deviceUserId !== userId;
-  // Never fold one signed-in account into another: only an anonymous device's bills move.
-  return { userId, mergeFrom: userId !== deviceUserId && !deviceIsAccount ? deviceUserId : null };
+  return tx(async (c) => {
+    // A device already signed in to another account keeps that account's bills; the new identity starts from this device.
+    await c.query('INSERT INTO kt_account_links (identity, user_id) VALUES ($1, $2) ON CONFLICT (identity) DO NOTHING', [key, deviceUserId]);
+    const link = await c.query<{ user_id: string }>('SELECT user_id FROM kt_account_links WHERE identity = $1', [key]);
+    const userId = link.rows[0]!.user_id;
+    await c.query(
+      `INSERT INTO kt_profiles (user_id, provider, name, picture) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id) DO UPDATE SET provider = EXCLUDED.provider,
+         name = COALESCE(EXCLUDED.name, kt_profiles.name), picture = COALESCE(EXCLUDED.picture, kt_profiles.picture), updated_at = now()`,
+      [userId, identity.provider, identity.name ?? null, identity.picture ?? null],
+    );
+    const other = await c.query('SELECT 1 FROM kt_account_links WHERE user_id = $1 LIMIT 1', [deviceUserId]);
+    const deviceIsAccount = Boolean(other.rowCount) && deviceUserId !== userId;
+    // Never fold one signed-in account into another: only an anonymous device's bills move.
+    return { userId, mergeFrom: userId !== deviceUserId && !deviceIsAccount ? deviceUserId : null };
+  });
 }
 
 // ── LINE / Google code flow ──────────────────────────────────────────

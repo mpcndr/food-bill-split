@@ -1,6 +1,7 @@
 /**
- * What OCR learns, kept as files next to the bills (DATA_DIR, default server/data):
- *   ocr-memory.json            corrected names and confirmed prices (shared/src/ocrMemory.ts)
+ * What OCR learns:
+ *   Postgres app_state 'ocr_memory'  corrected names and confirmed prices (shared/src/ocrMemory.ts)
+ * and as files in DATA_DIR (default server/data):
  *   scans/<scanId>/image.png   the cleaned-up photo that was read
  *   scans/<scanId>/ocr.json    the lines OCR read, with their position in the image
  *   scans/<scanId>/confirmed.json  the items the person kept after checking (ground truth)
@@ -10,24 +11,18 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { db, tx } from './db.ts';
 import { learnFromConfirmed, type ConfirmedItem, type OcrLine, type OcrMemory, type ParsedReceipt } from '@bill/shared';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const MEMORY = path.join(DATA_DIR, 'ocr-memory.json');
 const SCANS = path.join(DATA_DIR, 'scans');
 const KEEP_SCANS = process.env.OCR_KEEP_SCANS !== '0';
 
-let memory: OcrMemory | null = null;
-let writing: Promise<void> = Promise.resolve();
+const KEY = 'ocr_memory';
 
 export async function getMemory(): Promise<OcrMemory> {
-  if (memory) return memory;
-  try {
-    memory = JSON.parse(await fs.readFile(MEMORY, 'utf8')) as OcrMemory;
-  } catch {
-    memory = {};
-  }
-  return memory;
+  const { rows } = await db().query<{ value: OcrMemory }>('SELECT value FROM kt_app_state WHERE key = $1', [KEY]);
+  return rows[0]?.value ?? {};
 }
 
 async function writeJson(file: string, data: unknown) {
@@ -38,11 +33,14 @@ async function writeJson(file: string, data: unknown) {
 }
 
 export async function learn(items: ConfirmedItem[]): Promise<number> {
-  const next = learnFromConfirmed(await getMemory(), items);
-  memory = next;
-  writing = writing.then(() => writeJson(MEMORY, next));
-  await writing;
-  return Object.keys(next).length;
+  return tx(async (c) => {
+    // Lock the row so two people confirming at once both get learned.
+    await c.query(`INSERT INTO kt_app_state (key, value) VALUES ($1, '{}') ON CONFLICT (key) DO NOTHING`, [KEY]);
+    const { rows } = await c.query<{ value: OcrMemory }>('SELECT value FROM kt_app_state WHERE key = $1 FOR UPDATE', [KEY]);
+    const next = learnFromConfirmed(rows[0]?.value ?? {}, items);
+    await c.query('UPDATE kt_app_state SET value = $2, updated_at = now() WHERE key = $1', [KEY, next]);
+    return Object.keys(next).length;
+  });
 }
 
 const SCAN_ID = /^s_[0-9a-f-]{36}$/;

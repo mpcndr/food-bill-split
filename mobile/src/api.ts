@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_CODE, type ApiCode, type ApiResponse, type Bill, type BillPermissions, type ConfirmedItem, type ParsedReceipt } from '@bill/shared';
+import { Platform } from 'react-native';
+import { APP_VERSION, API_CODE, type ApiCode, type ApiResponse, type Bill, type BillPermissions, type ConfirmedItem, type ParsedReceipt } from '@bill/shared';
 
 /** ngrok-free shows a warning page instead of the API unless asked not to. Harmless elsewhere. */
 const TUNNEL = { 'ngrok-skip-browser-warning': '1' };
@@ -195,4 +196,25 @@ export const authApi = {
     tokenPromise = null;
     await AsyncStorage.removeItem(TOKEN_KEY).catch(() => undefined);
   },
+};
+
+/**
+ * ดาวกับความเห็นถึงนังหนู (server/src/feedback.ts)
+ * tip-sheet: แผ่นตอนจบบิล ให้ดาวบิลเดิมซ้ำจะทับของเก่า / me: "ส่งความเห็นถึงนังหนู" ในหน้าฉัน
+ */
+export interface FeedbackInput {
+  source: 'tip-sheet' | 'me';
+  billId?: string | null;
+  stars?: number | null;
+  /** ทิปเป็นสตางค์ (1 บาท = 100) */
+  tipSatang?: number | null;
+  comment?: string | null;
+}
+
+export const feedbackApi = {
+  send: (f: FeedbackInput) =>
+    call<{ id: string }>('/api/feedback', {
+      method: 'POST',
+      body: JSON.stringify({ ...f, appVersion: APP_VERSION, platform: Platform.OS }),
+    }),
 };

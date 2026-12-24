@@ -8,6 +8,25 @@ Google Sheets ต้นแบบ **“หารค่าข้าว” → ช�
 - **Backend:** Node.js + TypeScript + Express (`server/`) — OCR ด้วย Tesseract (tesseract.js), Excel ด้วย ExcelJS
 - **Shared:** โมเดลข้อมูล, การคำนวณ, ตัวแยกข้อความใบเสร็จ, layout ของ template (`shared/`) ใช้ร่วมกันทั้งสองฝั่ง
 
+## คำสั่งสั้น (รันที่โฟลเดอร์หลัก)
+
+| คำสั่ง | ทำอะไร |
+| --- | --- |
+| `npm run api` | หลังบ้านอย่างเดียว: เปิด Docker + ฐานข้อมูล + migration ให้เอง แล้วรันเซิร์ฟเวอร์ :3001 |
+| `npm run dev` | หลังบ้าน + เว็บ (:5173) |
+| `npm run app` | แอปมือถือ (Expo) ใช้ในวง Wi-Fi เดียวกัน |
+| `npm run friends` | ให้เพื่อนเล่นจากที่ไหนก็ได้: ฐานข้อมูล + หลังบ้าน + ngrok (โดเมนจาก `PUBLIC_URL` ใน server/.env) + Expo tunnel |
+| `npm run share` | เหมือน friends แต่ใช้ cloudflared (ลิงก์เปลี่ยนทุกครั้ง) |
+| `npm run db` หรือ `npm run migrate` | เปิดฐานข้อมูลและรัน migration ที่ยังไม่ได้รัน |
+| `npm run migration -- add_something` | สร้างไฟล์ migration ใหม่ใน server/db/migrations |
+| `npm run rollback` | ย้อน migration ล่าสุด 1 ไฟล์ |
+| `npm run backup` | สำรองทุกตารางลง server/data/backups/ |
+| `npm run feedback` | ดาวรายสัปดาห์ + ความเห็นล่าสุดถึงนังหนู |
+| `npm run psql` | เปิด psql เข้าฐานข้อมูลบนเครื่อง |
+| `npm run db:stop` | ปิดฐานข้อมูล (ข้อมูลไม่หาย) |
+| `npm test` / `npm run test:db` | เทสต์การคำนวณ / เทสต์ฐานข้อมูล (ใช้ khotan_test แยก) |
+| `npm run bump` | เลขเวอร์ชัน +1 ก่อน commit ทุกครั้ง |
+
 ## แอปมือถือ (React Native + Expo) — `mobile/`
 
 แอปหลักสำหรับผู้ใช้ ทำตาม wireframe v1 (3 สี, ไอคอน Lucide, น้องขอทาน companion) ใช้โค้ดคำนวณชุดเดียวกับเว็บผ่าน `../shared`
@@ -91,10 +110,24 @@ eas build -p android --profile friends
 
 ต้องใช้ Node.js 22.18 ขึ้นไป
 
+ต้องมี Docker สำหรับฐานข้อมูล (Postgres 16 ตั้งแบบเดียวกับ planvel-api)
+
 ```bash
 npm install
-npm run dev          # API http://localhost:3001 + เว็บ http://localhost:5173
+npm run dev          # เปิด Docker ให้เองถ้ายังไม่เปิด, เปิด Postgres ที่ localhost:5435, รัน migration ที่ยังไม่ได้รัน
+                     # แล้วเปิด API http://localhost:3001 + เว็บ http://localhost:5173
+npm run db:up        # (หรือ make db-up) เปิดเฉพาะฐานข้อมูล ข้อมูลอยู่ใน volume khotan-pgdata ปิดแล้วไม่หาย
 ```
+
+### ฐานข้อมูล
+
+- ทุกตารางขึ้นต้นด้วย `kt_` โครงทั้งหมดดูได้ที่ `server/db/schema.sql` (dbmate เขียนให้ตอน `make migrate`)
+- แก้ตาราง: `make migration name=add_something` แล้วเขียนทั้ง `migrate:up` และ `migrate:down` ไฟล์ที่ push แล้วห้ามแก้ ให้สร้างไฟล์ใหม่
+- เซิร์ฟเวอร์ไม่สร้างตารางเอง ถ้ายังไม่ได้ `make migrate` จะไม่ยอมเริ่มและบอกว่าไฟล์ไหนยังไม่ได้รัน
+- เปิดครั้งแรกกับฐานข้อมูลว่าง เซิร์ฟเวอร์ย้ายข้อมูลเดิมจาก `server/data/*.json` เข้าเอง สำเนาไฟล์เดิมไว้ที่ `server/data/backup-json-<เวลา>/` (ไฟล์เดิมไม่ถูกลบ)
+- เงินเก็บเป็นสตางค์ (`*_satang`)
+- `make help` ดูคำสั่งทั้งหมด: `db-backup` (ทุกตารางลง `server/data/backups/`), `rollback`, `db-reset` (ลบข้อมูลบนเครื่อง สำรองก่อนเสมอ), `test-all` (เทสต์กับฐานข้อมูลแยก `khotan_test`), `psql`, `migrate-remote env=sit` (Neon)
+- ดูดาวและความเห็นถึงนังหนู: `npm run feedback -w @bill/server`
 
 Production:
 
@@ -103,7 +136,7 @@ npm run build        # build หน้าเว็บไปที่ client/dist
 npm start            # เซิร์ฟเวอร์ตัวเดียวเสิร์ฟทั้ง API และหน้าเว็บที่ :3001
 ```
 
-หรือใช้ Docker: `docker build -t food-bill-split . && docker run -p 3001:3001 food-bill-split`
+หรือใช้ Docker: `docker build -t food-bill-split . && docker run -p 3001:3001 -e DATABASE_URL=... food-bill-split`
 
 คำสั่งอื่น: `npm test` (ทดสอบการคำนวณ / import / export / ตัวอ่านใบเสร็จ), `npm run typecheck`
 
@@ -115,11 +148,12 @@ npm start            # เซิร์ฟเวอร์ตัวเดียว
 | `OCR_LANGS` | `tha+eng` | ภาษาหลักที่ OCR อ่าน |
 | `OCR_FALLBACK_LANGS` | `jpn+eng,kor+eng,chi_sim+eng,vie+eng` | ใบเสร็จต่างประเทศ: ถ้าอ่านภาษาหลักแล้วไม่ใช่ไทยและยอดไม่ตรง ลองชุดภาษาเหล่านี้ทีละชุด (ไฟล์ภาษาโหลดจากเน็ตครั้งแรกที่ใช้) ใส่ว่างเพื่อปิด |
 | `OCR_CACHE_DIR` | `.ocr-cache` | ที่เก็บไฟล์ภาษาของ Tesseract (ดาวน์โหลดอัตโนมัติครั้งแรก ต้องต่ออินเทอร์เน็ต) |
-| `DATA_DIR` | `data` | ที่เก็บบิล (`bills.json`), สิ่งที่ OCR เรียนรู้ (`ocr-memory.json`) และรูปที่สแกน (`scans/`) |
+| `DATABASE_URL` | (ต้องตั้ง) | Postgres ที่เก็บข้อมูลทั้งหมด ดู `server/.env.example` |
+| `DATA_DIR` | `data` | รูปที่สแกน (`scans/`), สำเนาสำรอง (`backups/`) และไฟล์ JSON เดิมก่อนย้ายเข้าฐานข้อมูล |
 | `OCR_PROVIDER` | `auto` | `auto` = ใช้ Google Vision ถ้ามีคีย์ ไม่มีก็ใช้ Tesseract, `google`, `tesseract` |
 | `GOOGLE_VISION_CREDENTIALS` | ไม่มี | `adc` = ใช้การล็อกอิน `gcloud auth application-default login` ในคอมนี้ (ตั้ง quota project ด้วย `gcloud auth application-default set-quota-project <id>`) หรือ path ของไฟล์ JSON ของ service account เช่น `./google-vision.json` ใช้แทน API key ได้ |
 | `GOOGLE_VISION_API_KEY` | ไม่มี | คีย์ Google Cloud Vision (อ่านไทยแม่นกว่ามาก ฟรีเดือนละ 1,000 รูป เกินจากนั้นคิดเงินต่อรูป) |
-| `OCR_VISION_MONTHLY_LIMIT` | `950` | ใช้ Vision ได้กี่รูปต่อเดือน เกินแล้วใช้ Tesseract จนถึงเดือนหน้า (นับใน `data/vision-usage.json`) `0` = ไม่จำกัด |
+| `OCR_VISION_MONTHLY_LIMIT` | `950` | ใช้ Vision ได้กี่รูปต่อเดือน เกินแล้วใช้ Tesseract จนถึงเดือนหน้า (นับในตาราง `kt_vision_usage`) `0` = ไม่จำกัด |
 | `OCR_LANG_PATH` | ไม่มี | โฟลเดอร์ `.traineddata` ที่เทรนเอง (ดู docs/ocr.md) |
 | `OCR_PREPROCESS` | `1` | `0` = ไม่ตัดพื้นโต๊ะและไม่ปรับรูปก่อนอ่าน |
 | `OCR_KEEP_SCANS` | `1` | `0` = ไม่เก็บรูปที่สแกนไว้เทรน (ยังจำคำที่แก้อยู่) |
