@@ -5,42 +5,10 @@
  * แล้วตั้งชื่อเล่นให้ตัวเอง เจ้าของบิลจะได้เห็นว่าใครขอเข้าบิล
  * รหัสเชิญ 6 ตัว ใช้แทน id ยาว ๆ ของบิล คนที่ใส่รหัสได้แค่ "ขอเข้า" ต้องรอเจ้าของอนุมัติก่อนถึงจะเห็นบิล
  */
-import { promises as fs } from 'node:fs';
 import { randomInt } from 'node:crypto';
-import path from 'node:path';
+import { db, tx } from './db.ts';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const FILE = path.join(DATA_DIR, 'rooms.json');
-
-interface Rooms {
-  names: Record<string, string>;
-  /** code -> bill id */
-  invites: Record<string, string>;
-}
-
-let cache: Rooms | null = null;
-let writing: Promise<void> = Promise.resolve();
-
-async function load(): Promise<Rooms> {
-  if (cache) return cache;
-  try {
-    cache = { names: {}, invites: {}, ...(JSON.parse(await fs.readFile(FILE, 'utf8')) as Partial<Rooms>) };
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    cache = { names: {}, invites: {} };
-  }
-  return cache;
-}
-
-function persist(data: Rooms): Promise<void> {
-  writing = writing.then(async () => {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const tmp = `${FILE}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(data, null, 2));
-    await fs.rename(tmp, FILE);
-  });
-  return writing;
-}
+// Postgres tables user_names (user id -> nickname) and invites (code -> bill id, one code per bill).
 
 export const NAME_MAX = 40;
 
@@ -52,26 +20,31 @@ export function cleanName(input: unknown): string | null {
 }
 
 export async function getName(userId: string): Promise<string | null> {
-  return (await load()).names[userId] ?? null;
+  const { rows } = await db().query<{ name: string }>('SELECT name FROM kt_user_names WHERE user_id = $1', [userId]);
+  return rows[0]?.name ?? null;
 }
 
 export async function setName(userId: string, name: string): Promise<void> {
-  const data = await load();
-  data.names[userId] = name;
-  await persist(data);
+  await db().query(
+    `INSERT INTO kt_user_names (user_id, name) VALUES ($1, $2)
+     ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, updated_at = now()`,
+    [userId, name],
+  );
 }
 
 /** After sign-in: the account takes the device's nickname if it has none. */
 export async function mergeName(from: string, to: string): Promise<void> {
-  const data = await load();
-  if (!data.names[to] && data.names[from]) data.names[to] = data.names[from];
-  delete data.names[from];
-  await persist(data);
+  await tx(async (c) => {
+    const { rows } = await c.query<{ name: string }>('DELETE FROM kt_user_names WHERE user_id = $1 RETURNING name', [from]);
+    const name = rows[0]?.name;
+    if (name) await c.query('INSERT INTO kt_user_names (user_id, name) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING', [to, name]);
+  });
 }
 
 export async function namesOf(userIds: string[]): Promise<Record<string, string | null>> {
-  const data = await load();
-  return Object.fromEntries(userIds.map((id) => [id, data.names[id] ?? null]));
+  const { rows } = await db().query<{ user_id: string; name: string }>('SELECT user_id, name FROM kt_user_names WHERE user_id = ANY($1)', [userIds]);
+  const found = new Map(rows.map((r) => [r.user_id, r.name]));
+  return Object.fromEntries(userIds.map((id) => [id, found.get(id) ?? null]));
 }
 
 // No 0/O, 1/I/L: easy to read out loud and type.
@@ -80,27 +53,23 @@ export const CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
 
 /** One code per bill; asking again gives the same code. */
 export async function inviteCode(billId: string): Promise<string> {
-  const data = await load();
-  const existing = Object.entries(data.invites).find(([, id]) => id === billId)?.[0];
-  if (existing) return existing;
-  let code = '';
-  do code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
-  while (data.invites[code]);
-  data.invites[code] = billId;
-  await persist(data);
-  return code;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+    // A new code goes in only if the bill has none and the code is free; either way, read back the bill's code.
+    await db().query('INSERT INTO kt_invites (code, bill_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [code, billId]);
+    const { rows } = await db().query<{ code: string }>('SELECT code FROM kt_invites WHERE bill_id = $1', [billId]);
+    if (rows[0]) return rows[0].code;
+  }
+  throw new Error('สร้างรหัสเชิญไม่สำเร็จ ลองใหม่อีกครั้ง');
 }
 
 export async function billForCode(code: string): Promise<string | null> {
   const c = code.trim().toUpperCase();
   if (!CODE_RE.test(c)) return null;
-  return (await load()).invites[c] ?? null;
+  const { rows } = await db().query<{ bill_id: string }>('SELECT bill_id FROM kt_invites WHERE code = $1', [c]);
+  return rows[0]?.bill_id ?? null;
 }
 
 export async function forgetBill(billId: string): Promise<void> {
-  const data = await load();
-  const codes = Object.entries(data.invites).filter(([, id]) => id === billId).map(([c]) => c);
-  if (!codes.length) return;
-  for (const c of codes) delete data.invites[c];
-  await persist(data);
+  await db().query('DELETE FROM kt_invites WHERE bill_id = $1', [billId]);
 }

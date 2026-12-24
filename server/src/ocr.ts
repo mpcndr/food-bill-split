@@ -18,7 +18,6 @@
  */
 import path from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { promises as fs } from 'node:fs';
 import sharp from 'sharp';
 import { createWorker, PSM, type Worker } from 'tesseract.js';
 import {
@@ -34,6 +33,7 @@ import {
   type VisionAnnotateResponse,
 } from '@bill/shared';
 import { getMemory, saveScan } from './ocrStore.ts';
+import { db } from './db.ts';
 import { hasServiceAccount, visionAccessToken, visionHeaders } from './googleAuth.ts';
 
 const LANGS = process.env.OCR_LANGS || 'tha+eng';
@@ -43,7 +43,6 @@ const VISION_KEY = process.env.GOOGLE_VISION_API_KEY || '';
 const PROVIDER = (process.env.OCR_PROVIDER || 'auto').toLowerCase();
 /** Google bills past 1,000 pictures a month (free tier). Past this many, read with Tesseract until next month. 0 = no limit. */
 const VISION_MONTHLY_LIMIT = Number(process.env.OCR_VISION_MONTHLY_LIMIT ?? 950);
-const USAGE_FILE = path.join(process.env.DATA_DIR || path.resolve(process.cwd(), 'data'), 'vision-usage.json');
 
 export type OcrProvider = 'tesseract' | 'google';
 
@@ -187,27 +186,19 @@ export function recognize(image: Buffer, mode: 'column' | 'sparse' = 'column', l
 
 // ── 2b. Google Cloud Vision ─────────────────────────────────────────
 
-// Counted per calendar month in Bangkok time, kept on disk so restarts don't reset it.
-let usage: { month: string; count: number } | null = null;
+// Counted per calendar month in Bangkok time, in Postgres (vision_usage) so restarts don't reset it.
 const thisMonth = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
 
 async function visionUsage(): Promise<{ month: string; count: number }> {
-  if (!usage) {
-    try {
-      usage = JSON.parse(await fs.readFile(USAGE_FILE, 'utf8')) as { month: string; count: number };
-    } catch {
-      usage = { month: thisMonth(), count: 0 };
-    }
-  }
-  if (usage.month !== thisMonth()) usage = { month: thisMonth(), count: 0 };
-  return usage;
+  const month = thisMonth();
+  const { rows } = await db().query<{ count: number }>('SELECT count FROM kt_vision_usage WHERE month = $1', [month]);
+  return { month, count: rows[0]?.count ?? 0 };
 }
 
 async function countVision() {
-  const u = await visionUsage();
-  u.count++;
-  await fs.mkdir(path.dirname(USAGE_FILE), { recursive: true });
-  await fs.writeFile(USAGE_FILE, JSON.stringify(u)).catch(() => undefined);
+  await db()
+    .query('INSERT INTO kt_vision_usage (month, count) VALUES ($1, 1) ON CONFLICT (month) DO UPDATE SET count = kt_vision_usage.count + 1', [thisMonth()])
+    .catch((err) => console.error('[ocr] นับการใช้ Vision ไม่ได้:', err instanceof Error ? err.message : err));
 }
 
 async function visionAllowed(): Promise<boolean> {

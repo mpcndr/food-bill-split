@@ -45,6 +45,9 @@ import { deleteBill, getBill, listBills, mergeUser, saveBill } from './store.ts'
 import { billForCode, cleanName, forgetBill, getName, inviteCode, mergeName, namesOf, NAME_MAX, setName } from './rooms.ts';
 import { validateBill } from './validate.ts';
 import { fail, ok } from './reply.ts';
+import { closeDb, describeDbError, requireSchema } from './db.ts';
+import { importJsonIfFirstRun } from './importJson.ts';
+import { parseFeedback, saveFeedback } from './feedback.ts';
 
 const PORT = Number(process.env.PORT || 3001);
 const app = express();
@@ -122,6 +125,22 @@ app.post('/api/ocr/feedback', requireUser, async (req, res, next) => {
     const learned = await learn(confirmed);
     const kept = await saveConfirmed(typeof body.scanId === 'string' ? body.scanId : null, confirmed);
     ok(res, { learned, kept });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Stars and comments for นังหนู (see feedback.ts) ─────────────────
+app.post('/api/feedback', requireUser, async (req, res, next) => {
+  try {
+    const input = parseFeedback(req.body);
+    if (typeof input === 'string') return fail(res, 400, API_CODE.BAD_REQUEST, input);
+    if (input.billId) {
+      // Only someone in the bill can rate it.
+      const bill = await getBill(input.billId);
+      if (!bill || !can(adopt(bill, req.userId!), req.userId!, 'bill', 'view')) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบบิล');
+    }
+    ok(res, await saveFeedback(req.userId!, input));
   } catch (err) {
     next(err);
   }
@@ -451,6 +470,15 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   fail(res, 500, API_CODE.SERVER_ERROR, message);
 });
 
+// The database first: no request is served before the tables exist and the old JSON files are in.
+try {
+  await requireSchema();
+  await importJsonIfFirstRun();
+} catch (err) {
+  console.error(`\n[db] ต่อฐานข้อมูลไม่ได้: ${describeDbError(err)}\n`);
+  process.exit(1);
+}
+
 const server = app.listen(PORT, () => {
   console.log(`API ready on http://localhost:${PORT}  เวอร์ชัน ${APP_VERSION} (${APP_BUILT})`);
   void ocrStatus().then((s) => console.log(`OCR: ${s}`));
@@ -460,6 +488,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, async () => {
     server.close();
     await shutdownOcr();
+    await closeDb();
     process.exit(0);
   });
 }

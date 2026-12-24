@@ -25,7 +25,7 @@ import { T } from './ui';
  * ท่ากวน (ชุดที่สอง): laugh หัวเราะเยาะ, tease แลบลิ้น แบร่, eyeroll มองบน, inspect แว่นขยายจับผิด,
  *   money ตาเป็นเงิน, deaf ปิดหูไม่ได้ยิน, collect ทวงหนี้ (ไว้เฟสหน้า), broke ถังแตก (โดนปฏิเสธโดเนทครบ)
  */
-export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'tired' | 'giveup' | 'shy' | 'touched' | 'laugh' | 'tease' | 'eyeroll' | 'inspect' | 'money' | 'deaf' | 'collect' | 'broke' | 'levelup';
+export type Mood = 'hero' | 'idle' | 'peek' | 'worry' | 'cheer' | 'beg' | 'cry' | 'sob' | 'tired' | 'giveup' | 'shy' | 'touched' | 'laugh' | 'tease' | 'eyeroll' | 'inspect' | 'money' | 'deaf' | 'collect' | 'broke' | 'smug' | 'wail' | 'sparkle' | 'levelup';
 
 export const MASCOT_NAME = 'นังหนู';
 const BUBBLE_MS = 4000;
@@ -63,6 +63,10 @@ const MOOD_IMG: Record<Exclude<Mood, 'levelup'>, ImageSourcePropType> = {
   deaf: require('../../assets/mascot/deaf.png'),
   collect: require('../../assets/mascot/collect.png'),
   broke: require('../../assets/mascot/broke.png'),
+  // ชุดลาเวนเดอร์ 17-19 (ธ.ค. 2026): ยิ้มกวน, เอาแขนปิดตาร้องไห้โฮ, ตาวิบวับอ้อน (แผ่นทิปตอนจบบิล)
+  smug: require('../../assets/mascot/smug.png'),
+  wail: require('../../assets/mascot/sob-hard.png'),
+  sparkle: require('../../assets/mascot/sparkle.png'),
 };
 
 
@@ -110,6 +114,9 @@ function useMoodAnimation(mood: Mood) {
       deaf: loop(1000),
       collect: loop(700, 3),
       broke: Animated.timing(v, { toValue: 1, duration: 1200, useNativeDriver: true }),
+      smug: loop(1600),
+      wail: loop(300),
+      sparkle: loop(1200, 3),
       levelup: Animated.sequence([
         Animated.timing(v, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.spring(v, { toValue: 0, friction: 3, useNativeDriver: true }),

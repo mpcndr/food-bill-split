@@ -12,3 +12,7 @@ data/
 # Google service-account keys (secret)
 server/*.json.key
 server/google-*.json
+
+# Hosted database settings (secret); only the example is committed
+server/deploy/env.*.yaml
+!server/deploy/env.example.yaml
