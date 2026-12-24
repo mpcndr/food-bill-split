@@ -26,7 +26,7 @@ export default function ShareSheet() {
       },
     ]);
   const setShares = (shares: Record<string, number>) =>
-    !p?.share ? notAllowed(perms, 'แก้ว่าใครกินอะไร') : update((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? { ...i, shares } : i)) }));
+    !p?.share ? notAllowed(perms, 'editShare') : update((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? { ...i, shares } : i)) }));
   const total = bill.people.reduce((s, p) => s + (item.shares[p.id] ?? 0), 0);
   const ppp = total && item.lineTotal !== null ? item.lineTotal / total : 0;
   const over = item.qty !== null && total > item.qty;

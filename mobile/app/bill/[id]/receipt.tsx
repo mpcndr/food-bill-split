@@ -46,7 +46,7 @@ export default function ReceiptScreen() {
   const canMark = !!perms?.bill.edit;
 
   const setPaid = (paid: boolean) => {
-    if (!canMark) return notAllowed(perms, 'ยืนยันว่าได้รับเงินได้เฉพาะคนออกเงิน');
+    if (!canMark) return notAllowed(perms, 'markPaid');
     update((b) => {
       const next = { ...(b.paidAt ?? {}) };
       if (paid) next[person] = new Date().toISOString();
@@ -95,13 +95,13 @@ export default function ReceiptScreen() {
           ))}
           {Math.abs(r.adjustment) >= 0.005 ? <Line left="ปัดเศษตามใบเสร็จร้าน" right={fmt(r.adjustment)} /> : null}
           <Line left="ส่วนของคุณ" right={fmt(r.share)} bold />
-          {r.tip > 0 ? <Line left="ทิปนังหนู (ปัดเศษ)" right={fmt(r.tip)} /> : null}
+          {r.tip > 0 ? <Line left="ปัดเศษเพิ่ม" right={fmt(r.tip)} /> : null}
           <Dash />
           <Line left="รวมทั้งสิ้น" right={fmt(r.total)} bold size={20} />
           <Dash />
           {paidWhen ? <Line left={`คนออกเงินยืนยันว่าได้รับแล้ว ${paidWhen}`} /> : <Line left="ยังไม่ได้ยืนยันว่าได้รับเงิน" muted />}
           <View style={{ height: 12 }} />
-          <T style={{ textAlign: 'center', fontSize: 14 }}>{r.tip > 0 ? `ขอบคุณที่ปัดเศษให้หนูน้า ${fmt(r.tip)} บาท` : 'หารด้วยแอปขอทาน'}</T>
+          <T style={{ textAlign: 'center', fontSize: 14 }}>{'หารด้วยแอปขอทาน'}</T>
           <T style={{ textAlign: 'center', fontSize: 12, color: C.muted }}>นังหนู, ชุด{tierFor(wealth).name}</T>
         </View>
         <TornEdge color={C.surface} />

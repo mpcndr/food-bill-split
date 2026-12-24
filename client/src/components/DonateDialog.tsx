@@ -48,15 +48,12 @@ const STAGES: Stage[] = [
 export function DonateDialog({
   onClose,
   onDonated,
-  tipAmount,
 }: {
   onClose: () => void;
   onDonated: () => void;
-  /** มาจากปุ่ม "ปัดเศษให้น้องขอทาน" — ข้ามฉากขอ ไปหน้าขอบคุณเลย */
-  tipAmount?: number;
 }) {
   const [stage, setStage] = useState(0);
-  const [donated, setDonated] = useState(!!tipAmount);
+  const [donated, setDonated] = useState(false);
   const canClose = donated || stage === STAGES.length - 1;
 
   useEffect(() => {
@@ -116,9 +113,7 @@ export function DonateDialog({
         ) : (
           <>
             <p className="bubble">
-              {tipAmount
-                ? `เศษ ${tipAmount.toFixed(2)} บาท ก็มีค่าสำหรับหนูนะคะ 🥹🙏\nขอให้รวย ๆ เฮง ๆ หารบิลทีไรยอดตรงทุกที!`
-                : 'ขอบคุณค่าาาา 🙏✨\nขอให้รวย ๆ เฮง ๆ หารบิลทีไรยอดตรงทุกที!'}
+              {'ขอบคุณค่าาาา 🙏✨\nขอให้รวย ๆ เฮง ๆ หารบิลทีไรยอดตรงทุกที!'}
             </p>
             <div className="donate-info">
               {DONATE_QR && <img src={DONATE_QR} alt="QR สำหรับโดเนท" className="donate-qr" />}

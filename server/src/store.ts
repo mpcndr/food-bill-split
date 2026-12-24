@@ -38,7 +38,32 @@ export async function saveBill(bill: Bill): Promise<Bill> {
 }
 
 export async function deleteBill(id: string): Promise<boolean> {
-  const { rowCount } = await db().query('DELETE FROM kt_bills WHERE id = $1', [id]);
+  return tx(async (c) => {
+    const { rowCount } = await c.query('DELETE FROM kt_bills WHERE id = $1', [id]);
+    if (rowCount) await c.query('INSERT INTO kt_deleted_bills (id) VALUES ($1) ON CONFLICT DO NOTHING', [id]);
+    return Boolean(rowCount);
+  });
+}
+
+/**
+ * Start over: remove every bill with its invite code and rating. The ids are remembered as deleted, so phones that
+ * still have a copy drop it instead of sending it back. Users, names, sign-ins and the OCR memory stay.
+ */
+export async function clearBills(): Promise<{ bills: number; feedback: number }> {
+  return tx(async (c) => {
+    // no bill can be saved between remembering the ids and deleting
+    await c.query('LOCK TABLE kt_bills IN EXCLUSIVE MODE');
+    await c.query('INSERT INTO kt_deleted_bills (id) SELECT id FROM kt_bills ON CONFLICT DO NOTHING');
+    const feedback = (await c.query('DELETE FROM kt_feedback')).rowCount ?? 0;
+    await c.query('DELETE FROM kt_invites');
+    const bills = (await c.query('DELETE FROM kt_bills')).rowCount ?? 0;
+    return { bills, feedback };
+  });
+}
+
+/** Was there a bill with this id that got deleted? Phones that still have a copy must not create it again. */
+export async function wasDeleted(id: string): Promise<boolean> {
+  const { rowCount } = await db().query('SELECT 1 FROM kt_deleted_bills WHERE id = $1', [id]);
   return Boolean(rowCount);
 }
 

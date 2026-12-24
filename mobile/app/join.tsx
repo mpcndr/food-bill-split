@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_CODE } from '@bill/shared';
 import { ApiError, billsApi, roomsApi } from '../src/api';
 import { useStore } from '../src/store';
 import { Button, Header, T } from '../src/components/ui';
@@ -43,10 +44,10 @@ export default function JoinScreen() {
         open(waiting);
       } catch (e) {
         if (!alive.current) return;
-        if (e instanceof ApiError && e.status === 403 && e.code === 'KT40302') {
-          // removed by the owner
+        if (e instanceof ApiError && (e.code === API_CODE.NOT_MEMBER || e.code === API_CODE.BILL_DELETED)) {
+          // turned down by the owner, or the bill is gone
           setWaiting(null);
-          return setError('เจ้าของบิลไม่ได้รับคำขอนี้');
+          return setError(e.message);
         }
         t = setTimeout(tick, POLL_MS);
       }

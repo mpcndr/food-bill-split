@@ -54,6 +54,16 @@ CREATE TABLE public.kt_bills (
 
 
 --
+-- Name: kt_deleted_bills; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kt_deleted_bills (
+    id text NOT NULL,
+    deleted_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: kt_feedback; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -187,6 +197,14 @@ ALTER TABLE ONLY public.kt_bills
 
 
 --
+-- Name: kt_deleted_bills kt_deleted_bills_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kt_deleted_bills
+    ADD CONSTRAINT kt_deleted_bills_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: kt_feedback kt_feedback_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -289,4 +307,5 @@ CREATE UNIQUE INDEX kt_feedback_one_per_bill ON public.kt_feedback USING btree (
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20261224000001');
+    ('20261224000001'),
+    ('20261224000002');

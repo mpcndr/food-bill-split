@@ -103,8 +103,8 @@ export default function ChargesScreen() {
         ))}
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button kind="dashed" style={{ flex: 1 }} label="ส่วนลด" icon={<Plus size={18} color={C.ink} />} onPress={() => (perms?.create.charge ? update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'discount' })] })) : notAllowed(perms, 'เพิ่มค่าใช้จ่าย (เฉพาะเจ้าของบิล)'))} />
-          <Button kind="dashed" style={{ flex: 1 }} label="ค่าอื่น ๆ" icon={<Plus size={18} color={C.ink} />} onPress={() => (perms?.create.charge ? update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'other' })] })) : notAllowed(perms, 'เพิ่มค่าใช้จ่าย (เฉพาะเจ้าของบิล)'))} />
+          <Button kind="dashed" style={{ flex: 1 }} label="ส่วนลด" icon={<Plus size={18} color={C.ink} />} onPress={() => (perms?.create.charge ? update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'discount' })] })) : notAllowed(perms, 'addCharge'))} />
+          <Button kind="dashed" style={{ flex: 1 }} label="ค่าอื่น ๆ" icon={<Plus size={18} color={C.ink} />} onPress={() => (perms?.create.charge ? update((b) => ({ ...b, charges: [...b.charges, newCharge({ kind: 'other' })] })) : notAllowed(perms, 'addCharge'))} />
         </View>
 
         <View style={{ backgroundColor: C.line, borderRadius: R.lg, padding: 16, gap: 6 }}>

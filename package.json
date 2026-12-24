@@ -25,6 +25,7 @@
     "migration": "docker compose run --rm migrate new",
     "rollback": "docker compose run --rm migrate rollback",
     "backup": "npm run db:backup -w @bill/server",
+    "db:clear": "npm run db:clear -w @bill/server",
     "feedback": "npm run feedback -w @bill/server",
     "psql": "docker compose exec db psql -U khotan khotan",
     "build": "npm run build -w @bill/client",

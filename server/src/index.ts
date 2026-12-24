@@ -41,10 +41,11 @@ import { readReceipt, ocrStatus, shutdownOcr } from './ocr.ts';
 import { learn, saveConfirmed } from './ocrStore.ts';
 import { rateToThb } from './fx.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
-import { deleteBill, getBill, listBills, mergeUser, saveBill } from './store.ts';
+import { deleteBill, getBill, listBills, mergeUser, saveBill, wasDeleted } from './store.ts';
 import { billForCode, cleanName, forgetBill, getName, inviteCode, mergeName, namesOf, NAME_MAX, setName } from './rooms.ts';
 import { validateBill } from './validate.ts';
 import { fail, ok } from './reply.ts';
+import { errorPage } from './errorPage.ts';
 import { closeDb, describeDbError, requireSchema } from './db.ts';
 import { importJsonIfFirstRun } from './importJson.ts';
 import { parseFeedback, saveFeedback } from './feedback.ts';
@@ -166,7 +167,12 @@ app.post('/api/import', upload.single('file'), async (req, res, next) => {
     if (name.endsWith('.csv') || req.file.mimetype === 'text/csv') {
       grid = parseCsv(req.file.buffer.toString('utf8'));
     } else if (name.endsWith('.xlsx')) {
-      grid = (await xlsxToGrid(req.file.buffer)).grid;
+      try {
+        grid = (await xlsxToGrid(req.file.buffer)).grid;
+      } catch (err) {
+        console.error(err);
+        return fail(res, 400, API_CODE.INVALID_FILE, 'เปิดไฟล์นี้ไม่ได้ ไฟล์อาจเสียหรือไม่มีชีต');
+      }
     } else {
       return fail(res, 400, API_CODE.INVALID_FILE, 'รองรับเฉพาะไฟล์ .xlsx หรือ .csv');
     }
@@ -234,14 +240,14 @@ app.post('/api/auth/start', requireUser, (req, res) => {
 
 app.get('/auth/:provider/callback', async (req, res) => {
   const provider = String(req.params.provider);
-  if (provider !== 'line' && provider !== 'google') return res.status(404).end();
+  if (provider !== 'line' && provider !== 'google') return errorPage(res, 404);
   try {
     res.redirect(302, await handleCallback(provider, req.query as Record<string, unknown>));
-  } catch {
-    res
-      .status(400)
-      .type('html')
-      .send('<meta name="viewport" content="width=device-width"><p style="font:18px sans-serif;padding:24px">ลิงก์นี้หมดอายุแล้ว กลับไปที่แอปแล้วกดเข้าสู่ระบบอีกครั้งนะ</p>');
+  } catch (err) {
+    // 'unknown state' = ลิงก์หมดอายุหรือไม่ใช่ของเรา นอกนั้นคือ LINE/Google หรือเซิร์ฟเวอร์เรามีปัญหา
+    const expired = err instanceof Error && err.message === 'unknown state';
+    if (!expired) console.error(err);
+    errorPage(res, expired ? 400 : 500);
   }
 });
 
@@ -314,6 +320,12 @@ const withPerms = (bill: Bill, userId: string) => ({ bill, permissions: permissi
 const forbidden = (res: Response, violations: Violation[]) =>
   fail(res, 403, API_CODE.FORBIDDEN, violations[0]?.message ?? 'ไม่มีสิทธิ์', { violations });
 
+/** No such bill: say whether it was deleted (the app then removes its copy) or never existed. */
+async function noBill(res: Response, id: string) {
+  if (await wasDeleted(id)) return fail(res, 404, API_CODE.BILL_DELETED, 'บิลนี้ถูกลบไปแล้ว');
+  fail(res, 404, API_CODE.NOT_FOUND, 'ลิงก์อาจไม่ครบ ถ้าเพื่อนส่งรหัสมา ใส่รหัสเพื่อขอเข้าบิลได้');
+}
+
 app.use('/api/bills', requireUser);
 
 app.get('/api/bills', async (req, res, next) => {
@@ -327,10 +339,10 @@ app.get('/api/bills', async (req, res, next) => {
 app.get('/api/bills/:id', async (req, res, next) => {
   try {
     const stored = await getBill(req.params.id);
-    if (!stored) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบบิล');
+    if (!stored) return await noBill(res, req.params.id);
     const bill = adopt(stored, req.userId!);
     if (bill !== stored) await saveBill(bill);
-    if (!roleOf(bill, req.userId!)) return fail(res, 403, API_CODE.NOT_MEMBER, 'คุณไม่ได้อยู่ในบิลนี้ ขอเข้าร่วมก่อน');
+    if (!roleOf(bill, req.userId!)) return fail(res, 403, API_CODE.NOT_MEMBER, 'คุณยังไม่ได้อยู่ในบิลนี้ หรือเจ้าของไม่ได้รับคำขอ ใส่รหัสเพื่อขอเข้าใหม่ได้');
     if (!can(bill, req.userId!, 'bill', 'view')) return fail(res, 403, API_CODE.PENDING_APPROVAL, 'รอเจ้าของบิลอนุมัติก่อนนะ');
     ok(res, withPerms(bill, req.userId!));
   } catch (err) {
@@ -346,6 +358,7 @@ app.put('/api/bills/:id', async (req, res, next) => {
     if (errors.length) return fail(res, 400, API_CODE.INVALID_BILL, 'ข้อมูลบิลไม่ถูกต้อง', { details: errors });
     if (next_.id !== req.params.id) return fail(res, 400, API_CODE.BAD_REQUEST, 'id ไม่ตรงกัน');
     const stored = await getBill(next_.id);
+    if (!stored && (await wasDeleted(next_.id))) return await noBill(res, next_.id);
     const prev = stored ? adopt(stored, req.userId!) : null;
     const { bill, violations } = authorizeChange(prev, next_, req.userId!);
     if (violations.length) return forbidden(res, violations);
@@ -454,6 +467,9 @@ app.put('/api/bills/:id/members/:userId', async (req, res, next) => {
   }
 });
 
+// Unknown API path: same JSON shape as every other reply
+app.use('/api', (_req, res) => fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบสิ่งที่ขอ'));
+
 // ── Static client (production) ───────────────────────────────────────
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 if (existsSync(clientDist)) {
@@ -461,13 +477,17 @@ if (existsSync(clientDist)) {
   app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
 }
 
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  const message = err instanceof Error ? err.message : String(err);
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
   const e = err as { code?: string; type?: string; status?: number };
   if (e?.code === 'LIMIT_FILE_SIZE' || e?.type === 'entity.too.large') return fail(res, 413, API_CODE.TOO_LARGE, 'ไฟล์หรือรูปใหญ่เกินไป');
   if (e?.type === 'entity.parse.failed') return fail(res, 400, API_CODE.BAD_REQUEST, 'JSON ไม่ถูกต้อง');
-  fail(res, 500, API_CODE.SERVER_ERROR, message);
+  if (e?.status && e.status >= 400 && e.status < 500) {
+    return req.path.startsWith('/api') ? fail(res, 400, API_CODE.BAD_REQUEST, 'ข้อมูลที่ส่งมาไม่ถูกต้อง') : errorPage(res, 400);
+  }
+  // the real error stays in the log: it can hold SQL or file paths
+  if (!req.path.startsWith('/api')) return errorPage(res, 500);
+  fail(res, 500, API_CODE.SERVER_ERROR, 'เซิร์ฟเวอร์มีปัญหา รอสักครู่แล้วลองใหม่');
 });
 
 // The database first: no request is served before the tables exist and the old JSON files are in.

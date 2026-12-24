@@ -20,7 +20,7 @@ export async function ocrReceipt(base64: string, mimeType = 'image/jpeg'): Promi
       body: JSON.stringify({ image: base64, mimeType }),
     });
   } catch {
-    throw new Error(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL}) เช็กว่า server กับ ngrok/cloudflared ยังรันอยู่`);
+    throw offline();
   }
   const data = await unwrap<{ parsed: ParsedReceipt; ocr?: { scanId?: string | null } }>(res);
   return { parsed: data.parsed, scanId: data.ocr?.scanId ?? null };
@@ -31,10 +31,20 @@ export function ocrFeedback(scanId: string | null, items: ConfirmedItem[]): Prom
   return call('/api/ocr/feedback', { method: 'POST', body: JSON.stringify({ scanId, items }) }).catch(() => undefined);
 }
 
+/** The server never answered, so this is the one message the app has to know by itself. */
+function offline(): ApiError {
+  console.warn(`ต่อเซิร์ฟเวอร์ไม่ได้: ${API_URL}`);
+  return new ApiError('ต่อเซิร์ฟเวอร์ไม่ได้ เช็กเน็ตแล้วลองใหม่อีกครั้ง', 0);
+}
+
 /** Every reply is { code, message, data }: data when code is KT00000 (or KT00001), else an ApiError. */
 async function unwrap<T>(res: Response): Promise<T> {
   const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
-  if (!body || typeof body.code !== 'string') throw new ApiError(`เซิร์ฟเวอร์ตอบ ${res.status}`, res.status);
+  if (!body || typeof body.code !== 'string') {
+    // not our server's JSON (a tunnel or proxy page)
+    console.warn(`${API_URL} ตอบ ${res.status} ที่ไม่ใช่ JSON`);
+    throw new ApiError('เซิร์ฟเวอร์ยังไม่พร้อม รอสักครู่แล้วลองใหม่', res.status >= 500 ? res.status : 502);
+  }
   if (body.code !== API_CODE.OK && body.code !== API_CODE.JOIN_PENDING) throw new ApiError(body.message, res.status, body.code, body.data);
   return body.data;
 }
@@ -86,8 +96,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       headers: { ...TUNNEL, 'Content-Type': 'application/json', ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
     });
-  } catch {
-    throw new ApiError(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL})`, 0);
+  } catch (e) {
+    if (e instanceof ApiError) throw e; // the session call got an answer: show what the server said
+    throw offline();
   }
   if (res.status === 401) {
     tokenPromise = null;
@@ -154,7 +165,7 @@ export async function fetchRate(code: string): Promise<{ code: string; rate: num
   try {
     res = await fetch(`${API_URL}/api/fx?from=${encodeURIComponent(code)}`, { headers: TUNNEL });
   } catch {
-    throw new ApiError(`ต่อเซิร์ฟเวอร์ไม่ได้ (${API_URL})`, 0);
+    throw offline();
   }
   return unwrap(res);
 }
