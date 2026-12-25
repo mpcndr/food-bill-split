@@ -123,6 +123,22 @@ eas build -p android --profile friends
 7. เพิ่ม Callback URL ใหม่ใน LINE Developers กับ Google (คำสั่งข้อ 6 พิมพ์ลิงก์ให้)
 8. build แอปใหม่ `cd mobile && eas build -p android --profile friends` แล้วลงทับของเดิม บิลและการเข้าระบบไม่หาย
 
+### ลองบน iPhone โดยไม่ต้องเปิดคอม (ฟรี)
+
+ฝากตัวแอปไว้บนเซิร์ฟเวอร์ของ Expo แล้วเปิดด้วย Expo Go ต้องขึ้นคลาวด์ข้างบนให้เสร็จก่อน
+
+```bash
+cd mobile && npm install
+npx eas-cli@latest login      # บัญชี expo.dev (สมัครฟรี)
+npx eas-cli@latest init       # ครั้งแรกครั้งเดียว
+cd .. && npm run app:publish
+```
+
+บน iPhone เข้าระบบใน Expo Go ด้วยบัญชีเดียวกัน แล้วเปิดลิงก์ `exp://...` ที่คำสั่งพิมพ์ให้ แก้โค้ดแอปแล้วรัน `npm run app:publish` ซ้ำ ลิงก์เดิมใช้ได้ตลอด
+
+- ข้อมูลใน Expo Go อาจแยกจากตอนเปิดผ่านคอม เข้าระบบด้วย LINE / Google ในแอปก่อนย้าย แล้วเข้าบัญชีเดิมอีกครั้ง บิลจะตามมา
+- Expo Go รองรับ SDK ได้ทีละรุ่น ถ้าอัปเดต Expo Go แล้วเปิดไม่ได้ ต้องอัปเกรด SDK ของแอปแล้ว publish ใหม่
+
 ครั้งต่อไปที่แก้หลังบ้าน: `npm run cloud:migrate` (ถ้ามีไฟล์ migration ใหม่) แล้ว `npm run cloud:deploy`
 
 - หลังย้ายแล้ว แอปรุ่นเก่ายังต่อ ngrok อยู่ ให้ทุกคนลงตัวใหม่ ไม่งั้นบิลจะแยกกันอยู่คนละที่

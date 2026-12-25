@@ -4,6 +4,9 @@
     "slug": "khotan",
     "scheme": "khotan",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F4F3F7",

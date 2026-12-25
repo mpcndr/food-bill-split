@@ -16,6 +16,7 @@
     "dev": "node scripts/db-up.mjs && concurrently -n api,web -c blue,green \"npm run dev -w @bill/server\" \"npm run dev -w @bill/client\"",
     "api": "node scripts/db-up.mjs && npm run dev -w @bill/server",
     "app": "npm start --prefix mobile",
+    "app:publish": "node scripts/publish-app.mjs",
     "friends": "node scripts/share.mjs --ngrok",
     "share": "node scripts/share.mjs",
     "db": "node scripts/db-up.mjs",
