@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Receipt, Trash2, TriangleAlert, Users, UtensilsCrossed, Wallet } from 'lucide-react-native';
+import { List, Receipt, Trash2, TriangleAlert, Users, Wallet } from 'lucide-react-native';
 import { computeSplit } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { Button, T } from '../../../src/components/ui';
@@ -22,7 +22,7 @@ export default function DeleteBill() {
   const allowed = !!perms?.bill.delete;
   const others = Object.keys(bill.members ?? {}).length;
   const lost: [typeof Receipt, string][] = [
-    [UtensilsCrossed, `${bill.items.length} รายการอาหาร`],
+    [List, `${bill.items.length} รายการ`],
     [Users, `${bill.people.length} คนที่หารกัน`],
     ...(others ? ([[Users, `เพื่อน ${others} คนในห้องบิลจะไม่เห็นบิลนี้อีก`]] as [typeof Receipt, string][]) : []),
     [Receipt, `${bill.receipts.length} ใบเสร็จ และยอดของแต่ละคน`],
@@ -47,7 +47,7 @@ export default function DeleteBill() {
 
       <View style={{ backgroundColor: C.surface, borderRadius: R.lg, borderWidth: 1, borderColor: C.line, padding: 16, gap: 4 }}>
         <T style={{ fontWeight: '600', fontSize: 17 }} numberOfLines={2}>{bill.title || 'บิลไม่มีชื่อ'}</T>
-        <T style={{ color: C.muted, fontSize: 13 }}>{[bill.restaurant, bill.date].filter(Boolean).join(', ') || 'ไม่มีชื่อร้าน'}</T>
+        <T style={{ color: C.muted, fontSize: 13 }}>{[bill.restaurant, bill.date].filter(Boolean).join(', ') || 'ไม่มีชื่อบิล'}</T>
         <T style={{ fontSize: 26, marginTop: 6 }}>{fmt(total)}</T>
       </View>
 

@@ -10,12 +10,13 @@ test('one dish: eats or not, always an equal split', () => {
   assert.deepEqual(stepPieces({ a: 0.5, b: 1 }, 'a', -1, 1), { b: 1 });
 });
 
-test('several pieces: a new eater starts at one, then halves, never over the number', () => {
+test('several pieces: one at a time both ways, never over the number', () => {
   assert.deepEqual(stepPieces({}, 'a', 1, 2), { a: 1 });
-  assert.deepEqual(stepPieces({ a: 1 }, 'a', 1, 2), { a: 1.5 });
+  assert.deepEqual(stepPieces({ a: 1 }, 'a', 1, 2), { a: 2 });
   assert.equal(stepPieces({ a: 2 }, 'a', 1, 2), null);
   assert.equal(stepPieces({ a: 1, b: 1 }, 'a', 1, 2), null);
   assert.deepEqual(stepPieces({ a: 1.5 }, 'b', 1, 2), { a: 1.5, b: 0.5 });
+  assert.deepEqual(stepPieces({ a: 1, b: 1 }, 'b', -1, 2), { a: 1 });
   assert.deepEqual(stepPieces({ a: 0.5 }, 'a', -1, 2), {});
   assert.equal(stepPieces({}, 'a', -1, 2), null);
 });
@@ -25,6 +26,12 @@ test('all pieces taken: the next eater shares half a piece with the one who has 
   assert.deepEqual(stepPieces({ a: 1.5, b: 0.5 }, 'b', 1, 2), { a: 1, b: 1 });
   assert.equal(stepPieces({ a: 1.5, b: 0.5 }, 'a', 1, 2), null);
   assert.equal(stepPieces({ a: 2, b: 2 }, 'c', 1, 4), null);
+});
+
+test('taking the sharer out again gives the half back', () => {
+  assert.deepEqual(stepPieces({ a: 1.5, b: 0.5 }, 'b', -1, 2), { a: 2 });
+  assert.deepEqual(stepPieces({ a: 1.5, b: 0.5 }, 'a', -1, 2), { a: 1, b: 1 });
+  assert.deepEqual(stepPieces({ a: 1.5, b: 0.5, c: 1.5, d: 0.5 }, 'd', -1, 4), { a: 1.5, b: 0.5, c: 1.5 });
 });
 
 test('several pieces shared by more people than pieces', () => {

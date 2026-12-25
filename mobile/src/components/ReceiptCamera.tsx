@@ -148,7 +148,7 @@ export function ReceiptCamera({ onCapture, onLibrary, onCancel, section }: { onC
     return (
       <View style={[styles.fill, styles.center, { backgroundColor: C.bg, padding: 24, gap: 14 }]}>
         <T style={{ fontSize: 18, fontWeight: '600', textAlign: 'center' }}>ขอใช้กล้องถ่ายใบเสร็จหน่อยน้า</T>
-        <T style={{ color: C.muted, textAlign: 'center' }}>รูปใช้อ่านรายการอาหารเท่านั้น</T>
+        <T style={{ color: C.muted, textAlign: 'center' }}>รูปใช้อ่านรายการในใบเสร็จเท่านั้น</T>
         <Button label="อนุญาตใช้กล้อง" onPress={() => requestPermission()} />
         <Button kind="secondary" label="เลือกจากคลังรูปแทน" onPress={onLibrary} />
         <Button kind="secondary" label="ยกเลิก" onPress={onCancel} />

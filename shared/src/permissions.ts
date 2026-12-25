@@ -34,12 +34,12 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const OBJECT_LABEL: Record<PermObject, string> = {
-  bill: 'บิล (ชื่อ ร้าน วันที่ วิธีหาร)',
+  bill: 'บิล (ชื่อ สถานที่ วันที่ วิธีหาร)',
   member: 'สมาชิกในห้องบิล',
   person: 'คนหาร',
   receipt: 'ใบเสร็จ',
-  item: 'รายการอาหาร',
-  share: 'ใครกินอะไร (สัดส่วน)',
+  item: 'รายการ',
+  share: 'ใครหารอะไร (สัดส่วน)',
   charge: 'ค่าบริการ / VAT / ส่วนลด',
   tip: 'ปัดเศษให้นังหนู',
 };
@@ -116,7 +116,7 @@ export const DENIED = {
   addPerson: 'คุณเพิ่มคนในบิลนี้ไม่ได้',
   addItem: 'คุณเพิ่มรายการในบิลนี้ไม่ได้',
   editItem: 'แก้รายการนี้ได้เฉพาะคนที่เพิ่ม',
-  editShare: 'คุณแก้ว่าใครกินอะไรไม่ได้',
+  editShare: 'คุณแก้ว่าใครหารอะไรไม่ได้',
   addCharge: 'เพิ่มค่าใช้จ่ายได้เฉพาะเจ้าของบิล',
   markPaid: 'คนออกเงินเท่านั้นที่ยืนยันว่าเงินเข้าแล้วได้',
   claim: 'เลือกคนนี้ไม่ได้ อาจมีคนเลือกไปแล้ว หรือคุณเลือกคนอื่นไว้',
@@ -293,7 +293,7 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   }
 
   const items = diff<BillItem>('item', prev.items, next.items, ['shares', 'uncertain'], (o, n) => {
-    if (!same(o.shares, n.shares) && !ok('share', 'edit')) deny('share', 'edit', 'คุณแก้ว่าใครกินอะไรไม่ได้', n.id);
+    if (!same(o.shares, n.shares) && !ok('share', 'edit')) deny('share', 'edit', 'คุณแก้ว่าใครหารอะไรไม่ได้', n.id);
   });
   const receipts = diff<Receipt>('receipt', prev.receipts, next.receipts, []);
   const charges = diff<Charge>('charge', prev.charges, next.charges, []);

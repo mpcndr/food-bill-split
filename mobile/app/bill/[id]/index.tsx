@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Camera, ChevronRight, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
+import { Archive, Camera, ChevronRight, List, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users } from 'lucide-react-native';
 import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { BillFinish } from '../../../src/components/BillFinish';
@@ -76,8 +76,8 @@ export default function BillScreen() {
   else if (unassigned.length && bill.splitMode === 'by-item') {
     mood = inspect ? 'inspect' : 'worry';
     say = inspect
-      ? `${unassigned[0].name || 'จานนี้'} ใครแอบกินแล้วไม่บอก ฮึ\nแตะเพื่อเลือกคนกินได้เลย`
-      : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
+      ? `${unassigned[0].name || 'รายการนี้'} ใครแอบหนีไม่ยอมหาร ฮึ\nแตะเพื่อเลือกคนหารได้เลย`
+      : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีคนหารนะ แตะเพื่อเลือกได้เลย`;
   } else if (progress.stage === 'done') {
     mood = 'cheer';
     say = closed ? 'บิลนี้จบสวย~' : canClose ? 'เก็บครบทุกคนแล้ว เย้~\nเงินเข้าครบก็กดปิดจ็อบได้เลย' : 'ทุกคนโอนครบแล้ว รอคนออกเงินปิดจ็อบน้า';
@@ -88,7 +88,7 @@ export default function BillScreen() {
   } else if (matched) {
     mood = 'cheer';
     say = 'ตรงเป๊ะ! เหลือส่งยอดเข้าไลน์อีกขั้นเดียว';
-  } else say = bill.splitMode === 'equal' ? 'หารเท่ากันง่ายสุด! แต่คนกินน้อยอาจไม่แฮปปี้นะ~' : 'หารครบแล้ว ดูยอดได้เลย~';
+  } else say = bill.splitMode === 'equal' ? 'หารเท่ากันง่ายสุด! แต่คนใช้น้อยอาจไม่แฮปปี้นะ~' : 'หารครบแล้ว ดูยอดได้เลย~';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
@@ -96,7 +96,7 @@ export default function BillScreen() {
         title={bill.title || 'บิลใหม่'}
         subtitle={bill.date ? bill.date.split(' ')[0] : bill.restaurant || undefined}
         right={closed ? undefined : (
-          <IconButton label="รายละเอียดบิล แก้ชื่อ ร้าน วันที่ วิธีหาร ค่าบริการ" onPress={() => go('details')} bg={C.surface}>
+          <IconButton label="รายละเอียดบิล แก้ชื่อ สถานที่ วันที่ วิธีหาร ค่าบริการ" onPress={() => go('details')} bg={C.surface}>
             <Pencil size={20} color={C.ink} />
           </IconButton>
         )}
@@ -189,12 +189,12 @@ export default function BillScreen() {
 
         <View style={{ gap: 8 }}>
           <SectionTitle
-            icon={<UtensilsCrossed size={16} color={C.accentInk} />}
+            icon={<List size={16} color={C.accentInk} />}
             title={`รายการ ${bill.items.length}`}
             right={
               // V5Bill: แค่ "ดูทั้งหมด" ถ้ายังมีจานที่ไม่มีใครกิน บอกจำนวนแทน (และโชว์ทุกรายการ)
               bill.splitMode === 'by-item' && unassigned.length ? (
-                <T style={{ color: C.accentInk, fontSize: 12 }}>ยังไม่มีคนกิน {unassigned.length}</T>
+                <T style={{ color: C.accentInk, fontSize: 12 }}>ยังไม่มีคนหาร {unassigned.length}</T>
               ) : bill.items.length > PREVIEW ? (
                 <Pressable accessibilityRole="button" onPress={() => setShowAll((v) => !v)} hitSlop={10} style={{ minHeight: 32, justifyContent: 'center' }}>
                   <T style={{ color: C.accentInk, fontSize: 13 }}>{showAll ? 'ย่อ' : 'ดูทั้งหมด'}</T>
@@ -228,7 +228,7 @@ export default function BillScreen() {
                     ? 'ทุกคนหารเท่ากัน'
                     : who.length
                       ? who.join(', ')
-                      : 'ยังไม่มีใครกิน แตะเพื่อเลือก';
+                      : 'ยังไม่มีคนหาร แตะเพื่อเลือก';
               const removeItem = () =>
                 Alert.alert('ลบรายการนี้?', it.name || it.nameTh || 'ไม่มีชื่อ', [
                   { text: 'ยกเลิก', style: 'cancel' },

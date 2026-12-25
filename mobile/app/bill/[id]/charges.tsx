@@ -53,7 +53,7 @@ export default function ChargesScreen() {
 
   const hasStd = bill.charges.some((c) => c.kind === 'service' || c.kind === 'vat');
   const say = !bill.items.length
-    ? 'ใส่รายการอาหารก่อน แล้วหนูคิด SC / VAT ให้'
+    ? 'ใส่รายการก่อน แล้วหนูคิด SC / VAT ให้'
     : split.statedTotal !== null && split.adjustment === 0 && Math.abs(split.computedTotal - split.statedTotal) < 0.005
       ? 'หนูเช็กแล้ว ตรงกับใบเสร็จเป๊ะ~'
       : hasStd
@@ -70,7 +70,7 @@ export default function ChargesScreen() {
             <RateBox label="Service Charge" value={sc} onChange={setSc} />
             <RateBox label="VAT" value={vat} onChange={setVat} />
           </View>
-          <T style={{ color: C.muted, fontSize: 12 }}>VAT คิดจาก ค่าอาหาร + SC แยกตามใบเสร็จ เหมือนในใบเสร็จร้าน</T>
+          <T style={{ color: C.muted, fontSize: 12 }}>VAT คิดจาก ยอดรายการ + SC แยกตามใบเสร็จ เหมือนในใบเสร็จ</T>
           <Button kind="ink" label="คำนวณ" style={{ minHeight: 48 }} onPress={autoCalc} />
         </Card>
 
@@ -96,7 +96,7 @@ export default function ChargesScreen() {
               onChange={(v) => patch(c.id, { split: v })}
               options={[
                 { value: 'equal', label: 'เท่ากันทุกคน' },
-                { value: 'proportional', label: 'ตามที่กิน' },
+                { value: 'proportional', label: 'ตามยอดของแต่ละคน' },
               ]}
             />
           </Card>
@@ -109,7 +109,7 @@ export default function ChargesScreen() {
 
         <View style={{ backgroundColor: C.line, borderRadius: R.lg, padding: 16, gap: 6 }}>
           {[
-            ['ค่าอาหาร', fmt(split.itemsSubtotal)],
+            ['ยอดรายการ', fmt(split.itemsSubtotal)],
             ['ค่าบริการ / ภาษี / ส่วนลด', fmt(split.chargesTotal)],
             ...(split.adjustment ? [['ปัดให้ตรงใบเสร็จ', fmt(split.adjustment)]] : []),
           ].map(([k, v]) => (

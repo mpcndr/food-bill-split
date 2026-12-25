@@ -84,7 +84,7 @@ export default function DoneScreen() {
               <T style={{ textAlign: 'center', fontSize: 12, color: C.muted, fontWeight: '300' }}>ไม่ใช่ใบกำกับภาษี</T>
               <Dashed />
               <ReceiptLine left={`บิล: ${bill.title || 'ไม่มีชื่อ'}`} />
-              {bill.restaurant || bill.date ? <ReceiptLine left={`ร้าน: ${[bill.restaurant, bill.date.split(' ')[0]].filter(Boolean).join(', ')}`} /> : null}
+              {bill.restaurant || bill.date ? <ReceiptLine left={`${bill.restaurant ? 'ที่' : 'วันที่'}: ${[bill.restaurant, bill.date.split(' ')[0]].filter(Boolean).join(', ')}`} /> : null}
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <T style={{ flex: 1, fontSize: 14, fontWeight: '300' }}>เลขที่ {no}</T>
                 {payer ? <T style={{ fontSize: 14, fontWeight: '300' }}>คนออก: {payer.name}</T> : null}
@@ -114,14 +114,14 @@ export default function DoneScreen() {
                 );
               })}
               <Dashed />
-              <ReceiptLine left={`ค่าอาหาร ${bill.items.length} รายการ`} right={billMoney(split.itemsSubtotal)} />
+              <ReceiptLine left={`รวม ${bill.items.length} รายการ`} right={billMoney(split.itemsSubtotal)} />
               {bill.charges.map((c) => {
                 const s = split.charges.find((x) => x.chargeId === c.id);
                 if (!s || Math.abs(s.signedAmount) < 0.005) return null;
                 const label = c.label || (c.kind === 'service' ? 'ค่าบริการ' : c.kind === 'vat' ? 'VAT' : c.kind === 'discount' ? 'ส่วนลด' : 'อื่น ๆ');
                 return <ReceiptLine key={c.id} left={`${label}${c.rate ? ` ${c.rate}%` : ''}`} right={billMoney(s.signedAmount)} />;
               })}
-              {Math.abs(split.adjustment) >= 0.005 ? <ReceiptLine left="ปัดเศษตามใบเสร็จร้าน" right={billMoney(split.adjustment)} /> : null}
+              {Math.abs(split.adjustment) >= 0.005 ? <ReceiptLine left="ปัดเศษตามใบเสร็จ" right={billMoney(split.adjustment)} /> : null}
               <Dashed />
               <ReceiptLine left="รวมทั้งสิ้น" right={billMoney(split.grandTotal)} size={20} strong />
               {cur ? <ReceiptLine left={`คิดเป็นบาท (1 ${cur.code} = ${bill.currency!.rate} ฿)`} right={fmt(split.people.reduce((a, p) => a + thb(p.total), 0))} muted /> : null}

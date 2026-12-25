@@ -11,7 +11,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.mpcndr.khotan",
       "infoPlist": {
-        "NSCameraUsageDescription": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
+        "NSCameraUsageDescription": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการ",
         "NSPhotoLibraryUsageDescription": "เลือกรูปใบเสร็จจากคลังรูป"
       },
       "usesAppleSignIn": true
@@ -31,14 +31,14 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
+          "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการ",
           "photosPermission": "เลือกรูปใบเสร็จจากคลังรูป"
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการอาหาร",
+          "cameraPermission": "ใช้กล้องถ่ายรูปใบเสร็จเพื่ออ่านรายการ",
           "recordAudioAndroid": false
         }
       ],

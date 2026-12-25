@@ -34,18 +34,9 @@ export default function ShareSheet() {
   const equal = sharedEqually(item.shares);
   const eaters = bill.people.filter((p) => (item.shares[p.id] ?? 0) > 0).length;
   /** ใต้ราคา: บอกว่าหารกี่คน หรือชิ้นละเท่าไหร่ ไม่โชว์ "ส่วนละ" ที่แพงกว่าราคาจาน */
-  const each = !total || item.lineTotal === null ? '' : total === item.qty && max > 1 ? `ชิ้นละ ${fmt(ppp)} ฿` : equal ? `หาร ${eaters} คน คนละ ${fmt(item.lineTotal / eaters)} ฿` : `หาร ${eaters} คน`;
-  /** หลายชิ้น: เหลือหรือครบแล้ว */
-  const note =
-    closed || max === 1 || !total
-      ? ''
-      : total > max
-        ? `มี ${max} ชิ้น กิน ${eaters} คน แบ่งเท่ากัน`
-        : total < max
-          ? `ลงไป ${total} จาก ${max} ชิ้น ถ้าไม่ใส่เพิ่ม จะหารทั้งหมดตามนี้`
-          : eaters < bill.people.length || !equal
-            ? `ครบ ${max} ชิ้นแล้ว${bill.people.some((p) => stepPieces(item.shares, p.id, 1, item.qty)) ? ' กด + ให้อีกคน = แบ่งกันคนละครึ่งชิ้น' : ''}`
-            : '';
+  const each = !total || item.lineTotal === null ? '' : total === item.qty && max > 1 ? `อันละ ${fmt(ppp)} ฿` : equal ? `หาร ${eaters} คน คนละ ${fmt(item.lineTotal / eaters)} ฿` : `หาร ${eaters} คน`;
+  /** ลงยังไม่ครบจำนวน: ราคาทั้งหมดจะถูกหารตามที่ลงไว้ */
+  const note = !closed && max > 1 && total > 0 && total < max && !equal ? `ลงไป ${total} จาก ${max} ถ้าไม่ใส่เพิ่ม จะหารทั้งหมดตามนี้` : '';
 
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 14 }}>
@@ -62,7 +53,7 @@ export default function ShareSheet() {
               </IconButton>
             ) : null}
           </View>
-          <T style={{ color: C.muted, fontSize: 13 }} numberOfLines={1} ellipsizeMode="middle">{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `${item.qty} ชิ้น` : ''].filter(Boolean).join(', ')}</T>
+          <T style={{ color: C.muted, fontSize: 13 }} numberOfLines={1} ellipsizeMode="middle">{[item.nameTh && item.name ? item.nameTh : '', item.qty !== null ? `x${item.qty}` : ''].filter(Boolean).join(', ')}</T>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <T style={{ fontSize: 22 }}>{item.lineTotal === null ? '?' : `${fmt(item.lineTotal)} ฿`}</T>
@@ -83,7 +74,7 @@ export default function ShareSheet() {
             <Avatar name={p.name} size={36} />
             <View style={{ flex: 1 }}>
               <T style={{ fontWeight: '600' }}>{p.name}</T>
-              <T style={{ color: C.muted, fontSize: 12 }}>{n ? `${fmt(n * ppp)} ฿` : 'ไม่ได้กิน'}</T>
+              <T style={{ color: C.muted, fontSize: 12 }}>{n ? `${fmt(n * ppp)} ฿` : 'ไม่ได้หาร'}</T>
             </View>
           </>
         );
@@ -102,7 +93,7 @@ export default function ShareSheet() {
           <View key={p.id} style={row}>
             {who}
             {closed ? (
-              <T style={{ color: C.muted, paddingRight: 8 }}>{n && !equal ? (max > 1 ? `${n} ชิ้น` : `${n} ส่วน`) : ''}</T>
+              <T style={{ color: C.muted, paddingRight: 8 }}>{n && !equal ? (max > 1 ? `x${n}` : `${n} ส่วน`) : ''}</T>
             ) : (
               <Stepper label={p.name} value={n} canAdd={!!more} canRemove={!!less} tone={n ? C.accentSoft : C.soft} onChange={(v) => setShares((v > n ? more : less) ?? item.shares)} />
             )}
@@ -110,7 +101,7 @@ export default function ShareSheet() {
         );
       })}
       {note ? <T style={{ color: C.muted, fontSize: 13 }}>{note}</T> : null}
-      {!total && !closed ? <T style={{ color: C.danger, fontSize: 13 }}>ยังไม่มีใครกินจานนี้</T> : null}
+      {!total && !closed ? <T style={{ color: C.danger, fontSize: 13 }}>ยังไม่ได้เลือกว่าใครหาร</T> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label={closed ? 'ปิด' : 'เรียบร้อย'} style={{ flex: 1 }} onPress={() => router.back()} />
         {p?.delete && !closed ? <DeleteButton label="ลบรายการ" onPress={remove} /> : null}

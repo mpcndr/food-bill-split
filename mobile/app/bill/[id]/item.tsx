@@ -88,8 +88,8 @@ export default function ItemSheet() {
     >
       {detent ? <Stack.Screen options={{ sheetAllowedDetents: [detent, 1] }} /> : null}
       <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
-      <Field label="ชื่อรายการ" value={name} onChangeText={setName} placeholder="เช่น ข้าวผัดกุ้ง" error={showError && !name.trim() && !nameTh.trim() ? 'ใส่ชื่อรายการ' : null} />
-      <Field label="คำแปล (ไม่ใส่ก็ได้)" value={nameTh} onChangeText={setNameTh} placeholder="เช่น แซลมอนย่าง" />
+      <Field label="ชื่อรายการ" value={name} onChangeText={setName} placeholder="เช่น ข้าวผัด, ค่าห้อง, ค่าแท็กซี่" error={showError && !name.trim() && !nameTh.trim() ? 'ใส่ชื่อรายการ' : null} />
+      <Field label="คำแปล (ไม่ใส่ก็ได้)" value={nameTh} onChangeText={setNameTh} placeholder="เช่น ค่าจอดรถ" />
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ gap: 4 }}>
           <T style={{ color: C.muted, fontSize: 12 }}>จำนวน</T>
@@ -101,7 +101,7 @@ export default function ItemSheet() {
       </View>
       {bill.people.length > 0 && (
         <View style={{ gap: 6 }}>
-          <T style={{ color: C.muted, fontSize: 12 }}>ใครกิน (ใส่ทีหลังก็ได้)</T>
+          <T style={{ color: C.muted, fontSize: 12 }}>ใครหาร (ใส่ทีหลังก็ได้)</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {bill.people.map((p) => {
               const on = who.includes(p.id);

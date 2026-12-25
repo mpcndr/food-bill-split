@@ -13,7 +13,7 @@ import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, UtensilsCrossed, Wallet } from 'lucide-react-native';
+import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, Wallet } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign, type BillStage } from '@bill/shared';
 import { sortedBills, usePayChannel, useStore } from '../../src/store';
 import { Button, IconTile, SectionTitle, T, Avatar } from '../../src/components/ui';
@@ -29,7 +29,7 @@ import { C, fmt, ON_DARK, R, shadow, TAG, TINTS } from '../../src/theme';
 /** สามขั้นบนกระดาษ "บิลแรกของคุณ" ของผู้ใช้ใหม่ */
 const FIRST_STEPS = [
   { title: 'ถ่ายใบเสร็จ', sub: 'หนูอ่านรายการกับราคาให้ บิลยาวถ่ายต่อเป็นช่วงได้' },
-  { title: 'แตะว่าใครกินอะไร', sub: 'ค่าบริการ VAT ส่วนลด หารตามสัดส่วนให้เอง' },
+  { title: 'แตะว่าใครหารอะไร', sub: 'ค่าบริการ VAT ส่วนลด หารตามสัดส่วนให้เอง' },
   { title: 'ส่งยอดเข้าไลน์', sub: 'ใครยังไม่โอน หนูช่วยทวงแบบไม่ประจาน' },
 ];
 
@@ -143,8 +143,8 @@ export default function Home() {
       : !bills.length
         ? 'ยังไม่มีบิลเลย~ ถ่ายใบเสร็จแรกให้หนูดูหน่อย'
         : allCollected
-          ? 'ไม่มีใครค้างเลย เก่งมาก~ วันนี้ไปกินอะไรดี'
-          : 'วันนี้กินอะไรมา~ กดปุ่มกล้องตรงกลางได้เลย');
+          ? 'ไม่มีใครค้างเลย เก่งมาก~ วันนี้ไปไหนกันดี'
+          : 'วันนี้มีอะไรให้หารไหม~ กดปุ่มกล้องตรงกลางได้เลย');
 
   // ค้างเกิน 3 วัน: นังหนูอาสาทวงคนที่ค้างนานสุดให้ วันละครั้ง
   const oldest = owed.rows[0];
@@ -334,7 +334,7 @@ export default function Home() {
                 style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 12, paddingRight: 16, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12 }, shadow]}
               >
                 <IconTile size={48} tint={TINTS[i % TINTS.length]}>
-                  <UtensilsCrossed size={22} color={C.ink} />
+                  <Receipt size={22} color={C.ink} />
                 </IconTile>
                 <View style={{ flex: 1, gap: 4, paddingVertical: 10 }}>
                   <T style={{ fontWeight: '600' }} numberOfLines={1}>

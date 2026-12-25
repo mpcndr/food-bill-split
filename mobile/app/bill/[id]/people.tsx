@@ -67,7 +67,7 @@ export default function PeopleSheet() {
         tipBy: Object.fromEntries(Object.entries(b.tipBy ?? {}).filter(([k]) => k !== pid)),
       }));
     if (!used) return doRemove();
-    Alert.alert(`เอา ${name} ออก?`, 'รายการที่เขากินจะถูกหารใหม่ให้คนที่เหลือ', [
+    Alert.alert(`เอา ${name} ออก?`, 'รายการที่เขาหารอยู่จะถูกหารใหม่ให้คนที่เหลือ', [
       { text: 'ยกเลิก', style: 'cancel' },
       { text: 'เอาออก', style: 'destructive', onPress: doRemove },
     ]);

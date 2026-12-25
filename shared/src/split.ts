@@ -108,7 +108,7 @@ export function computeSplit(bill: Bill): SplitResult {
     }
     if (totalPortions === 0 || ids.length === 0) {
       if (item.lineTotal !== 0) {
-        issues.push({ level: 'warning', message: `"${label}" ยังไม่ได้ระบุว่าใครกิน`, itemId: item.id });
+        issues.push({ level: 'warning', message: `"${label}" ยังไม่ได้เลือกว่าใครหาร`, itemId: item.id });
       }
       return { itemId: item.id, pricePerPortion: null, totalPortions, perPerson, ok: item.lineTotal === 0 };
     }

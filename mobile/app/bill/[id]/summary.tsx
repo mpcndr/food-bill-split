@@ -65,7 +65,7 @@ export default function SummaryScreen() {
   const uneaten = bill.splitMode === 'by-item' ? (original?.items.filter((i) => !i.ok && i.totalPortions === 0).length ?? 0) : 0;
   const beforeSend = (send: () => void) => {
     if (!uneaten) return send();
-    Alert.alert(`ยังมี ${uneaten} จานไม่มีคนกิน`, 'ถ้าส่งตอนนี้ ยอดของแต่ละคนอาจไม่ครบ', [
+    Alert.alert(`ยังมี ${uneaten} รายการไม่มีคนหาร`, 'ถ้าส่งตอนนี้ ยอดของแต่ละคนอาจไม่ครบ', [
       { text: 'กลับไปเลือก', style: 'cancel', onPress: () => router.back() },
       { text: 'ส่งเลย', onPress: send },
     ]);
@@ -140,7 +140,7 @@ export default function SummaryScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 260, gap: 12 }}>
         <Card tone="ink" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
-            <T style={{ color: C.bg, opacity: 0.8, fontSize: 12 }}>ค่าอาหารทั้งบิล {bill.people.length} คน</T>
+            <T style={{ color: C.bg, opacity: 0.8, fontSize: 12 }}>รวมทั้งบิล {bill.people.length} คน</T>
             <T style={{ color: C.bg, fontSize: 26, fontWeight: '600' }}>{fmt(split.grandTotal)} ฿</T>
           </View>
           {clean ? (
@@ -282,7 +282,7 @@ export default function SummaryScreen() {
       <View pointerEvents="none" style={{ position: 'absolute', left: -10000, top: 0 }}>
         <PayCard
           shotRef={card}
-          title={bill.title || bill.restaurant || 'หารค่าอาหาร'}
+          title={bill.title || bill.restaurant || 'หารบิล'}
           when={[bill.restaurant && bill.title ? bill.restaurant : '', bill.date].filter(Boolean).join(', ')}
           promptpay={pay.promptpay}
           qrImage={pay.qrImage}
