@@ -1,8 +1,9 @@
 /**
- * Access token for Google Cloud Vision without any Google package. GOOGLE_VISION_CREDENTIALS is either:
+ * Access token for Google Cloud Vision without any Google package. GOOGLE_VISION_CREDENTIALS is one of:
  *  - the path of a service-account JSON key (relative to server/): sign a short JWT, trade it for an access token
  *  - "adc": your own sign-in from `gcloud auth application-default login` on this computer (for organizations that
  *    block key files): trade its refresh token for an access token, billed to its quota project
+ *  - "metadata": running on Google Cloud (Cloud Run): Google hands the service's own token to it, no key anywhere
  * Tokens last an hour; reused until 5 minutes before they run out.
  */
 import { createSign } from 'node:crypto';
@@ -11,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 type Creds =
+  | { type: 'metadata' }
   | { type: 'service_account'; client_email: string; private_key: string; token_uri?: string }
   | { type: 'authorized_user'; client_id: string; client_secret: string; refresh_token: string; quota_project_id?: string };
 
@@ -29,6 +31,7 @@ function loadCreds(): Creds | null {
   if (creds !== undefined) return creds;
   creds = null;
   if (!SETTING) return null;
+  if (SETTING.toLowerCase() === 'metadata') return (creds = { type: 'metadata' });
   const file = SETTING.toLowerCase() === 'adc' ? adcPath() : path.resolve(process.cwd(), SETTING);
   try {
     const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string | undefined>;
@@ -57,11 +60,11 @@ export function visionHeaders(): Record<string, string> {
   return c?.type === 'authorized_user' && c.quota_project_id ? { 'x-goog-user-project': c.quota_project_id } : {};
 }
 
-async function tokenRequest(url: string, body: Record<string, string>): Promise<string> {
+async function tokenRequest(url: string, body: Record<string, string> | null): Promise<string> {
   const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(body),
+    ...(body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) }
+      : { headers: { 'Metadata-Flavor': 'Google' } }),
     signal: AbortSignal.timeout(10000),
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string; error?: string };
@@ -74,6 +77,9 @@ export async function visionAccessToken(): Promise<string> {
   if (cached && cached.until > Date.now()) return cached.token;
   const sa = loadCreds();
   if (!sa) throw new Error('no Google credentials');
+  if (sa.type === 'metadata') {
+    return tokenRequest('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', null);
+  }
   if (sa.type === 'authorized_user') {
     return tokenRequest('https://oauth2.googleapis.com/token', {
       grant_type: 'refresh_token',

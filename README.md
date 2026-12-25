@@ -102,9 +102,33 @@ eas build -p android --profile friends
 ```
 
 - build เสร็จได้ลิงก์กับ QR ส่งให้เพื่อน เปิดบนมือถือ Android แล้วกดติดตั้ง (เครื่องจะถามให้อนุญาตติดตั้งแอปจากแหล่งอื่นครั้งแรก)
-- แอปนี้ต่อเซิร์ฟเวอร์ที่ `https://blanching-prevent-mulled.ngrok-free.dev` (ตั้งไว้ใน `eas.json`) คอมต้องเปิด `npm run dev` กับ ngrok ไว้ตอนเพื่อนใช้
+- แอปนี้ต่อเซิร์ฟเวอร์ที่ `https://blanching-prevent-mulled.ngrok-free.dev` (ตั้งไว้ใน `eas.json`) คอมต้องเปิด `npm run dev` กับ ngrok ไว้ตอนเพื่อนใช้ จนกว่าจะ[ขึ้นคลาวด์](#ขึ้นคลาวด์-ใช้แอปได้โดยไม่ต้องเปิดคอม)
 - แก้โค้ดแล้วอยากให้เพื่อนได้ของใหม่: build ใหม่แล้วส่งลิงก์ใหม่ ติดตั้งทับของเดิมได้ บิลในเครื่องไม่หาย
 - เพื่อนที่ใช้ iPhone ใช้ Expo Go ไปก่อน (แจกแอปบน iPhone ต้องมีบัญชี Apple Developer)
+
+## ขึ้นคลาวด์ (ใช้แอปได้โดยไม่ต้องเปิดคอม)
+
+เซิร์ฟเวอร์อยู่บน Google Cloud Run ฐานข้อมูลอยู่บน Neon ทำครั้งแรกครั้งเดียว ใช้บัญชี Google ส่วนตัว บัญชีบริษัทมักห้ามเปิดเซิร์ฟเวอร์ให้คนนอกเรียก
+
+1. **Neon** สมัครที่ [neon.com](https://neon.com) สร้างโปรเจกต์ region Singapore, Postgres 16 คัดลอก connection string โดยปิด "Connection pooling" (แบบ direct)
+2. **Google Cloud** สร้างโปรเจกต์ที่ [console.cloud.google.com](https://console.cloud.google.com) ผูกบัตร (Billing) และตั้ง Budget alert ไว้ แล้วติดตั้ง [gcloud](https://cloud.google.com/sdk/docs/install)
+   ```bash
+   gcloud auth login
+   gcloud config set project <PROJECT_ID>
+   ```
+3. `npm run cloud:init` ได้ไฟล์ `server/deploy/env.cloud.yaml` (เป็นความลับ ไม่ขึ้น git) วางลิงก์ของ Neon ที่ `DATABASE_URL`
+4. `npm run cloud:migrate` สร้างตาราง (ต้องเปิด Docker Desktop)
+5. ปิด `npm run dev` / `npm run friends` แล้ว `npm run db:up` กับ `npm run cloud:copy` คัดลอกข้อมูลจากคอมขึ้นไป ข้ามได้ถ้าอยากเริ่มใหม่ ข้อมูลในคอมไม่ถูกแก้
+6. `npm run cloud:deploy` ขึ้นเซิร์ฟเวอร์ แล้วแก้ `mobile/eas.json` ให้ชี้ไปที่ใหม่ให้เอง
+7. เพิ่ม Callback URL ใหม่ใน LINE Developers กับ Google (คำสั่งข้อ 6 พิมพ์ลิงก์ให้)
+8. build แอปใหม่ `cd mobile && eas build -p android --profile friends` แล้วลงทับของเดิม บิลและการเข้าระบบไม่หาย
+
+ครั้งต่อไปที่แก้หลังบ้าน: `npm run cloud:migrate` (ถ้ามีไฟล์ migration ใหม่) แล้ว `npm run cloud:deploy`
+
+- หลังย้ายแล้ว แอปรุ่นเก่ายังต่อ ngrok อยู่ ให้ทุกคนลงตัวใหม่ ไม่งั้นบิลจะแยกกันอยู่คนละที่
+- ไม่มีคนใช้สักพักเซิร์ฟเวอร์จะหลับ ครั้งแรกที่เปิดแอปอาจรอหลายวินาที
+- บนคลาวด์ไม่เก็บรูปใบเสร็จไว้เทรน OCR (`OCR_KEEP_SCANS=0`) รูปในมือถือไม่เกี่ยว ยังอยู่เหมือนเดิม
+- build ไม่ผ่านเพราะสิทธิ์ (`PERMISSION_DENIED` ตอน Cloud Build): ให้ role `Cloud Run Builder` กับ service account ที่ข้อความบอก ที่หน้า IAM
 
 ## เริ่มใช้งาน (เว็บ + เซิร์ฟเวอร์)
 

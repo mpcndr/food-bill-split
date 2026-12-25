@@ -12,6 +12,7 @@
     "db:import": "tsx src/dbCli.ts import",
     "db:backup": "tsx src/dbCli.ts backup",
     "db:clear": "tsx src/dbCli.ts clear",
+    "cloud:copy": "tsx src/cloudCopy.ts",
     "feedback": "tsx src/dbCli.ts feedback"
   },
   "dependencies": {

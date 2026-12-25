@@ -1,0 +1,7 @@
+# ไฟล์ที่ไม่ส่งขึ้น Google ตอน npm run cloud:deploy (.gitignore กันรหัสผ่าน ข้อมูล และรูปใบเสร็จไว้แล้ว)
+.git
+.github
+.gcloudignore
+mobile
+docs
+#!include:.gitignore

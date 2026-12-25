@@ -48,13 +48,19 @@ import { fail, ok } from './reply.ts';
 import { errorPage } from './errorPage.ts';
 import { closeDb, describeDbError, requireSchema } from './db.ts';
 import { importJsonIfFirstRun } from './importJson.ts';
+import { rateLimit } from './limit.ts';
 import { parseFeedback, saveFeedback } from './feedback.ts';
 
 const PORT = Number(process.env.PORT || 3001);
 const app = express();
+const ocrLimit = rateLimit(30, 10 * 60_000, 'สแกนถี่ไปนิด รอสักพักแล้วลองใหม่นะ');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
+// Cloud Run and ngrok put the caller's address in X-Forwarded-For, one step in front of us.
+app.set('trust proxy', 1);
 app.use(cors());
+// Before the body is read, so a flood of photos is turned away early.
+app.post(['/api/ocr', '/api/ocr/base64'], ocrLimit);
 const jsonSmall = express.json({ limit: '5mb' });
 const jsonLarge = express.json({ limit: '25mb' });
 // Receipt photos from the mobile app arrive as base64 JSON (bigger than normal requests).

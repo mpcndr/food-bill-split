@@ -14,7 +14,16 @@ import type { NextFunction, Request, Response } from 'express';
 const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 
 function loadSecret(): Buffer {
-  if (process.env.SESSION_SECRET) return Buffer.from(process.env.SESSION_SECRET);
+  const given = process.env.SESSION_SECRET;
+  // "hex:<...>": the bytes of an existing session-secret file, so tokens already on phones keep working (npm run cloud:init)
+  if (given?.startsWith('hex:')) {
+    const secret = Buffer.from(given.slice(4), 'hex');
+    if (secret.length < 32) throw new Error('SESSION_SECRET แบบ hex: ต้องยาวอย่างน้อย 32 ไบต์');
+    return secret;
+  }
+  if (given) return Buffer.from(given);
+  // On Cloud Run (K_SERVICE) files disappear with the instance: a secret made up here would sign everyone out each time.
+  if (process.env.K_SERVICE) throw new Error('ต้องตั้ง SESSION_SECRET บนคลาวด์');
   const file = path.join(DATA_DIR, 'session-secret');
   try {
     return Buffer.from(readFileSync(file, 'utf8').trim(), 'hex');

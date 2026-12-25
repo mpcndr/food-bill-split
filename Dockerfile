@@ -7,6 +7,10 @@ COPY client/package.json client/
 RUN npm install
 COPY . .
 RUN npm run build
-ENV PORT=3001 NODE_ENV=production
+# Nothing is kept inside the container: data is in Postgres, and only /tmp is written to.
+ENV PORT=3001 NODE_ENV=production DATA_DIR=/tmp/data OCR_CACHE_DIR=/tmp/ocr-cache
 EXPOSE 3001
-CMD ["npm", "start"]
+USER node
+WORKDIR /app/server
+# node itself is process 1, so it gets the stop signal and closes the database properly
+CMD ["node", "--import", "tsx", "src/index.ts"]
