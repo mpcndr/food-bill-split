@@ -20,9 +20,16 @@ export interface PayRow {
 
 const NUM = { fontVariant: ['tabular-nums' as const] };
 const WIDTH = 380;
-/** คนเยอะ รูปต้องไม่ยาว: เกิน 6 คนใช้แบบกระชับ (หัวบาง 2 คอลัมน์ QR อยู่ข้างข้อความ) เกิน 12 คนรูปกว้างขึ้นและแบ่ง 3 คอลัมน์ */
-const COMPACT_OVER = 6;
-const THREE_COLUMNS_OVER = 12;
+/**
+ * แถวละกี่คนในรูปกลุ่ม นับเฉพาะคนที่ต้องจ่าย (เจ้าของแอปกำหนด 26 ธ.ค.): คนน้อยอ่านสบาย คนเยอะรูปไม่ยาว
+ * แถวละ 1 คือแบบเต็ม (นังหนูตัวใหญ่ QR ใหญ่) ที่เหลือเป็นแบบกระชับ แถวละ 6 ชื่ออยู่บนยอดอยู่ล่าง
+ */
+type Columns = 1 | 2 | 3 | 6;
+const columnsFor = (rows: PayRow[]): Columns => {
+  const n = rows.filter((r) => !r.payer).length;
+  return n <= 6 ? 1 : n <= 12 ? 2 : n <= 20 ? 3 : 6;
+};
+const CELL = { 1: '100%', 2: '49%', 3: '32.4%', 6: '15.8%' } as const;
 const WIDE = 480;
 const MASCOT = require('../../assets/mascot/main.png');
 const APP_ICON = require('../../assets/icon.png');
@@ -67,10 +74,23 @@ function AmountRow({ row }: { row: PayRow }) {
 }
 
 /** แถวชื่อในรูปกลุ่ม: บางกว่าแบบคนเดียว คนเยอะรูปจะได้ไม่ยาวเกิน */
-function GroupRow({ row, columns }: { row: PayRow; columns: 1 | 2 | 3 }) {
+function GroupRow({ row, columns }: { row: PayRow; columns: Columns }) {
+  if (columns === 6) {
+    const whole = fmt(row.amount).endsWith('.00');
+    return (
+      <View style={{ width: CELL[6], alignItems: 'center', backgroundColor: tintFor(row.name), borderRadius: 10, paddingHorizontal: 3, paddingVertical: 4 }}>
+        <T style={{ fontSize: 13 }} numberOfLines={1}>
+          {row.payer ? `★ ${row.name}` : row.name}
+        </T>
+        <T style={[{ fontSize: whole ? 16 : 14, lineHeight: 22, fontWeight: '500' }, NUM]} numberOfLines={1}>
+          {whole ? fmt(row.amount).replace(/\.00$/, '') : fmt(row.amount)}
+        </T>
+      </View>
+    );
+  }
   if (columns > 1) {
     return (
-      <View style={{ width: columns === 3 ? '32.4%' : '49%', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: tintFor(row.name), borderRadius: 10, paddingHorizontal: columns === 3 ? 8 : 10, minHeight: 32 }}>
+      <View style={{ width: CELL[columns], flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: tintFor(row.name), borderRadius: 10, paddingHorizontal: columns === 3 ? 8 : 10, minHeight: 32 }}>
         <T style={{ fontSize: 14, fontWeight: '500', flex: 1 }} numberOfLines={1}>
           {row.payer ? `★ ${row.name}` : row.name}
         </T>
@@ -115,13 +135,13 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
   const thai = !!qrData && isThaiQr(qrData);
   const bankFor = (amount: number | null) => (qrData ? (thai ? setQrAmount(qrData, amount) : qrData) : null);
   const personal = single ? rows[0] : null;
-  if (!personal && rows.length > COMPACT_OVER) {
-    const columns = rows.length > THREE_COLUMNS_OVER ? 3 : 2;
-    // แถวสุดท้ายไม่เต็ม 3 ช่อง: เติมช่องว่าง ชื่อจะได้ไม่กระจายไปสุดขอบ
-    const blanks = columns === 3 ? (3 - (rows.length % 3)) % 3 : 0;
+  const columns = columnsFor(rows);
+  if (!personal && columns > 1) {
+    // แถวสุดท้ายไม่เต็ม: เติมช่องว่าง ชื่อจะได้ไม่กระจายไปสุดขอบ
+    const blanks = (columns - (rows.length % columns)) % columns;
     const hasQr = !!(qrData || qrImage || promptpay);
     return (
-      <View ref={shotRef} collapsable={false} style={{ width: columns === 3 ? WIDE : WIDTH, backgroundColor: C.accentSoft, padding: 10 }}>
+      <View ref={shotRef} collapsable={false} style={{ width: columns > 2 ? WIDE : WIDTH, backgroundColor: C.accentSoft, padding: 10 }}>
         <View style={{ backgroundColor: C.surface, borderRadius: R.lg, overflow: 'hidden' }}>
           <View style={{ backgroundColor: C.strong, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}>
@@ -139,7 +159,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
                 <GroupRow key={`${i}-${r.name}`} row={r} columns={columns} />
               ))}
               {Array.from({ length: blanks }, (_, i) => (
-                <View key={`blank${i}`} style={{ width: '32.4%' }} />
+                <View key={`blank${i}`} style={{ width: CELL[columns] }} />
               ))}
             </View>
             {charges ? <Caption>{charges}</Caption> : null}
