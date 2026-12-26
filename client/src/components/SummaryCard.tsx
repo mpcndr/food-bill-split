@@ -28,7 +28,7 @@ export function SummaryCard({ bill, split, update, onCopied }: Props) {
       ...split.people.map((p) => {
         const t = tipById.get(p.personId)!;
         return t.tip > 0
-          ? `• ${name(p.personId)}: ${formatMoney(t.pay)} ฿ (ยอดจริง ${formatMoney(p.total)} · ปัดเศษ ${formatMoney(t.tip)})`
+          ? `• ${name(p.personId)}: ${formatMoney(t.pay)} ฿ (ยอดจริง ${formatMoney(p.total)}, ปัดเศษ ${formatMoney(t.tip)})`
           : `• ${name(p.personId)}: ${formatMoney(p.total)} ฿`;
       }),
       `รวม ${formatMoney(split.grandTotal)} ฿`,

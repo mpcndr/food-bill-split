@@ -39,7 +39,7 @@ export default function Gangs() {
                 <T style={{ fontSize: 16, fontWeight: '500' }} numberOfLines={1}>
                   {g.name}
                 </T>
-                <T style={{ fontSize: 12, fontWeight: '300', color: C.muted }}>{`${g.members.length} คน · ใช้ ${usedIn(g, bills)} บิล`}</T>
+                <T style={{ fontSize: 12, fontWeight: '300', color: C.muted }}>{`${g.members.length} คน, ใช้ ${usedIn(g, bills)} บิล`}</T>
               </View>
               <View style={{ flexDirection: 'row' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 {g.members.slice(0, 6).map((m, i) => (

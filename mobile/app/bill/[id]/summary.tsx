@@ -117,7 +117,7 @@ export default function SummaryScreen() {
   };
   const pay = channelOf(payer?.id);
   const cn = chargeNote(bill);
-  const chargesText = !bill.charges.length ? undefined : cn.startsWith('รวม') ? `ยอดของแต่ละคน${cn}` : cn.replace('ยังไม่มีค่าบริการ / VAT · ', 'ยอดของแต่ละคน');
+  const chargesText = !bill.charges.length ? undefined : cn.startsWith('รวม') ? `ยอดของแต่ละคน${cn}` : cn.replace('ยังไม่มีค่าบริการ / VAT, ', 'ยอดของแต่ละคน');
   const canPick = !!perms?.bill.edit && !Object.keys(bill.paidAt ?? {}).length;
   const pickPayer = (pid: string) => {
     if (!channelOf(pid).kind) return;
@@ -221,7 +221,7 @@ export default function SummaryScreen() {
           <View style={{ flex: 1 }}>
             <T style={{ fontSize: 12, color: C.muted }}>คนออกเงิน</T>
             <T style={{ fontWeight: '500', color: payer && pay.kind ? C.ink : C.danger }} numberOfLines={1}>
-              {payer ? `${payer.name}${iPaid ? ' (ฉัน)' : ''} · ${channelText(payer.id)}` : 'ใครออกเงินไปก่อน?'}
+              {payer ? `${payer.name}${iPaid ? ' (ฉัน)' : ''}, ${channelText(payer.id)}` : 'ใครออกเงินไปก่อน?'}
             </T>
           </View>
           {canPick ? (

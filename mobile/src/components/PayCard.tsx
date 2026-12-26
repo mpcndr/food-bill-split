@@ -148,7 +148,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
               <T style={{ color: C.onStrong, fontSize: 18, fontWeight: '700' }} numberOfLines={1}>
                 {title}
               </T>
-              <T style={{ color: ON_DARK.muted, fontSize: 12 }}>{[when, `${rows.length} คน`].filter(Boolean).join(' · ')}</T>
+              <T style={{ color: ON_DARK.muted, fontSize: 12 }}>{[when, `${rows.length} คน`].filter(Boolean).join(', ')}</T>
             </View>
             <T style={[{ color: C.onStrong, fontSize: 20, fontWeight: '600' }, NUM]}>{fmt(total)} ฿</T>
           </View>

@@ -222,7 +222,7 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
                 </View>
               ) : null}
               <T style={{ fontSize: 14, color: C.muted, textAlign: 'center' }}>
-                {pp ? `พร้อมเพย์นังหนู ${formatPromptPayId(pp)} · ${fmtShort(paying)} ฿` : `${fmtShort(paying)} ฿ (ยังไม่ได้ตั้งพร้อมเพย์ของนังหนูในแอป)`}
+                {pp ? `พร้อมเพย์นังหนู ${formatPromptPayId(pp)} ยอด ${fmtShort(paying)} ฿` : `${fmtShort(paying)} ฿ (ยังไม่ได้ตั้งพร้อมเพย์ของนังหนูในแอป)`}
               </T>
               <Button label="โอนแล้ว" onPress={confirmPaid} style={{ alignSelf: 'stretch' }} />
               <Pressable accessibilityRole="button" onPress={() => setPaying(null)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}>

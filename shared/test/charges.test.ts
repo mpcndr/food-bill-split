@@ -58,7 +58,7 @@ test('turning off, discounts, and the one-line note', () => {
   assert.equal(chargeLines(b).vat.amount, 43.4);
   b = setChargeAmount(b, 'discount', 50);
   assert.equal(computeSplit(b).billTotal, 613.4);
-  assert.equal(chargeNote(b), 'รวม VAT 7% แล้ว · หักส่วนลด 50.00');
+  assert.equal(chargeNote(b), 'รวม VAT 7% แล้ว, หักส่วนลด 50.00');
   assert.equal(chargeNote(bill([620])), 'ยังไม่มีค่าบริการ / VAT');
 });
 

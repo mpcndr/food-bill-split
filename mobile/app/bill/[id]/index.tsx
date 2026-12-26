@@ -259,7 +259,7 @@ export default function BillScreen() {
                       ? who.join(', ')
                       : 'ยังไม่มีคนหาร แตะเพื่อเลือก';
               /** ใต้ชื่อ: คำแปล และตัวเลือกจากใบเสร็จ */
-              const detail = [it.name ? it.nameTh : '', it.note].filter(Boolean).join(' · ');
+              const detail = [it.name ? it.nameTh : '', it.note].filter(Boolean).join(', ');
               const removeItem = () =>
                 Alert.alert('ลบรายการนี้?', it.name || it.nameTh || 'ไม่มีชื่อ', [
                   { text: 'ยกเลิก', style: 'cancel' },
