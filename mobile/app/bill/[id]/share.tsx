@@ -1,4 +1,5 @@
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Alert } from '../../../src/alert';
 import { maxPieces, sharedEqually, stepPieces } from '@bill/shared';
 import { Check, Pencil } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';

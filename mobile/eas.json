@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://blanching-prevent-mulled.ngrok-free.dev"
+        "EXPO_PUBLIC_API_URL": "https://khotan-api-q4abzizufa-as.a.run.app"
       },
       "autoIncrement": true
     },

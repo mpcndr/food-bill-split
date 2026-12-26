@@ -8,9 +8,9 @@
  * เริ่มบิลใหม่จากปุ่มกลางของแถบเมนู ตั้งค่าและเวอร์ชันอยู่แท็บฉัน
  */
 import { useEffect, useRef, useState, Fragment } from 'react';
-import { Alert, Image, Pressable, ScrollView, Share, View } from 'react-native';
-import * as Sharing from 'expo-sharing';
-import { captureRef } from 'react-native-view-shot';
+import { Image, Pressable, ScrollView, Share, View } from 'react-native';
+import { Alert } from '../../src/alert';
+import { canShareImage, shareImage } from '../../src/shareImage';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, Wallet } from 'lucide-react-native';
@@ -94,13 +94,12 @@ export default function Home() {
     ]);
   };
   const nagPicture = async (row: OwedRow) => {
-    if (!(await Sharing.isAvailableAsync())) return;
+    if (!(await canShareImage())) return;
     setNagRow(row);
     try {
       // let the picture render for this person before taking it
       await new Promise((r) => setTimeout(r, 150));
-      const uri = await captureRef(nagShot, { format: 'png', quality: 1, result: 'tmpfile' });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: `ส่งรูปทวงให้ ${row.name}` });
+      await shareImage(nagShot, `ส่งรูปทวงให้ ${row.name}`);
     } catch {
       Alert.alert('ทำรูปไม่ได้', 'ข้อความทวงส่งไปแล้ว ลองส่งรูปใหม่อีกทีนะ');
     } finally {

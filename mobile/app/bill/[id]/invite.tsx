@@ -1,11 +1,12 @@
 /**
- * ชวนเพื่อนเข้าบิล: รหัส 6 ตัวให้เพื่อนใส่ในแอป แล้วเจ้าของบิลกดอนุมัติคนที่ขอเข้า
+ * ชวนเพื่อนเข้าบิล: ส่งลิงก์ เพื่อนเปิดบนเว็บ ใส่ชื่อแล้วเข้าได้เลย หรือบอกรหัส 6 ตัวให้ใส่ในแอป แล้วเจ้าของบิลกดอนุมัติ
  * คนที่ยังไม่อนุมัติไม่เห็นอะไรในบิลเลย
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Check, Share2, X } from 'lucide-react-native';
+import { Alert } from '../../../src/alert';
 import { roomsApi, type Member } from '../../../src/api';
 import { useBill, useStore } from '../../../src/store';
 import { Avatar, Button, IconButton, SectionTitle, T } from '../../../src/components/ui';
@@ -18,6 +19,7 @@ export default function InviteScreen() {
   const { bill } = useBill(id);
   const store = useStore();
   const [code, setCode] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,15 +31,21 @@ export default function InviteScreen() {
     }
   }, [id]);
 
+  const loadInvite = useCallback(
+    () =>
+      roomsApi
+        .invite(id)
+        .then((r) => (setCode(r.code), setLink(r.link ?? null)))
+        .catch((e) => setError(e instanceof Error ? e.message : String(e))),
+    [id],
+  );
+
   useEffect(() => {
-    roomsApi
-      .invite(id)
-      .then((r) => setCode(r.code))
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    void loadInvite();
     void load();
     const t = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(t);
-  }, [id, load]);
+  }, [load, loadInvite]);
 
   if (!bill) return null;
 
@@ -45,6 +53,8 @@ export default function InviteScreen() {
     try {
       const res = await roomsApi.setRole(id, userId, role);
       store.adoptBill(res.bill, res.permissions);
+      // เอาคนออกแล้วลิงก์กับรหัสเดิมใช้ไม่ได้ เอาอันใหม่มา
+      if (!role) await loadInvite();
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -54,8 +64,11 @@ export default function InviteScreen() {
   const share = () =>
     code &&
     Share.share({
-      message: [`มาหารบิล "${bill.title || bill.restaurant || 'บิลของเรา'}" กันในแอปขอทาน`, `เปิดแอป กด "เข้าบิลเพื่อน" แล้วใส่รหัส ${code}`].join('\n'),
-    }).catch(() => undefined);
+      message: [
+        `มาหารบิล "${bill.title || bill.restaurant || 'บิลของเรา'}" กัน`,
+        link ? `แตะแล้วใส่ชื่อได้เลย ไม่ต้องลงแอป\n${link}` : `เปิดแอปขอทาน กด "เข้าบิลเพื่อน" แล้วใส่รหัส ${code}`,
+      ].join('\n'),
+    }).catch(() => Alert.alert('ส่งไม่ได้', 'เครื่องนี้เปิดหน้าส่งต่อไม่ได้ ลองบอกรหัสให้เพื่อนแทน'));
 
   const pending = members?.filter((m) => m.role === 'pending') ?? [];
   const inRoom = members?.filter((m) => m.role !== 'pending') ?? [];
@@ -64,17 +77,18 @@ export default function InviteScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, gap: 16 }}>
       <T style={{ fontSize: 20, fontWeight: '700' }}>ชวนเพื่อนเข้าบิล</T>
-      <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: 18, alignItems: 'center', gap: 6 }}>
-        <T style={{ color: C.muted }}>ให้เพื่อนกด "เข้าบิลเพื่อน" แล้วใส่รหัส</T>
+      <Button label="ส่งลิงก์ให้เพื่อน" icon={<Share2 size={20} color={C.onStrong} />} disabled={!code} onPress={() => void share()} />
+      <T style={{ color: C.muted, fontSize: 13, textAlign: 'center', marginTop: -6 }}>เพื่อนแตะลิงก์ ใส่ชื่อ แล้วเข้าบิลได้เลย ส่งให้เฉพาะคนที่มาหารนะ</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderRadius: R.lg, padding: 16 }}>
+        <T style={{ flex: 1, color: C.muted, fontSize: 14 }}>เพื่อนที่มีแอปแล้ว ใส่รหัสนี้ แล้วรอคุณอนุมัติ</T>
         {code ? (
           <View accessible accessibilityLabel={`รหัส ${code.split('').join(' ')}`}>
-            <T style={{ fontSize: 38, fontWeight: '700', letterSpacing: 10 }}>{code}</T>
+            <T style={{ fontSize: 24, fontWeight: '700', letterSpacing: 4 }}>{code}</T>
           </View>
         ) : (
           <ActivityIndicator color={C.strong} />
         )}
       </View>
-      <Button label="ส่งรหัสให้เพื่อน" icon={<Share2 size={20} />} disabled={!code} onPress={() => void share()} />
       {error ? <T style={{ color: C.danger }}>{error}</T> : null}
 
       {pending.length ? (

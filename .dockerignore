@@ -12,5 +12,7 @@ server/deploy
 **/*.log
 .git
 .github
-mobile
+**/.expo
+mobile/ios
+mobile/android
 docs

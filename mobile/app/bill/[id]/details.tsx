@@ -82,7 +82,7 @@ export default function BillDetails() {
 
       <Row icon={<Users size={18} color={C.ink} />} tint={TINTS[0]} title="ใครมาบ้าง" sub={bill.people.length ? bill.people.map((p) => p.name).join(', ') : 'ยังไม่มีคน'} onPress={() => go('people')} />
       <Row icon={<Percent size={18} color={C.ink} />} tint={TINTS[3]} title="ค่าบริการ / ภาษี / ส่วนลด" sub={chargeText} onPress={() => go('charges')} />
-      {perms?.bill.manageMembers ? <Row icon={<UserPlus size={18} color={C.ink} />} tint={TINTS[2]} title="ชวนเพื่อนเข้าบิล" sub="ส่งรหัส 6 ตัวให้เพื่อนช่วยใส่รายการ" onPress={invite} /> : null}
+      {perms?.bill.manageMembers ? <Row icon={<UserPlus size={18} color={C.ink} />} tint={TINTS[2]} title="ชวนเพื่อนเข้าบิล" sub="ส่งลิงก์ เพื่อนใส่ชื่อแล้วเข้ามาเลือกเองได้" onPress={invite} /> : null}
       {perms?.bill.delete ? (
         <View style={{ marginTop: 8 }}>
           <Row icon={<Trash2 size={18} color={C.accentInk} />} tint={C.accentSoft} title="ลบบิลนี้" onPress={() => go('delete')} danger />

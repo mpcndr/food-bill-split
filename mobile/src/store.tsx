@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
+import { Platform } from 'react-native';
+import { Alert } from './alert';
 import { API_CODE, CLOSED, emptyBill, refreshAutoCharges, formatDateTime, lockPermissions, ME_NAME, newPerson, normalizePromptPayId, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
 import { ApiError, authApi, billsApi, roomsApi, type Account, type PayChannelData, type SignedIn } from './api';
 import { removePhoto, type ScanDraft } from './drafts';
@@ -273,6 +274,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const channel = serverChannel(state);
+    // เว็บที่เบราว์เซอร์ล้างข้อมูลไปแล้ว: ในเครื่องว่างไม่ได้แปลว่าเจ้าของลบ อย่าไปลบที่เซิร์ฟเวอร์
+    if (Platform.OS === 'web' && !channel && sentChannel.current === null) return;
     const key = JSON.stringify([state.account?.provider ?? null, channel]);
     if (key === sentChannel.current) return;
     const t = setTimeout(() => {
@@ -403,6 +406,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [scheduleSync, pull],
   );
+
+  // เว็บ: Safari ล้างข้อมูลของเว็บที่ไม่ได้เปิดเกิน 7 วัน เซิร์ฟเวอร์ยังจำเราได้จากคุกกี้ ดึงชื่อกับบิลกลับมาให้
+  const restored = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !ready || restored.current) return;
+    restored.current = true;
+    if (Object.keys(billsRef.current).length) return;
+    void roomsApi
+      .me()
+      .then((me) => (me.name ? signedIn({ userId: me.userId, name: me.name, account: me.account }) : undefined))
+      .catch(() => undefined);
+  }, [ready, signedIn]);
 
   const signOut = useCallback(async () => {
     for (const id of Object.keys(timers.current)) clearTimeout(timers.current[id]);

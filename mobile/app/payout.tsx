@@ -5,7 +5,8 @@
  * คนที่ยังไม่มีช่องทางรับเงินเป็นคนออกเงินในบิลไม่ได้ ถ้าข้าม หน้าแรกมีการ์ดเตือน
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert } from '../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';

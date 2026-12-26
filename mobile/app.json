@@ -22,7 +22,8 @@
     "android": {
       "package": "com.mpcndr.khotan",
       "permissions": [
-        "CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -50,6 +51,27 @@
     "experiments": {
       "typedRoutes": false
     },
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8114afae-13c9-4003-bfa3-61c18c3dd73d"
+      }
+    },
+    "owner": "mpcndr1999",
+    "updates": {
+      "url": "https://u.expo.dev/8114afae-13c9-4003-bfa3-61c18c3dd73d"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "lang": "th",
+      "name": "ขอทาน",
+      "favicon": "./assets/icon.png"
+    }
   }
 }

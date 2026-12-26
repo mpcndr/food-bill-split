@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, Fragment } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, TextInput, View } from 'react-native';
+import { Alert } from '../../../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -141,6 +142,10 @@ export default function ScanScreen() {
       return setError('ต้องอนุญาตให้เข้าคลังรูปก่อนน้า');
     }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    if ((res.canceled || !res.assets?.length) && Platform.OS === 'web' && appending.current && parsed) {
+      appending.current = false;
+      return setStep('review');
+    }
     if (res.canceled || !res.assets?.length) return setStep((s) => (s === 'camera' ? 'camera' : 'pick'));
     const a = res.assets[0];
     setPicked({ uri: a.uri, width: a.width, height: a.height });
@@ -148,11 +153,14 @@ export default function ScanScreen() {
   };
   pickLibraryRef.current = pickLibrary;
 
+  /** เว็บ: ให้มือถือถามเองว่าจะถ่ายหรือเลือกรูป กล้องของแอปใช้ในเบราว์เซอร์ไม่ได้ดีเท่า */
+  const shoot = () => (Platform.OS === 'web' ? void pickLibrary() : setStep('camera'));
+
   /** long bill: shoot the next part, it joins under what we already have */
   const nextSection = () => {
     appending.current = true;
     setError(null);
-    setStep('camera');
+    shoot();
   };
 
   const patchItem = (key: string, p: Partial<Row>, field?: ParsedItem['uncertain'][number]) =>
@@ -248,7 +256,7 @@ export default function ScanScreen() {
             </View>
           )}
           <View style={{ flexDirection: 'row', gap: 10, paddingBottom: 90 }}>
-            <Button style={{ flex: 1 }} label="ถ่ายรูป" icon={<Camera size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => { setError(null); setStep('camera'); }} />
+            <Button style={{ flex: 1 }} label="ถ่ายรูป" icon={<Camera size={20} color={C.ink} />} disabled={step === 'reading'} onPress={() => { setError(null); shoot(); }} />
             <Button kind="secondary" style={{ flex: 1 }} label="คลังรูป" icon={<ImageIcon size={20} color={C.ink} />} disabled={step === 'reading'} onPress={pickLibrary} />
           </View>
         </View>
@@ -404,7 +412,7 @@ export default function ScanScreen() {
           </ScrollView>
           <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', gap: 10 }}>
             {parsed.notReceipt ? (
-              <Button style={{ flex: 1 }} label="ถ่ายใบเสร็จใหม่" icon={<Camera size={20} color={C.ink} />} onPress={() => { setError(null); setStep('camera'); }} />
+              <Button style={{ flex: 1 }} label="ถ่ายใบเสร็จใหม่" icon={<Camera size={20} color={C.ink} />} onPress={() => { setError(null); shoot(); }} />
             ) : (
               <>
                 <Button kind="secondary" style={{ width: 130 }} label="เก็บไว้ก่อน" icon={<Archive size={18} />} onPress={keepForLater} />

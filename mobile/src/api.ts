@@ -5,6 +5,7 @@ import { APP_VERSION, API_CODE, type ApiCode, type ApiResponse, type Bill, type 
 /** ngrok-free shows a warning page instead of the API unless asked not to. Harmless elsewhere. */
 const TUNNEL = { 'ngrok-skip-browser-warning': '1' };
 
+/** On the web the server hands out this page itself: '' = same address (scripts/build-web.mjs). */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/$/, '');
 
 /**
@@ -60,7 +61,7 @@ function session(): Promise<string> {
     tokenPromise = (async () => {
       const saved = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
       if (saved) return saved;
-      const res = await fetch(`${API_URL}/api/session`, { method: 'POST', headers: TUNNEL });
+      const res = await fetch(`${API_URL}/api/session`, { method: 'POST', headers: { ...TUNNEL, ...(Platform.OS === 'web' ? { 'X-Khotan-Web': '1' } : {}) } });
       const { token } = await unwrap<{ token: string }>(res);
       await AsyncStorage.setItem(TOKEN_KEY, token).catch(() => undefined);
       return token;
@@ -155,14 +156,28 @@ export interface Member {
   /** null = ยังไม่ตั้ง จึงเป็นคนออกเงินไม่ได้ */
   payChannel?: PayChannelData | null;
 }
+export interface LinkInfo {
+  billId: string;
+  title: string;
+  people: number;
+  names: string[];
+  /** already in this bill */
+  member: boolean;
+  /** the name this user gave before */
+  name: string | null;
+}
 export type JoinResult = { status: 'pending'; billId: string } | ({ status: 'member'; billId: string } & BillWithPerms);
 
 /** ชื่อเล่นของเรา กับห้องบิล: รหัสเชิญ ขอเข้า และเจ้าของบิลอนุมัติ */
 export const roomsApi = {
   me: () => call<Me>('/api/me'),
   setName: (name: string) => call<Me>('/api/me', { method: 'PUT', body: JSON.stringify({ name }) }),
-  invite: (billId: string) => call<{ code: string }>(`/api/bills/${encodeURIComponent(billId)}/invite`, { method: 'POST' }),
+  invite: (billId: string) => call<{ code: string; link?: string }>(`/api/bills/${encodeURIComponent(billId)}/invite`, { method: 'POST' }),
   join: (code: string) => call<JoinResult>(`/api/join/${encodeURIComponent(code.trim().toUpperCase())}`, { method: 'POST' }),
+  /** what an invite link opens: the bill's name and the names nobody has taken */
+  link: (key: string) => call<LinkInfo>(`/api/link/${encodeURIComponent(key)}`),
+  /** join with an invite link: only a name, no waiting for approval */
+  joinLink: (key: string, name: string) => call<{ billId: string } & BillWithPerms>(`/api/link/${encodeURIComponent(key)}`, { method: 'POST', body: JSON.stringify({ name }) }),
   members: (billId: string) => call<Member[]>(`/api/bills/${encodeURIComponent(billId)}/members`),
   setPayChannel: (channel: PayChannelData | null) => call<{ channel: PayChannelData | null }>('/api/me/pay-channel', { method: 'PUT', body: JSON.stringify({ channel }) }),
   setRole: (billId: string, userId: string, role: 'editor' | null) =>

@@ -25,7 +25,7 @@ import {
   type Bill,
   type Violation,
 } from '@bill/shared';
-import { issueSession, requireUser, sessionFor } from './auth.ts';
+import { issueSession, requireUser, sessionFor, webSession } from './auth.ts';
 import {
   enabledProviders,
   handleCallback,
@@ -41,8 +41,9 @@ import { readReceipt, ocrStatus, shutdownOcr } from './ocr.ts';
 import { learn, saveConfirmed } from './ocrStore.ts';
 import { rateToThb } from './fx.ts';
 import { sheetToXlsx, xlsxToGrid } from './excel.ts';
-import { deleteBill, getBill, listBills, mergeUser, saveBill, wasDeleted } from './store.ts';
+import { changeBill, deleteBill, getBill, listBills, mergeUser, saveBill, wasDeleted } from './store.ts';
 import { billForCode, cleanName, forgetBill, getName, inviteCode, mergeName, namesOf, NAME_MAX, setName } from './rooms.ts';
+import { admit, billForKey, freeNames, KEY_RE, linkKey, linkPage } from './links.ts';
 import { validateBill } from './validate.ts';
 import { fail, ok } from './reply.ts';
 import { errorPage } from './errorPage.ts';
@@ -55,6 +56,7 @@ import { mergePayChannel, parsePayChannel, payChannelsOf, setPayChannel } from '
 const PORT = Number(process.env.PORT || 3001);
 const app = express();
 const ocrLimit = rateLimit(30, 10 * 60_000, 'สแกนถี่ไปนิด รอสักพักแล้วลองใหม่นะ');
+const linkLimit = rateLimit(120, 10 * 60_000, 'ลองถี่ไปนิด รอสักพักแล้วลองใหม่นะ');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
 // Cloud Run and ngrok put the caller's address in X-Forwarded-For, one step in front of us.
@@ -217,8 +219,8 @@ app.post('/api/export', async (req, res, next) => {
 });
 
 // ── Session ──────────────────────────────────────────────────────────
-app.post('/api/session', (_req, res) => {
-  ok(res, issueSession());
+app.post('/api/session', (req, res) => {
+  ok(res, req.get('x-khotan-web') ? webSession(req, res) : issueSession());
 });
 
 /** Who am I: the session's user id and the name they gave themselves (null until set). */
@@ -335,6 +337,43 @@ app.post('/api/join/:code', requireUser, async (req, res, next) => {
   }
 });
 
+/** What a friend sees before joining with a link: which bill, and the names still free. */
+app.get('/api/link/:key', linkLimit, requireUser, async (req, res, next) => {
+  try {
+    const billId = await billForKey(String(req.params.key));
+    const bill = billId ? await getBill(billId) : null;
+    if (!bill) return fail(res, 404, API_CODE.NOT_FOUND, 'ลิงก์นี้ใช้ไม่ได้แล้ว ขอลิงก์ใหม่จากเจ้าของบิลนะ');
+    const role = roleOf(bill, req.userId!);
+    ok(res, { billId: bill.id, title: bill.title || bill.restaurant, people: bill.people.length, names: freeNames(bill), member: !!role && role !== 'pending', name: await getName(req.userId!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Join with a link: a name is all it takes. The owner chose who to send the link to, so nobody has to approve. */
+app.post('/api/link/:key', linkLimit, requireUser, async (req, res, next) => {
+  try {
+    const name = cleanName((req.body as { name?: unknown })?.name);
+    if (!name) return fail(res, 400, API_CODE.BAD_REQUEST, `ใส่ชื่อก่อนนะ ไม่เกิน ${NAME_MAX} ตัวอักษร`);
+    const billId = await billForKey(String(req.params.key));
+    let taken = '';
+    const bill = billId
+      ? await changeBill(billId, (now) => {
+          const r = admit(now, req.userId!, name);
+          if (typeof r !== 'string') return r;
+          taken = r;
+          return null;
+        })
+      : null;
+    if (taken) return fail(res, 400, API_CODE.BAD_REQUEST, taken);
+    if (!bill) return fail(res, 404, API_CODE.NOT_FOUND, 'ลิงก์นี้ใช้ไม่ได้แล้ว ขอลิงก์ใหม่จากเจ้าของบิลนะ');
+    await setName(req.userId!, name);
+    ok(res, { billId: bill.id, ...withPerms(bill, req.userId!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Saved bills (permissions are decided here only — see shared/src/permissions.ts) ──
 /** Bills saved before permissions existed have no owner: the first user to open one becomes its owner. */
 const adopt = (bill: Bill, userId: string): Bill => (bill.ownerId ? bill : authorizeChange(null, bill, userId).bill);
@@ -381,10 +420,18 @@ app.put('/api/bills/:id', async (req, res, next) => {
     if (next_.id !== req.params.id) return fail(res, 400, API_CODE.BAD_REQUEST, 'id ไม่ตรงกัน');
     const stored = await getBill(next_.id);
     if (!stored && (await wasDeleted(next_.id))) return await noBill(res, next_.id);
-    const prev = stored ? adopt(stored, req.userId!) : null;
-    const { bill, violations } = authorizeChange(prev, next_, req.userId!);
-    if (violations.length) return forbidden(res, violations);
-    ok(res, withPerms(await saveBill(bill), req.userId!));
+    let denied: Violation[] = [];
+    const check = (now: Bill | null) => {
+      const { bill, violations } = authorizeChange(now && adopt(now, req.userId!), next_, req.userId!);
+      denied = violations;
+      return violations.length ? null : bill;
+    };
+    // An existing bill is checked against, and saved over, the same copy: a friend may be joining right now.
+    const fresh = stored ? null : check(null);
+    const saved = stored ? await changeBill(next_.id, check) : fresh && (await saveBill(fresh));
+    if (denied.length) return forbidden(res, denied);
+    if (!saved) return await noBill(res, next_.id); // deleted in the meantime
+    ok(res, withPerms(saved, req.userId!));
   } catch (err) {
     next(err);
   }
@@ -427,7 +474,7 @@ async function joinBill(billId: string, req: Request, res: Response) {
   const bill = adopt(stored, req.userId!);
   const role = roleOf(bill, req.userId!);
   if (role && role !== 'pending') return ok(res, { status: 'member', billId, ...withPerms(bill, req.userId!) });
-  if (!role) await saveBill({ ...bill, members: { ...(bill.members ?? {}), [req.userId!]: 'pending' as const } });
+  if (!role) await changeBill(billId, (now) => (roleOf(now, req.userId!) ? null : { ...adopt(now, req.userId!), members: { ...(now.members ?? {}), [req.userId!]: 'pending' as const } }));
   // Nothing of the bill goes back until the owner approves (the id is what they asked to join).
   ok(res, { status: 'pending', billId }, { status: 202, code: API_CODE.JOIN_PENDING, message: 'ส่งคำขอแล้ว รอเจ้าของบิลอนุมัติ' });
 }
@@ -448,7 +495,9 @@ app.post('/api/bills/:id/invite', async (req, res, next) => {
     const bill = adopt(stored, req.userId!);
     if (!can(bill, req.userId!, 'member', 'edit')) return forbidden(res, [{ object: 'member', action: 'edit', message: 'ชวนเพื่อนเข้าบิลได้เฉพาะเจ้าของบิล' }]);
     if (bill !== stored) await saveBill(bill);
-    ok(res, { code: await inviteCode(bill.id) });
+    const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    // openExternalBrowser: LINE opens Safari / Chrome instead of its own browser, where the friend's place is kept
+    ok(res, { code: await inviteCode(bill.id), link: `${base}/j/${await linkKey(bill.id)}?openExternalBrowser=1` });
   } catch (err) {
     next(err);
   }
@@ -483,9 +532,19 @@ app.put('/api/bills/:id/members/:userId', async (req, res, next) => {
     if (!stored) return fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบบิล');
     const role = (req.body as { role?: unknown })?.role;
     if (role !== 'editor' && role !== 'pending' && role !== null) return fail(res, 400, API_CODE.BAD_REQUEST, 'role ต้องเป็น editor, pending หรือ null');
-    const { bill, violations } = setMemberRole(adopt(stored, req.userId!), req.userId!, req.params.userId, role);
-    if (violations.length) return forbidden(res, violations);
-    ok(res, withPerms(await saveBill(bill), req.userId!));
+    let denied: Violation[] = [];
+    let removed = false;
+    const saved = await changeBill(stored.id, (now) => {
+      const { bill, violations } = setMemberRole(adopt(now, req.userId!), req.userId!, req.params.userId, role);
+      denied = violations;
+      removed = role === null && now.members?.[req.params.userId] === 'editor';
+      return violations.length ? null : bill;
+    });
+    if (denied.length) return forbidden(res, denied);
+    if (!saved) return await noBill(res, stored.id);
+    // Taken out of the bill: the link they came in with stops working too.
+    if (removed) await forgetBill(saved.id);
+    ok(res, withPerms(saved, req.userId!));
   } catch (err) {
     next(err);
   }
@@ -495,6 +554,24 @@ app.put('/api/bills/:id/members/:userId', async (req, res, next) => {
 app.use('/api', (_req, res) => fail(res, 404, API_CODE.NOT_FOUND, 'ไม่พบสิ่งที่ขอ'));
 
 // ── Static client (production) ───────────────────────────────────────
+// The phone app as a web page (mobile/, built by scripts/build-web.mjs), for friends who open an invite link.
+const appDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../mobile/dist');
+app.get('/j/:key', (req, res) => {
+  const key = String(req.params.key);
+  if (!KEY_RE.test(key)) return errorPage(res, 404);
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('html').send(linkPage(key, `${req.protocol}://${req.get('host')}`));
+});
+if (existsSync(path.join(appDist, 'index.html'))) {
+  // File names under _expo and assets carry a hash; index.html must always be the newest.
+  app.use('/app', express.static(appDist, { index: false, setHeaders: (res, file) => /[\\/](_expo|assets)[\\/]/.test(file) && res.setHeader('Cache-Control', 'public, max-age=31536000, immutable') }));
+  app.get(/^\/app(\/.*)?$/, (req, res) => {
+    if (/\.[a-z0-9]{2,5}$/i.test(req.path)) return errorPage(res, 404);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(appDist, 'index.html'));
+  });
+}
+
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 if (existsSync(clientDist)) {
   app.use(express.static(clientDist));

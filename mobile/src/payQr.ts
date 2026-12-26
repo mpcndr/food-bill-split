@@ -3,7 +3,7 @@
  * อ่านได้ = ส่ง QR ที่วาดใหม่คม ๆ (QR ไทยใส่ยอดให้แต่ละคนได้) / อ่านไม่ได้ = ส่งทั้งรูป
  * ใช้ทั้งหน้า "ช่องทางรับเงิน" ในแท็บฉัน และหน้าสรุปบิล
  */
-import { Alert } from 'react-native';
+import { Alert } from './alert';
 import * as ImagePicker from 'expo-image-picker';
 import { scanFromURLAsync } from 'expo-camera';
 import { savePayQr } from './drafts';

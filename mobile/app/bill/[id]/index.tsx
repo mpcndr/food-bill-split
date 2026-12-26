@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, Fragment } from 'react';
-import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
+import { AppState, Image, Pressable, ScrollView, View } from 'react-native';
+import { Alert } from '../../../src/alert';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Archive, Camera, ChevronRight, List, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users } from 'lucide-react-native';
@@ -33,14 +34,22 @@ export default function BillScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
-      if (shared) void store.refreshBill(id);
-      if (!perms?.bill.manageMembers) return;
-      const check = () =>
+      const owner = !!perms?.bill.manageMembers;
+      const check = () => {
+        if (AppState.currentState !== 'active') return;
+        // เพื่อนเข้าบิลเองจากลิงก์ หรือเลือกว่าหารอะไร ให้เห็นโดยไม่ต้องออกแล้วเข้าใหม่
+        if (shared) void store.refreshBill(id);
+        if (!owner) return;
         roomsApi
           .members(id)
-          .then((m) => setWaiting(m.filter((x) => x.role === 'pending').length))
+          .then((m) => {
+            setWaiting(m.filter((x) => x.role === 'pending').length);
+            if (!shared && m.length > 1) void store.refreshBill(id);
+          })
           .catch(() => undefined);
-      void check();
+      };
+      check();
+      if (!shared && !owner) return;
       const t = setInterval(check, 10000);
       return () => clearInterval(t);
       // eslint-disable-next-line react-hooks/exhaustive-deps

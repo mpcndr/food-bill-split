@@ -5,7 +5,8 @@
  * Apple (เฉพาะ iPhone): ใช้หน้าต่างของระบบ แล้วให้เซิร์ฟเวอร์ตรวจ
  */
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert } from '../src/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as Linking from 'expo-linking';
@@ -115,8 +116,9 @@ export default function ProfileScreen() {
     );
   };
 
-  const showLine = providers?.line;
-  const showGoogle = providers?.google;
+  // เว็บยังไม่มีเข้าระบบ (ขั้นตอนกลับเข้าแอปทำไว้สำหรับมือถือ)
+  const showLine = Platform.OS !== 'web' && providers?.line;
+  const showGoogle = Platform.OS !== 'web' && providers?.google;
   const showApple = providers?.apple && appleReady;
 
   return (

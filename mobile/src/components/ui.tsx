@@ -14,11 +14,14 @@ export function T({ children, style, ...rest }: { children: ReactNode; style?: S
   );
 }
 
+/** เปิดจากลิงก์ตรง ๆ ไม่มีหน้าก่อนหน้าให้กลับ: ไปหน้าแรกแทน */
+export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
 export function Header({ title, subtitle, back = true, right }: { title: string; subtitle?: string; back?: boolean; right?: ReactNode }) {
   return (
     <View style={styles.header}>
       {back && (
-        <Pressable accessibilityRole="button" accessibilityLabel="กลับ" onPress={() => router.back()} style={styles.round}>
+        <Pressable accessibilityRole="button" accessibilityLabel="กลับ" onPress={goBack} style={styles.round}>
           <ChevronLeft size={22} color={C.ink} />
         </Pressable>
       )}

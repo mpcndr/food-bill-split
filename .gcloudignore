@@ -2,6 +2,8 @@
 .git
 .github
 .gcloudignore
-mobile
+.expo
+mobile/ios
+mobile/android
 docs
 #!include:.gitignore

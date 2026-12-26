@@ -6,7 +6,8 @@
  * - ท่าว่าง ๆ ใส่ชุดตามเงินของน้อง (ตั้งค่าใน WEALTH_TIERS, src/companion.ts) ส่วนอารมณ์อื่นใช้ภาพอารมณ์
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Animated, Easing, Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { Alert } from '../alert';
 import { tierFor, useWealth, WEALTH_TIERS } from '../companion';
 import { useStore } from '../store';
 import { C } from '../theme';

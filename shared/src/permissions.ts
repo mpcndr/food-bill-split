@@ -273,8 +273,14 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   ): T[] {
     const old = new Map(before.map((x) => [x.id, x]));
     const now = new Map(after.map((x) => [x.id, x]));
-    for (const x of before) if (!now.has(x.id) && !ok(object, 'delete', x)) deny(object, 'delete', `ลบ${OBJECT_LABEL[object]}ได้เฉพาะคนที่สร้าง`, x.id);
     const out: T[] = [];
+    const joined: T[] = [];
+    for (const x of before) {
+      if (now.has(x.id) || ok(object, 'delete', x)) continue;
+      // Someone who joined by themselves after this phone last read the bill: its copy is old, it isn't removing them.
+      if (object === 'person' && (x as unknown as Person).userId && x.createdBy === (x as unknown as Person).userId) joined.push(x);
+      else deny(object, 'delete', `ลบ${OBJECT_LABEL[object]}ได้เฉพาะคนที่สร้าง`, x.id);
+    }
     for (const x of after) {
       const o = old.get(x.id);
       if (!o) {
@@ -289,7 +295,7 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
       extra?.(o, merged);
       out.push(merged);
     }
-    return out;
+    return [...out, ...joined];
   }
 
   const items = diff<BillItem>('item', prev.items, next.items, ['shares', 'uncertain'], (o, n) => {
@@ -303,7 +309,8 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   const people = diff<Person>('person', prev.people, next.people, ['userId'], (o, n) => {
     if (o.userId === n.userId) return;
     if (o.userId && o.userId !== userId) {
-      deny('person', 'claim', 'คนนี้ถูกจับคู่กับผู้ใช้อื่นแล้ว', n.id);
+      // no user at all = a copy from before they joined; another user = trying to take their place
+      if (n.userId) deny('person', 'claim', 'คนนี้ถูกจับคู่กับผู้ใช้อื่นแล้ว', n.id);
       n.userId = o.userId;
     } else if (!o.userId && n.userId) {
       if (n.userId !== userId || claimedBefore || !ok('person', 'claim')) {
@@ -349,5 +356,9 @@ export function setMemberRole(bill: Bill, actor: string, member: string, role: M
   const members = { ...(bill.members ?? {}) };
   if (role) members[member] = role;
   else delete members[member];
-  return { bill: { ...bill, members }, violations: [] };
+  if (role || bill.closedAt) return { bill: { ...bill, members }, violations: [] };
+  // Out of the bill: a person they added for themselves goes too, unless money already depends on it. Else the name is free again.
+  const used = (id: string) => bill.payerId === id || !!bill.paidAt?.[id] || bill.items.some((i) => (i.shares[id] ?? 0) > 0);
+  const people = bill.people.filter((p) => !(p.userId === member && p.createdBy === member && !used(p.id))).map((p) => (p.userId === member ? { ...p, userId: undefined } : p));
+  return { bill: { ...bill, members, people }, violations: [] };
 }

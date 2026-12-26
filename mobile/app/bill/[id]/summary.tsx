@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Alert } from '../../../src/alert';
+import { canShareImage, shareImage } from '../../../src/shareImage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, ChevronRight, CircleCheck, HandCoins, QrCode, Share2, Wallet } from 'lucide-react-native';
@@ -144,14 +144,13 @@ export default function SummaryScreen() {
   };
 
   const sharePicture = async (onlyId: string | null) => {
-    if (!(await Sharing.isAvailableAsync())) return Alert.alert('แชร์รูปไม่ได้', 'เครื่องนี้ส่งรูปจากแอปไม่ได้');
+    if (!(await canShareImage())) return Alert.alert('แชร์รูปไม่ได้', 'เครื่องนี้ส่งรูปจากแอปไม่ได้');
     setSharing(true);
     setOnly(onlyId);
     try {
       // let the picture re-render for one person before taking it
       await new Promise((r) => setTimeout(r, 120));
-      const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile' });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: onlyId ? `ส่งยอดให้ ${name(onlyId)}` : 'ส่งยอดเข้าไลน์กลุ่ม' });
+      await shareImage(card, onlyId ? `ส่งยอดให้ ${name(onlyId)}` : 'ส่งยอดเข้าไลน์กลุ่ม');
       if (!onlyId) markSent();
     } catch {
       Alert.alert('ทำรูปไม่ได้', 'ลองกดส่งใหม่อีกครั้งนะ');

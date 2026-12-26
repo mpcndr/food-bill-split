@@ -2,7 +2,8 @@
  * แก้แก๊ง หรือตั้งแก๊งใหม่ (ไม่มี id): ชื่อแก๊ง เพิ่ม/เอาคนออก ลบแก๊ง บิลเก่าไม่เปลี่ยน
  */
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert } from '../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useStore } from '../src/store';

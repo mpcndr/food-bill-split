@@ -6,7 +6,8 @@
  * - กด "เรียบร้อย" แล้วค่อยถามเรื่องแก๊ง ครั้งเดียวต่อกลุ่ม (gangAsk.ts)
  */
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert } from '../../../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus, Users, X } from 'lucide-react-native';
 import { ME_NAME, newPerson, personOf, type Bill } from '@bill/shared';

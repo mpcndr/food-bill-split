@@ -4,11 +4,11 @@
  * ยอดรายคนรวมกันได้รวมทั้งสิ้นพอดี ทิปนังหนูแยกไว้ท้ายใบ ไม่ปนกับค่าอาหาร
  */
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Alert } from '../../../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Sharing from 'expo-sharing';
-import { captureRef } from 'react-native-view-shot';
+import { canShareImage, shareImage } from '../../../src/shareImage';
 import { ChevronRight, Share2 } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign, payerOf, receiptNo, roundUpForTip, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
@@ -59,11 +59,10 @@ export default function DoneScreen() {
   const no = receiptNo(bill, '').replace(/-\d+$/, '');
 
   const share = async () => {
-    if (!(await Sharing.isAvailableAsync())) return Alert.alert('แชร์รูปไม่ได้', 'เครื่องนี้ส่งรูปจากแอปไม่ได้');
+    if (!(await canShareImage())) return Alert.alert('แชร์รูปไม่ได้', 'เครื่องนี้ส่งรูปจากแอปไม่ได้');
     setBusy(true);
     try {
-      const uri = await captureRef(shot, { format: 'png', quality: 1 });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'ส่งใบสรุปบิลเข้าไลน์' });
+      await shareImage(shot, 'ส่งใบสรุปบิลเข้าไลน์');
     } catch {
       // closed the share sheet
     } finally {
