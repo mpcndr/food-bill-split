@@ -121,7 +121,8 @@ export interface BillSummary {
 export const billsApi = {
   list: () => call<BillSummary[]>('/api/bills'),
   get: (id: string) => call<BillWithPerms>(`/api/bills/${encodeURIComponent(id)}`),
-  put: (bill: Bill) => call<BillWithPerms>(`/api/bills/${encodeURIComponent(bill.id)}`, { method: 'PUT', body: JSON.stringify(bill) }),
+  /** base = the server's copy these edits started from: the server then keeps what others changed meanwhile */
+  put: (bill: Bill, base?: Bill) => call<BillWithPerms>(`/api/bills/${encodeURIComponent(bill.id)}`, { method: 'PUT', body: JSON.stringify({ ...bill, base }) }),
   remove: (id: string) => call<void>(`/api/bills/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 

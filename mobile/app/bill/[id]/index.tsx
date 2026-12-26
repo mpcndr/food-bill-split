@@ -258,6 +258,8 @@ export default function BillScreen() {
                     : who.length
                       ? who.join(', ')
                       : 'ยังไม่มีคนหาร แตะเพื่อเลือก';
+              /** ใต้ชื่อ: คำแปล และตัวเลือกจากใบเสร็จ */
+              const detail = [it.name ? it.nameTh : '', it.note].filter(Boolean).join(' · ');
               const removeItem = () =>
                 Alert.alert('ลบรายการนี้?', it.name || it.nameTh || 'ไม่มีชื่อ', [
                   { text: 'ยกเลิก', style: 'cancel' },
@@ -278,7 +280,12 @@ export default function BillScreen() {
                     <T style={{ fontWeight: '600' }} numberOfLines={1}>
                       {it.name || it.nameTh || 'ไม่มีชื่อ'}
                     </T>
-                    <T style={{ fontSize: 12, color: bad ? C.accentInk : C.muted }} numberOfLines={1}>
+                    {detail ? (
+                      <T style={{ fontSize: 13, color: C.muted }} numberOfLines={2}>
+                        {detail}
+                      </T>
+                    ) : null}
+                    <T style={{ fontSize: 12, color: bad ? C.accentInk : C.muted }} numberOfLines={2}>
                       {sub}
                     </T>
                   </View>

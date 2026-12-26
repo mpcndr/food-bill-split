@@ -54,6 +54,8 @@ interface Persisted {
   gangAsked: string[];
   /** bills with edits the server hasn't got yet. The others are read from the server on start, never sent back */
   dirty: Record<string, true>;
+  /** the server's copy each dirty bill was edited from (mergeBill keeps what others changed meanwhile) */
+  bases: Record<string, Bill>;
 }
 
 export interface MascotSettings {
@@ -86,7 +88,7 @@ export interface Gang {
   members: string[];
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', gangAsked: [], payVia: null, dirty: {}, payAsked: false, payCardSnooze: '' };
+const initial: Persisted = { bases: {}, bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', gangAsked: [], payVia: null, dirty: {}, payAsked: false, payCardSnooze: '' };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -165,6 +167,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const version = useRef<Record<string, number>>({});
   const dirtyRef = useRef<Record<string, true>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const basesRef = useRef<Record<string, Bill>>({});
+  /** One request per bill at a time: two at once can arrive in the wrong order, and the older one would win. */
+  const sending = useRef<Record<string, Promise<void> | undefined>>({});
+  const again = useRef<Record<string, boolean>>({});
+
+  const setBase = useCallback((id: string, base: Bill | null) => {
+    if (!base && !basesRef.current[id]) return;
+    const { [id]: _was, ...rest } = basesRef.current;
+    const bases = base ? { ...rest, [id]: base } : rest;
+    basesRef.current = bases;
+    setState((s) => ({ ...s, bases }));
+  }, []);
 
   /** Take a bill off this phone, with its drafts. */
   const dropLocal = useCallback((id: string) => {
@@ -175,6 +189,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSyncError((e) => ({ ...e, [id]: undefined }));
     const { [id]: _d, ...dirty } = dirtyRef.current;
     dirtyRef.current = dirty;
+    setBase(id, null);
     setState((s) => {
       const { [id]: _gone, ...rest } = s.bills;
       // its drafts go too
@@ -182,7 +197,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       for (const d of Object.values(s.drafts)) if (d.billId === id) removePhoto(d.photo);
       return { ...s, bills: rest, drafts, dirty };
     });
-  }, []);
+  }, [setBase]);
 
   /** The server says the bill was deleted (by its owner, maybe on another phone): remove our copy and say so. */
   const goneFromServer = useCallback(
@@ -206,18 +221,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, dirty }));
   }, []);
 
-  const syncNow = useCallback(async (id: string) => {
+  const sendOnce = useCallback(async (id: string) => {
     const local = billsRef.current[id];
     if (!local) return;
     const sent = version.current[id] ?? 0;
     try {
-      const res = await billsApi.put(local);
+      const res = await billsApi.put(local, basesRef.current[id]);
       setPerms((p) => ({ ...p, [id]: res.permissions }));
       setSyncError((e) => ({ ...e, [id]: undefined }));
       if ((version.current[id] ?? 0) === sent) {
         setDirty(id, false);
+        setBase(id, null);
+        if (billsRef.current[id]) billsRef.current = { ...billsRef.current, [id]: res.bill };
         setState((s) => (s.bills[id] ? { ...s, bills: { ...s.bills, [id]: res.bill } } : s));
-      }
+      } else setBase(id, local); // edited while sending: the next edits started from what was just sent
     } catch (err) {
       if (goneFromServer(id, err)) return;
       const msg = err instanceof Error ? err.message : String(err);
@@ -229,21 +246,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (fresh) {
           version.current[id] = (version.current[id] ?? 0) + 1;
           setDirty(id, false);
+          setBase(id, null);
           setState((s) => ({ ...s, bills: { ...s.bills, [id]: fresh.bill } }));
           setPerms((p) => ({ ...p, [id]: fresh.permissions }));
         }
       }
     }
-  }, [goneFromServer, setDirty]);
+  }, [goneFromServer, setBase, setDirty]);
+
+  const syncNow = useCallback((id: string): Promise<void> => {
+    const now = sending.current[id];
+    if (now) {
+      again.current[id] = true;
+      return now;
+    }
+    const run = (async () => {
+      do {
+        again.current[id] = false;
+        await sendOnce(id);
+      } while (again.current[id]);
+    })().finally(() => delete sending.current[id]);
+    sending.current[id] = run;
+    return run;
+  }, [sendOnce]);
 
   /** Take the server's copy and permissions, unless this phone has edits to send first. */
   const pull = useCallback(
     async (id: string) => {
-      if (timers.current[id] || dirtyRef.current[id]) return;
+      if (timers.current[id]) return;
+      // an edit that didn't get through (no signal): try again instead of waiting for the next edit
+      if (dirtyRef.current[id]) return syncNow(id);
       const seen = version.current[id] ?? 0;
       try {
         const fresh = await billsApi.get(id);
         if ((version.current[id] ?? 0) !== seen) return;
+        if (billsRef.current[id]) billsRef.current = { ...billsRef.current, [id]: fresh.bill };
         setState((s) => (s.bills[id] ? { ...s, bills: { ...s.bills, [id]: fresh.bill } } : s));
         setPerms((p) => ({ ...p, [id]: fresh.permissions }));
         setSyncError((e) => ({ ...e, [id]: undefined }));
@@ -302,7 +339,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const mascot = saved.mascot ?? { ...MASCOT_ON, show: saved.companion !== 'hidden', talk: saved.companion !== 'quiet' };
         // before `dirty` was kept: send everything once, like every start used to
         dirtyRef.current = saved.dirty ?? Object.fromEntries(Object.keys(saved.bills ?? {}).map((id) => [id, true as const]));
-        setState({ ...initial, ...saved, dirty: dirtyRef.current, mascot: { ...MASCOT_ON, ...mascot }, companion: modeOf({ ...MASCOT_ON, ...mascot }) });
+        basesRef.current = saved.bases ?? {};
+        setState({ ...initial, ...saved, dirty: dirtyRef.current, bases: basesRef.current, mascot: { ...MASCOT_ON, ...mascot }, companion: modeOf({ ...MASCOT_ON, ...mascot }) });
       })
       .catch(() => undefined)
       .finally(() => {
@@ -330,6 +368,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateBill = useCallback((id: string, fn: (b: Bill) => Bill) => {
     // before setState: its updater already writes billsRef, and closing the bill is itself an update that must be sent
     if (billsRef.current[id]?.closedAt) return Alert.alert('ทำไม่ได้นะ', CLOSED);
+    if (!dirtyRef.current[id] && billsRef.current[id]) setBase(id, billsRef.current[id]);
     setState((s) => {
       const cur = s.bills[id];
       if (!cur || cur.closedAt) return s;
@@ -341,7 +380,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     version.current[id] = (version.current[id] ?? 0) + 1;
     setDirty(id, true);
     scheduleSync(id);
-  }, [scheduleSync, setDirty]);
+  }, [scheduleSync, setBase, setDirty]);
 
   // คนสร้างบิลอยู่ในบิลของตัวเองเสมอ และชื่อเราผูกกับบัญชีเราเอง ไม่ต้องเพิ่มหรือกด "นี่คือฉัน"
   useEffect(() => {
@@ -427,9 +466,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSyncError({});
     billsRef.current = {};
     dirtyRef.current = {};
+    basesRef.current = {};
     setState((s) => {
       for (const d of Object.values(s.drafts)) removePhoto(d.photo);
-      return { ...s, bills: {}, dirty: {}, drafts: {}, account: null, myName: '' };
+      return { ...s, bills: {}, dirty: {}, bases: {}, drafts: {}, account: null, myName: '' };
     });
   }, []);
 

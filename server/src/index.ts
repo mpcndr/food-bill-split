@@ -5,7 +5,7 @@ import multer from 'multer';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
+import { mergeBill,
   API_CODE,
   type ConfirmedItem,
   buildTemplateSheet,
@@ -414,15 +414,17 @@ app.get('/api/bills/:id', async (req, res, next) => {
 /** Create or update. The client sends the whole bill; the server checks every change against the matrix. */
 app.put('/api/bills/:id', async (req, res, next) => {
   try {
-    const next_ = req.body as Bill;
+    // base: the bill as this phone last got it from here. With it, only what the phone changed is taken (mergeBill).
+    const { base, ...next_ } = req.body as Bill & { base?: Bill };
     const errors = validateBill(next_);
     if (errors.length) return fail(res, 400, API_CODE.INVALID_BILL, 'ข้อมูลบิลไม่ถูกต้อง', { details: errors });
     if (next_.id !== req.params.id) return fail(res, 400, API_CODE.BAD_REQUEST, 'id ไม่ตรงกัน');
     const stored = await getBill(next_.id);
     if (!stored && (await wasDeleted(next_.id))) return await noBill(res, next_.id);
+    const known = base && base.id === next_.id && !validateBill(base).length ? base : null;
     let denied: Violation[] = [];
     const check = (now: Bill | null) => {
-      const { bill, violations } = authorizeChange(now && adopt(now, req.userId!), next_, req.userId!);
+      const { bill, violations } = authorizeChange(now && adopt(now, req.userId!), now && known ? mergeBill(known, next_, now) : next_, req.userId!);
       denied = violations;
       return violations.length ? null : bill;
     };

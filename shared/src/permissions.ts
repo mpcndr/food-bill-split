@@ -213,6 +213,7 @@ export interface ChangeResult {
 /** JSON with the keys in one order: Postgres (jsonb) gives a stored bill back with its keys rearranged. */
 const canon = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const same = (a: unknown, b: unknown) => canon(a) === canon(b);
+export { same as sameData };
 const strip = <T extends object>(o: T, keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
 /**

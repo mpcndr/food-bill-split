@@ -16,7 +16,9 @@ export default function ItemSheet() {
   const [nameTh, setNameTh] = useState(existing?.nameTh ?? '');
   const [qty, setQty] = useState(existing?.qty ?? 1);
   const [price, setPrice] = useState<number | null>(existing?.lineTotal ?? null);
-  const [who, setWho] = useState<string[]>(existing ? Object.keys(existing.shares).filter((k) => (existing.shares[k] ?? 0) > 0) : []);
+  /** ใครหารอยู่ตอนเปิดหน้านี้ */
+  const [whoBefore] = useState<string[]>(existing ? Object.keys(existing.shares).filter((k) => (existing.shares[k] ?? 0) > 0) : []);
+  const [who, setWho] = useState(whoBefore);
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState(0);
   // แผ่นสูงพอดีกับของข้างใน ปุ่มบันทึกจะได้ไม่ตกขอบจอ (ขึ้นทีละ 5% และไม่หดกลับ แผ่นจะได้ไม่ขยับไปมา)
@@ -36,24 +38,28 @@ export default function ItemSheet() {
   const save = (more: boolean) => {
     if (!valid) return setTried(true);
     if (existing ? !perms?.items[existing.id]?.edit : !perms?.create.item) return notAllowed(perms, existing ? 'editItem' : 'addItem');
-    const picked = Object.fromEntries(
-      who.map((pid) => [pid, existing && (existing.shares[pid] ?? 0) > 0 ? existing.shares[pid] : 1]),
-    );
-    const shares = !existing || qty !== existing.qty || who.some((pid) => !existing.shares[pid]) ? fitPieces(picked, qty) : picked;
-    const patch: Partial<BillItem> = { name: name.trim(), nameTh: nameTh.trim(), qty, lineTotal: price, shares };
+    const patch: Partial<BillItem> = { name: name.trim(), nameTh: nameTh.trim(), qty, lineTotal: price };
+    const added = who.filter((x) => !whoBefore.includes(x));
+    const removed = whoBefore.filter((x) => !who.includes(x));
+    /** เปลี่ยนเฉพาะคนที่แตะในหน้านี้ เพื่อนที่เลือกเองระหว่างที่หน้านี้เปิดอยู่จะได้ไม่หาย */
+    const sharesOf = (now: BillItem['shares'], oldQty: number | null) => {
+      const next = { ...now, ...Object.fromEntries(added.map((x) => [x, now[x] || 1])) };
+      for (const x of removed) delete next[x];
+      return added.length || qty !== oldQty ? fitPieces(next, qty) : next;
+    };
     update((b) => {
       if (existing) {
         return {
           ...b,
           items: b.items.map((i) => {
             if (i.id !== existing.id) return i;
-            const next = { ...i, ...patch };
+            const next = { ...i, ...patch, shares: sharesOf(i.shares, i.qty) };
             delete next.uncertain;
             return next;
           }),
         };
       }
-      return { ...b, items: [...b.items, newItem(receiptId, patch)] };
+      return { ...b, items: [...b.items, newItem(receiptId, { ...patch, shares: sharesOf({}, null) })] };
     });
     if (more && !existing) {
       setName('');
@@ -112,7 +118,7 @@ export default function ItemSheet() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={p.name}
-                  onPress={() => setWho((w) => (on ? w.filter((x) => x !== p.id) : [...w, p.id]))}
+                  onPress={() => setWho((w) => (w.includes(p.id) ? w.filter((x) => x !== p.id) : [...w, p.id]))}
                   style={{ alignItems: 'center', gap: 2 }}
                 >
                   <Avatar name={p.name} size={48} on={on} />
