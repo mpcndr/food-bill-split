@@ -3,10 +3,9 @@
  */
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pencil, Plus } from 'lucide-react-native';
 import { useStore, type Gang } from '../src/store';
-import { Header, T } from '../src/components/ui';
+import { Header, Screen, T } from '../src/components/ui';
 import { C, R, shadow, tintFor } from '../src/theme';
 import type { Bill } from '@bill/shared';
 
@@ -27,7 +26,7 @@ export default function Gangs() {
   const bills = Object.values(store.bills);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <Header title="แก๊งเพื่อน" right={gangs.length ? <T style={{ color: C.muted, fontSize: 13 }}>{`${gangs.length} แก๊ง`}</T> : undefined} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 12, gap: 12 }}>
         <T style={{ color: C.muted, fontSize: 13, fontWeight: '300' }}>ตอนใส่คนในบิล แตะชื่อแก๊งทีเดียวได้ทุกคน</T>
@@ -39,7 +38,7 @@ export default function Gangs() {
                 <T style={{ fontSize: 16, fontWeight: '500' }} numberOfLines={1}>
                   {g.name}
                 </T>
-                <T style={{ fontSize: 12, fontWeight: '300', color: C.muted }}>{`${g.members.length} คน · ใช้ ${usedIn(g, bills)} บิล`}</T>
+                <T style={{ fontSize: 12, fontWeight: '300', color: C.muted }}>{`${g.members.length} คน, ใช้ ${usedIn(g, bills)} บิล`}</T>
               </View>
               <View style={{ flexDirection: 'row' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 {g.members.slice(0, 6).map((m, i) => (
@@ -70,6 +69,6 @@ export default function Gangs() {
           {gangs.length ? 'แตะดินสอเพื่อเปลี่ยนชื่อ เพิ่มหรือเอาคนออก หรือลบแก๊ง บิลเก่าไม่เปลี่ยน' : 'หรือใส่คนในบิลก่อน แล้วแอปจะถามให้ว่าจำเป็นแก๊งไหม'}
         </T>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

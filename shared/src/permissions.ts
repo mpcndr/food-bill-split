@@ -120,6 +120,7 @@ export const DENIED = {
   addCharge: 'เพิ่มค่าใช้จ่ายได้เฉพาะเจ้าของบิล',
   markPaid: 'คนออกเงินเท่านั้นที่ยืนยันว่าเงินเข้าแล้วได้',
   claim: 'เลือกคนนี้ไม่ได้ อาจมีคนเลือกไปแล้ว หรือคุณเลือกคนอื่นไว้',
+  sendAmounts: 'รอคนสร้างบิลส่งยอดก่อนนะ แล้วถึงจะส่งต่อได้',
   tip: 'ทิปแทนคนอื่นไม่ได้ เจ้าตัวต้องกดเอง',
 } as const;
 export type DeniedAction = keyof typeof DENIED;
@@ -156,8 +157,11 @@ export function lockPermissions(p: BillPermissions): BillPermissions {
 export interface BillPermissions {
   userId: string;
   role: Role | null;
-  /** collector: this user confirms the money (see collectorOf) */
-  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean; collector: boolean };
+  /**
+   * collector: this user confirms the money (see collectorOf)
+   * send: may send the amounts and QR. The creator any time, friends only after the creator has sent them once
+   */
+  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean; collector: boolean; send: boolean };
   create: { person: boolean; receipt: boolean; item: boolean; charge: boolean };
   people: Record<string, ObjPerms & { claim: boolean; tip: boolean }>;
   receipts: Record<string, ObjPerms>;
@@ -181,6 +185,7 @@ export function permissionsFor(bill: Bill, userId: string): BillPermissions {
       delete: c('bill', 'delete', { createdBy: bill.ownerId }),
       manageMembers: c('member', 'edit'),
       collector: collectorOf(bill) === userId,
+      send: role === 'owner' || (role === 'editor' && !!(bill.sentAt || bill.closedAt)),
     },
     create: { person: c('person', 'create'), receipt: c('receipt', 'create'), item: c('item', 'create'), charge: c('charge', 'create') },
     people: map(bill.people, (p) => ({
@@ -213,6 +218,7 @@ export interface ChangeResult {
 /** JSON with the keys in one order: Postgres (jsonb) gives a stored bill back with its keys rearranged. */
 const canon = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const same = (a: unknown, b: unknown) => canon(a) === canon(b);
+export { same as sameData };
 const strip = <T extends object>(o: T, keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
 /**
@@ -273,8 +279,14 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   ): T[] {
     const old = new Map(before.map((x) => [x.id, x]));
     const now = new Map(after.map((x) => [x.id, x]));
-    for (const x of before) if (!now.has(x.id) && !ok(object, 'delete', x)) deny(object, 'delete', `ลบ${OBJECT_LABEL[object]}ได้เฉพาะคนที่สร้าง`, x.id);
     const out: T[] = [];
+    const joined: T[] = [];
+    for (const x of before) {
+      if (now.has(x.id) || ok(object, 'delete', x)) continue;
+      // Someone who joined by themselves after this phone last read the bill: its copy is old, it isn't removing them.
+      if (object === 'person' && (x as unknown as Person).userId && x.createdBy === (x as unknown as Person).userId) joined.push(x);
+      else deny(object, 'delete', `ลบ${OBJECT_LABEL[object]}ได้เฉพาะคนที่สร้าง`, x.id);
+    }
     for (const x of after) {
       const o = old.get(x.id);
       if (!o) {
@@ -289,7 +301,7 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
       extra?.(o, merged);
       out.push(merged);
     }
-    return out;
+    return [...out, ...joined];
   }
 
   const items = diff<BillItem>('item', prev.items, next.items, ['shares', 'uncertain'], (o, n) => {
@@ -303,7 +315,8 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   const people = diff<Person>('person', prev.people, next.people, ['userId'], (o, n) => {
     if (o.userId === n.userId) return;
     if (o.userId && o.userId !== userId) {
-      deny('person', 'claim', 'คนนี้ถูกจับคู่กับผู้ใช้อื่นแล้ว', n.id);
+      // no user at all = a copy from before they joined; another user = trying to take their place
+      if (n.userId) deny('person', 'claim', 'คนนี้ถูกจับคู่กับผู้ใช้อื่นแล้ว', n.id);
       n.userId = o.userId;
     } else if (!o.userId && n.userId) {
       if (n.userId !== userId || claimedBefore || !ok('person', 'claim')) {
@@ -325,7 +338,8 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   const collects = collectorOf(prev) === userId;
   const money = {
     paidAt: collects ? next.paidAt : prev.paidAt,
-    sentAt: collects || role === 'owner' ? next.sentAt : prev.sentAt,
+    // the creator decides when the split is final and the amounts go out
+    sentAt: role === 'owner' ? next.sentAt : prev.sentAt,
     closedAt: undefined as string | undefined,
   };
   if (next.closedAt) {
@@ -349,5 +363,9 @@ export function setMemberRole(bill: Bill, actor: string, member: string, role: M
   const members = { ...(bill.members ?? {}) };
   if (role) members[member] = role;
   else delete members[member];
-  return { bill: { ...bill, members }, violations: [] };
+  if (role || bill.closedAt) return { bill: { ...bill, members }, violations: [] };
+  // Out of the bill: a person they added for themselves goes too, unless money already depends on it. Else the name is free again.
+  const used = (id: string) => bill.payerId === id || !!bill.paidAt?.[id] || bill.items.some((i) => (i.shares[id] ?? 0) > 0);
+  const people = bill.people.filter((p) => !(p.userId === member && p.createdBy === member && !used(p.id))).map((p) => (p.userId === member ? { ...p, userId: undefined } : p));
+  return { bill: { ...bill, members, people }, violations: [] };
 }

@@ -4,19 +4,25 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams } from 'expo-router';
 import { API_CODE } from '@bill/shared';
 import { ApiError, billsApi, roomsApi } from '../src/api';
+import { JoinByLink } from '../src/components/JoinByLink';
 import { useStore } from '../src/store';
-import { Button, Header, T } from '../src/components/ui';
+import { Button, Header, Screen, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
 import { C, R } from '../src/theme';
 import { FONT, INPUT_FONT } from '../src/fonts';
 
 const POLL_MS = 4000;
 
+/** เปิดจากลิงก์ชวน (?k=...) ใส่แค่ชื่อ / ไม่มีลิงก์ ใส่รหัส 6 ตัวแล้วรอเจ้าของอนุมัติ */
 export default function JoinScreen() {
+  const { k } = useLocalSearchParams<{ k?: string }>();
+  return k ? <JoinByLink linkKey={k} /> : <JoinByCode />;
+}
+
+function JoinByCode() {
   const store = useStore();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,8 +33,8 @@ export default function JoinScreen() {
 
   // ask for a name first: the owner needs to know who is knocking
   useEffect(() => {
-    if (!store.myName) router.replace({ pathname: '/profile', params: { then: '/join' } });
-  }, [store.myName]);
+    if (store.ready && !store.myName) router.replace({ pathname: '/profile', params: { then: '/join' } });
+  }, [store.ready, store.myName]);
 
   const open = (billId: string) => router.replace({ pathname: '/bill/[id]', params: { id: billId } });
 
@@ -77,7 +83,7 @@ export default function JoinScreen() {
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <Header title="เข้าบิลของเพื่อน" />
       <View style={{ padding: 20, gap: 14 }}>
         {waiting ? (
@@ -109,6 +115,6 @@ export default function JoinScreen() {
         mood={waiting ? 'shy' : error ? 'worry' : 'idle'}
         say={waiting ? 'รอแป๊บน้า หนูไปเคาะประตูให้แล้ว~' : error ? null : 'ขอรหัสจากเจ้าของบิลมาใส่ได้เลย'}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

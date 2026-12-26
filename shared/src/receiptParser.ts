@@ -196,6 +196,8 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
   let reachedTotals = false;
   const decimalPrices = lines.reduce((n, l) => n + (clean(l.text ?? '').match(/\d\.\d{2}(?=\s|$)/g)?.length ?? 0), 0);
   const receiptHasDecimals = decimalPrices >= 3;
+  /** ใบที่พิมพ์จำนวนไว้หน้าชื่อทุกบรรทัด ("1 ชาเขียว 39.00") เลขหน้าเชื่อได้ว่าเป็นจำนวน */
+  const leadQtyLines = lines.filter((l) => /^\d{1,2}\s+.*\p{L}.*\d\.\d{2}$/u.test(clean(l.text ?? ''))).length;
 
   // Receipts that print every item as "1 x ชื่อ 39.00": then a "1 x" line is never an option.
   const QTY_X = /^(?:\d{1,2}|[Il|])?\s*[xX×]\s+/;
@@ -378,7 +380,7 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
       continue;
     }
     if (num && !reachedTotals) {
-      const item = parseItemLine(text, conf, line.text, receiptHasDecimals);
+      const item = parseItemLine(text, conf, line.text, receiptHasDecimals, leadQtyLines >= 3);
       const grossSoFar = out.items.reduce((sum, i) => sum + (i.lineTotal ?? 0), 0);
       if (item && !item.name && item.lineTotal !== null && out.items.length >= 5 && item.lineTotal >= grossSoFar * 0.5) {
         // a bare amount this large is a total whose label was lost, not a dish
@@ -395,7 +397,7 @@ export function parseReceiptText(input: string | OcrLine[], opts: { force?: bool
     // "1 (1041) Corn Bata" with its price on the next line
     const pending = !num && !reachedTotals ? /^(\d{1,2})\s+(?=.*\p{L})(.+)$/u.exec(text) : null;
     if (pending && !/[|;]|\s\d+\s/.test(pending[2])) {
-      const item = parseItemLine(`${text} 0.00`, conf, line.text, receiptHasDecimals);
+      const item = parseItemLine(`${text} 0.00`, conf, line.text, receiptHasDecimals, leadQtyLines >= 3);
       if (item) {
         item.raw = line.text.trim();
         out.items.push(item);
@@ -466,12 +468,41 @@ function splitTrailingNumbers(text: string): { name: string; nums: NumToken[] } 
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.011;
 
+/** หน่วยที่ตามหลังตัวเลขในชื่อ: "633 ml", "600 g" เลขข้างหน้าเป็นขนาด ไม่ใช่จำนวน */
+const SIZE_UNIT = '(?:ml|cc|cl|l|g|gm|kg|oz|cm|inch|มล|ซีซี|ลิตร|กรัม|ก\\.|กก|ซม|นิ้ว)(?![\\p{L}\\p{M}])';
+const SIZE_FIRST = new RegExp(`^\\d+\\s*${SIZE_UNIT}`, 'iu');
+const SIZE_IN_NAME = new RegExp(`\\d+\\s*${SIZE_UNIT}`, 'giu');
+/** ไม่มีใครสั่งเมนูเดียวเกินนี้ในบรรทัดเดียว เลขที่ใหญ่กว่านี้คือชื่อเมนู ขนาด หรือราคา */
+const MAX_QTY = 99;
+
+/**
+ * ตัวเลขท้ายชื่อเมนู ("Beer Chang 620", "Set 88") ติดมากับคอลัมน์ตัวเลข ทำให้เคยกลายเป็นจำนวน 620
+ * เลขตัวแรกเป็นของชื่อ เมื่อเป็นจำนวนหรือราคาต่อชิ้นไม่ได้ (คูณหรือหารกับตัวที่เหลือแล้วไม่ลงตัวเลย)
+ */
+function firstBelongsToName(nums: NumToken[], anyDecimals: boolean): boolean {
+  const [a, b, c] = nums;
+  if (nums.length < 2 || a.hasDecimals || !Number.isInteger(a.value)) return false;
+  // a bare "1500" on a receipt with satang may be 15.00 with its point lost
+  const readings = (n: NumToken) => (!n.hasDecimals && anyDecimals && n.value >= 100 ? [n.value, n.value / 100] : [n.value]);
+  if (nums.length === 3) {
+    if (readings(a).some((x) => readings(b).some((y) => readings(c).some((z) => near(x * y, z))))) return false;
+    if (a.value > MAX_QTY) return true;
+    // "Beer 62 1 150.00": the real quantity is the smaller number right before the price
+    return !b.hasDecimals && b.value > 0 && b.value < a.value && c.value > a.value;
+  }
+  if (a.value <= MAX_QTY || !b.hasDecimals) return false;
+  return !readings(a).some((unit) => {
+    const q = b.value / unit;
+    return q >= 0.999 && q <= MAX_QTY && Math.abs(q - Math.round(q)) < 0.001;
+  });
+}
+
 /**
  * Read one item line. Receipts print "name [qty] [unit price] total"; OCR sometimes drops the
  * decimal point ("1500" for 15.00) or misreads the last number. Values that could not be
  * cross-checked are flagged as uncertain so the user reviews them — nothing is silently assumed.
  */
-function parseItemLine(text: string, conf: number | null, raw: string, receiptHasDecimals = false): ParsedItem | null {
+function parseItemLine(text: string, conf: number | null, raw: string, receiptHasDecimals = false, receiptHasLeadQty = false): ParsedItem | null {
   const split = splitTrailingNumbers(text);
   const nums = split.nums;
   if (!nums.length) return null;
@@ -499,6 +530,13 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
       nameTokens.pop();
       continue;
     }
+    // "x2", "2x" right before the price
+    const times = /^(?:[xX×](\d{1,2})|(\d{1,2})[xX×])$/.exec(last);
+    if (times && nums.length === 1) {
+      nums.unshift({ value: Number(times[1] ?? times[2]), hasDecimals: false });
+      nameTokens.pop();
+      break;
+    }
     if (/\d/.test(last) && /\p{L}/u.test(last) && !/^\d+(ml|g|kg|l|oz|pcs?|ชิ้น|ขวด|แก้ว)$/iu.test(last)) {
       nameTokens.pop();
       uncertain.add('lineTotal');
@@ -511,16 +549,27 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     }
     break;
   }
+  /** numbers that turned out to be part of the name, so they are not a sign of a misread */
+  const inName: string[] = [];
+  if (nameTokens.some((t) => /\p{L}/u.test(t)) && firstBelongsToName(nums, receiptHasDecimals || nums.some((n) => n.hasDecimals))) {
+    const word = String(nums.shift()!.value);
+    nameTokens.push(word);
+    inName.push(word);
+  }
   const rawName = nameTokens.join(' ');
 
   let qty: number | null = null;
   let unit: NumToken | null = null;
   let total: NumToken = nums[nums.length - 1];
   if (nums.length === 3) {
-    qty = nums[0].value;
-    unit = nums[1];
+    // "บุฟเฟ่ต์ 699 4 2796.00": some receipts print the price before the quantity
+    const [a, b] = nums;
+    const priceFirst = a.value > MAX_QTY && !b.hasDecimals && b.value <= MAX_QTY;
+    qty = (priceFirst ? b : a).value;
+    unit = priceFirst ? a : b;
   } else if (nums.length === 2) {
-    if (!nums[0].hasDecimals && nums[0].value > 0 && nums[0].value <= 99) qty = nums[0].value;
+    // "ชุดเล็ก 89 89.00": the price printed twice, not 89 of them
+    if (!nums[0].hasDecimals && nums[0].value > 0 && nums[0].value <= MAX_QTY && !(nums[0].value > 1 && near(nums[0].value, total.value))) qty = nums[0].value;
     else unit = nums[0];
   }
 
@@ -583,28 +632,44 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
     body = body.slice(lead[0].length);
   }
   // Quantity printed first: "1 A20 : แตงกวารสเผ็ด", "7 88 Pro Salmon", "398 (55)Special menu"
-  const leadQty = !lead ? /^(\d{1,2}|\d{3}(?=\s*\())\s+(?=\S)/.exec(body) : null;
+  const leadQty = !lead && !SIZE_FIRST.test(body) ? /^(\d{1,2}|\d{3}(?=\s*\())\s+(?=\S)/.exec(body) : null;
   if (leadQty && /\p{L}/u.test(body.slice(leadQty[0].length))) {
     const q = Number(leadQty[1]);
-    if (qty === null) qty = q;
-    else if (qty !== q) uncertain.add('qty');
-    body = body.slice(leadQty[0].length);
+    const clean = lineTotal === null || near(round2(lineTotal / q) * q, lineTotal);
+    if (qty === null && q > 1 && !clean && !receiptHasLeadQty) {
+      // "7 Up 30.00": 30 baht doesn't split into 7, so the number is part of the name
+      uncertain.add('qty');
+    } else {
+      if (qty !== null && qty !== q && nums.length === 2) {
+        // "1 Set 88 199.00": the quantity is printed in front, the 88 belongs to the name
+        body += ` ${qty}`;
+        inName.push(String(qty));
+        qty = q;
+        unitPrice = null;
+      } else if (qty === null) qty = q;
+      else if (qty !== q) uncertain.add('qty');
+      body = body.slice(leadQty[0].length);
+    }
   }
   // Menu codes: "A20 :", "AG10 :", "(1041)", "(55)Special", "1041 Corn Bata"
-  const codeM = /^(?:\((\d{1,6}|[A-Za-z]{1,2}\d{1,4})\)\s*|([A-Za-z]{1,2}\d{1,4}|\d{3,6})\s*[:：]?\s+)(?=\S)/.exec(body);
+  const codeM = SIZE_FIRST.test(body) || /^100\s*plus/i.test(body) ? null : /^(?:\((\d{1,6}|[A-Za-z]{1,2}\d{1,4})\)\s*|([A-Za-z]{1,2}\d{1,4}|\d{3,6})\s*[:：]?\s+)(?=\S)/.exec(body);
   if (codeM) {
     code = codeM[1] ?? codeM[2];
     body = body.slice(codeM[0].length);
   }
-  if (qty !== null && qty > 99) {
+  if (qty !== null && qty > MAX_QTY) {
     // e.g. "398 (55)Special menu 398.00": the POS printed the price in the quantity column
+    qty = lineTotal !== null && near(qty, lineTotal) ? 1 : null;
+    unitPrice = qty ? lineTotal : null;
     uncertain.add('qty');
-    unitPrice = null;
   } else if (qty && unitPrice === null && lineTotal !== null) {
     unitPrice = round2(lineTotal / qty);
   }
   const qtyAt = /\s(\d+)\s*[xX×@]\s*$/.exec(body);
-  if (qtyAt) {
+  if (qtyAt && Number(qtyAt[1]) > MAX_QTY) {
+    body = body.replace(/\s*[xX×@]\s*$/, ''); // "Singha 630 x 1 150.00": 630 is the size
+    inName.push(qtyAt[1]);
+  } else if (qtyAt) {
     if (qty === null) qty = Number(qtyAt[1]);
     else if (qty !== Number(qtyAt[1])) uncertain.add('qty');
     body = body.slice(0, qtyAt.index);
@@ -619,7 +684,8 @@ function parseItemLine(text: string, conf: number | null, raw: string, receiptHa
 
   if (qty === null) uncertain.add('qty');
   // Stray numbers or junk left in the name usually mean the line was misread.
-  if (/(^|\s)\d{3,}(\s|$)/.test(name) || /[|{}[\]<>]/.test(name)) {
+  const rest = inName.reduce((s, n) => s.replace(n, ''), name).replace(SIZE_IN_NAME, '');
+  if (/(^|\s)\d{3,}(\s|$)/.test(rest) || /[|{}[\]<>]/.test(name)) {
     uncertain.add('name');
     uncertain.add('lineTotal');
   }

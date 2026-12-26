@@ -44,7 +44,7 @@ export function chargeNote(bill: Bill): string {
   if (other.length) parts.push('ค่าอื่น ๆ');
   const joined = parts.join(' + ');
   const plus = parts.length ? `รวม${/^[A-Za-z]/.test(joined) ? ' ' : ''}${joined} แล้ว` : 'ยังไม่มีค่าบริการ / VAT';
-  return discount.on && discount.amount > 0 ? `${plus} · หักส่วนลด ${discount.amount.toFixed(2)}` : plus;
+  return discount.on && discount.amount > 0 ? `${plus}, หักส่วนลด ${discount.amount.toFixed(2)}` : plus;
 }
 
 type Spec = { kind: 'off' } | { kind: 'rate'; rate: number } | { kind: 'keep' };

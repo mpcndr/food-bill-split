@@ -4,6 +4,7 @@ export * from './factory.ts';
 export * from './split.ts';
 export * from './charges.ts';
 export * from './portions.ts';
+export { mergeBill } from './merge.ts';
 export * from './csv.ts';
 export * from './template.ts';
 export * from './receiptParser.ts';

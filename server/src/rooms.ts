@@ -70,6 +70,7 @@ export async function billForCode(code: string): Promise<string | null> {
   return rows[0]?.bill_id ?? null;
 }
 
+/** The bill's code, and every link made with it, stops working. The next invite makes a new one. */
 export async function forgetBill(billId: string): Promise<void> {
   await db().query('DELETE FROM kt_invites WHERE bill_id = $1', [billId]);
 }

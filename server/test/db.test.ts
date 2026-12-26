@@ -24,6 +24,7 @@ const ocrStore = await import('../src/ocrStore.ts');
 const fb = await import('../src/feedback.ts');
 const { importJson } = await import('../src/importJson.ts');
 const pay = await import('../src/payChannels.ts');
+const links = await import('../src/links.ts');
 
 const bill = (id: string, extra: Record<string, unknown> = {}) =>
   ({
@@ -106,6 +107,27 @@ describe('database', { skip: URL ? false : 'ไม่ได้ตั้ง TEST_
     assert.equal(await rooms.billForCode(code.toLowerCase()), 'b1');
     await rooms.forgetBill('b1');
     assert.equal(await rooms.billForCode(code), null);
+  });
+
+  test('invite links: a signed key, many friends at once, dead once the code is dropped', async () => {
+    await store.saveBill(bill('b1', { ownerId: 'u_own', people: [{ id: 'p1', name: 'เอ', userId: 'u_own' }, { id: 'p2', name: 'บี' }] }));
+    const key = await links.linkKey('b1');
+    assert.match(key, links.KEY_RE);
+    assert.equal(await links.linkKey('b1'), key);
+    assert.equal(await links.billForKey(key), 'b1');
+    assert.equal(await links.billForKey(key.slice(0, 6) + 'A'.repeat(16)), null, 'the 6-letter code alone is not a link');
+    const names = ['บี', ...Array.from({ length: 8 }, (_, i) => `เพื่อน ${i}`)];
+    await Promise.all(names.map((n, i) => store.changeBill('b1', (b) => links.admit(b, `u_${i}`, n) as never)));
+    const got = (await store.getBill('b1'))!;
+    assert.equal(got.people.length, 10);
+    assert.equal(Object.keys(got.members ?? {}).length, 9);
+    assert.equal(got.people.find((p) => p.name === 'บี')?.id, 'p2', 'takes the name that was waiting');
+    assert.equal(typeof links.admit(got, 'u_x', 'บี'), 'string', 'a taken name is refused');
+    assert.equal((links.admit(got, 'u_0', 'ชื่ออื่น') as typeof got).people.length, 10, 'coming back changes nothing');
+    const sent = { ...got, splitMode: 'equal' as const, sentAt: '2026-12-26T00:00:00.000Z' };
+    assert.equal((links.admit(sent, 'u_late', 'มาทีหลัง') as typeof got).people.length, 10, 'amounts already sent stay as they are');
+    await rooms.forgetBill('b1');
+    assert.equal(await links.billForKey(key), null);
   });
 
   test('OCR memory: two people confirming at once both count', async () => {

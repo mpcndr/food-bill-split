@@ -4,33 +4,17 @@
  * หรือใส่เป็นบาท (ใช้ยอดนั้นตรง ๆ) บิลที่สแกนใช้ยอดที่ใบเสร็จพิมพ์ ไม่คิดใหม่ (shared/src/charges.ts)
  */
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { chargeLines, computeSplit, parseNumber, setChargeAmount, setChargeRate, type Bill, type LineKind } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
-import { Button, IconButton, T } from '../../../src/components/ui';
+import { Button, IconButton, Switch, T } from '../../../src/components/ui';
 import { INPUT_FONT, MONO } from '../../../src/fonts';
 import { C, fmt, R } from '../../../src/theme';
 
 const TITLE: Record<LineKind, string> = { service: 'ค่าบริการ', vat: 'VAT', discount: 'ส่วนลด' };
 const DEFAULT_RATE = { service: 10, vat: 7 } as const;
-
-function Toggle({ on, label, onPress, disabled }: { on: boolean; label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: on, disabled }}
-      disabled={disabled}
-      hitSlop={8}
-      onPress={onPress}
-      style={{ width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: on ? C.strong : C.dim, alignItems: on ? 'flex-end' : 'flex-start', opacity: disabled ? 0.5 : 1 }}
-    >
-      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.surface }} />
-    </Pressable>
-  );
-}
 
 /** a number box that saves when you leave it; shows the saved value again when the bill changes */
 function NumberBox({ value, unit, label, onSave, editable }: { value: string; unit: string; label: string; onSave: (n: number | null) => void; editable: boolean }) {
@@ -80,7 +64,7 @@ export default function ChargesSheet() {
             <T>{TITLE[kind]}</T>
             {l.on && kind !== 'discount' ? <T style={[{ fontSize: 12, color: C.muted }, MONO]}>{fmt(l.amount)}</T> : null}
           </View>
-          <Toggle on={l.on} label={TITLE[kind]} onPress={toggle} disabled={!canEdit} />
+          <Switch on={l.on} label={TITLE[kind]} onPress={toggle} disabled={!canEdit} />
         </View>
         {l.on ? (
           kind === 'discount' ? (

@@ -5,8 +5,8 @@
  * Apple (เฉพาะ iPhone): ใช้หน้าต่างของระบบ แล้วให้เซิร์ฟเวอร์ตรวจ
  */
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert } from '../src/alert';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -15,9 +15,9 @@ import { LogOut } from 'lucide-react-native';
 import { APP_BUILT, APP_VERSION } from '@bill/shared';
 import { authApi, roomsApi, serverVersion, type Provider, type SignedIn } from '../src/api';
 import { useStore } from '../src/store';
-import { Avatar, Button, Header, T } from '../src/components/ui';
+import { Avatar, Button, Header, Screen, T } from '../src/components/ui';
 import { BRAND, C, R } from '../src/theme';
-import { FONT, INPUT_FONT } from '../src/fonts';
+import { INPUT_FONT } from '../src/fonts';
 
 const PROVIDER_NAME: Record<Provider, string> = { line: 'LINE', google: 'Google', apple: 'Apple' };
 
@@ -115,12 +115,13 @@ export default function ProfileScreen() {
     );
   };
 
-  const showLine = providers?.line;
-  const showGoogle = providers?.google;
+  // เว็บยังไม่มีเข้าระบบ (ขั้นตอนกลับเข้าแอปทำไว้สำหรับมือถือ)
+  const showLine = Platform.OS !== 'web' && providers?.line;
+  const showGoogle = Platform.OS !== 'web' && providers?.google;
   const showApple = providers?.apple && appleReady;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
     <Header title="ชื่อและการเข้าระบบ" />
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 12, gap: 14 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', gap: 8, marginTop: 8 }}>
@@ -194,7 +195,7 @@ export default function ProfileScreen() {
         {server === undefined ? '' : server === null ? '  เซิร์ฟเวอร์ติดต่อไม่ได้' : server === APP_VERSION ? '  เซิร์ฟเวอร์ตรงกัน' : `  เซิร์ฟเวอร์ ${server} ไม่ตรงกัน`}
       </T>
     </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

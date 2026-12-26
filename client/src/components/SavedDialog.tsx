@@ -27,7 +27,7 @@ export function SavedDialog({ onClose, onOpen }: { onClose: () => void; onOpen: 
               <strong>{b.title}</strong> {b.restaurant && `— ${b.restaurant}`} <span className="muted">{b.date}</span>
               <br />
               <span className="muted small-text">
-                {b.people} คน · {b.items} รายการ · แก้ไขล่าสุด {new Date(b.updatedAt).toLocaleString('th-TH')}
+                {b.people} คน, {b.items} รายการ, แก้ไขล่าสุด {new Date(b.updatedAt).toLocaleString('th-TH')}
               </span>
             </button>
             <button

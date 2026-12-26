@@ -3,12 +3,12 @@
  * Android เลือกวันก่อนแล้วต่อด้วยเวลา ส่วน iOS เลือกทั้งสองอย่างในแผ่นเดียว
  */
 import { useState } from 'react';
-import { Modal, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { CalendarClock } from 'lucide-react-native';
 import { formatDateTime, parseDateTime } from '@bill/shared';
-import { C, R } from '../theme';
-import { Button, T } from './ui';
+import { C } from '../theme';
+import { BottomSheet, Button, T } from './ui';
 
 export function DateTimeField({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -52,25 +52,21 @@ export function DateTimeField({ value, onChange, disabled }: { value: string; on
         <T style={{ color: value ? C.ink : C.muted, fontSize: 14 }}>{value || 'วันที่ เวลา'}</T>
       </Pressable>
       {Platform.OS !== 'android' && (
-        <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <Pressable style={{ flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
-            <Pressable style={{ backgroundColor: C.surface, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, padding: 16, gap: 12 }}>
-              <T style={{ fontSize: 18, fontWeight: '600' }}>วันที่และเวลา</T>
-              <DateTimePicker value={draft} mode="datetime" display="inline" locale="th-TH" onChange={(_e, d) => d && setDraft(d)} accentColor={C.strong} />
-              <View style={{ flexDirection: 'row', gap: 10, paddingBottom: 16 }}>
-                <Button kind="secondary" label="ยกเลิก" style={{ width: 110 }} onPress={() => setOpen(false)} />
-                <Button
-                  label="ใช้วันเวลานี้"
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    onChange(formatDateTime(draft));
-                    setOpen(false);
-                  }}
-                />
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
+        <BottomSheet visible={open} onClose={() => setOpen(false)} tapOutside animation="fade" style={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
+          <T style={{ fontSize: 18, fontWeight: '600' }}>วันที่และเวลา</T>
+          <DateTimePicker value={draft} mode="datetime" display="inline" locale="th-TH" onChange={(_e, d) => d && setDraft(d)} accentColor={C.strong} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button kind="secondary" label="ยกเลิก" style={{ width: 110 }} onPress={() => setOpen(false)} />
+            <Button
+              label="ใช้วันเวลานี้"
+              style={{ flex: 1 }}
+              onPress={() => {
+                onChange(formatDateTime(draft));
+                setOpen(false);
+              }}
+            />
+          </View>
+        </BottomSheet>
       )}
     </>
   );

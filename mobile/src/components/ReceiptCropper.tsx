@@ -151,9 +151,9 @@ export function ReceiptCropper({ photo: initial, onDone, onCancel }: { photo: Pi
 
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <View style={{ backgroundColor: CAM.panel, borderRadius: R.md, padding: 10, gap: 2 }}>
-          <T style={{ color: C.surface, fontSize: 12 }}>• เอาแค่ใบเสร็จ ตัดโต๊ะ ของรอบ ๆ และมือออก</T>
-          <T style={{ color: C.surface, fontSize: 12 }}>• รูปตะแคงอยู่ กดหมุนให้ตัวหนังสือตั้งตรงก่อน</T>
-          <T style={{ color: C.surface, fontSize: 12 }}>• รูปถ่ายจากจอคอมหรือรูปเบลอ หนูอาจอ่านพลาดเยอะ</T>
+          <T style={{ color: C.surface, fontSize: 12 }}>เอาแค่ใบเสร็จ ตัดโต๊ะ ของรอบ ๆ และมือออก</T>
+          <T style={{ color: C.surface, fontSize: 12 }}>รูปตะแคงอยู่ กดหมุนให้ตัวหนังสือตั้งตรงก่อน</T>
+          <T style={{ color: C.surface, fontSize: 12 }}>รูปถ่ายจากจอคอมหรือรูปเบลอ หนูอาจอ่านพลาดเยอะ</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button kind="secondary" style={{ width: 120 }} label="เลือกใหม่" onPress={onCancel} disabled={busy} />

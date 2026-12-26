@@ -37,6 +37,21 @@ export async function saveBill(bill: Bill): Promise<Bill> {
   return saved;
 }
 
+/**
+ * Change a stored bill while nobody else can: several friends open the same link at once, and phones send whole bills.
+ * fn gets the bill as it is now and returns what to save, or null to leave it.
+ */
+export async function changeBill(id: string, fn: (now: Bill) => Bill | null): Promise<Bill | null> {
+  return tx(async (c) => {
+    const { rows } = await c.query<{ data: Bill }>('SELECT data FROM kt_bills WHERE id = $1 FOR UPDATE', [id]);
+    const next = rows[0] && fn(rows[0].data);
+    if (!next) return null;
+    const saved = { ...next, updatedAt: new Date().toISOString() };
+    await c.query('UPDATE kt_bills SET owner_id = $2, data = $3, updated_at = $4 WHERE id = $1', [id, saved.ownerId ?? null, saved, saved.updatedAt]);
+    return saved;
+  });
+}
+
 export async function deleteBill(id: string): Promise<boolean> {
   return tx(async (c) => {
     const { rowCount } = await c.query('DELETE FROM kt_bills WHERE id = $1', [id]);

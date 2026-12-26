@@ -3,19 +3,19 @@
  * เก็บครบแล้วประทับตรา "จ่ายครบ" แตะชื่อเพื่อไปใบรับเงินของคนนั้น ส่งทั้งใบเป็นรูปเข้าไลน์ได้
  * ยอดรายคนรวมกันได้รวมทั้งสิ้นพอดี ทิปนังหนูแยกไว้ท้ายใบ ไม่ปนกับค่าอาหาร
  */
-import { useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Alert } from '../../../src/alert';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Sharing from 'expo-sharing';
-import { captureRef } from 'react-native-view-shot';
+import { canShareImage, shareImage } from '../../../src/shareImage';
 import { ChevronRight, Share2 } from 'lucide-react-native';
-import { computeSplit, currencyInfo, isForeign, payerOf, receiptNo, roundUpForTip, toThb } from '@bill/shared';
+import { currencyInfo, isForeign, payerOf, receiptNo, toThb } from '@bill/shared';
+import { splitOf } from '../../../src/bill/useOpenBill';
 import { useBill, useStore } from '../../../src/store';
 import { MissingBill } from '../../../src/components/MissingBill';
 import { progressOf } from '../../../src/collect';
 import { tierFor, useWealth } from '../../../src/companion';
-import { Avatar, Button, Header, T } from '../../../src/components/ui';
+import { Avatar, BottomBar, Button, Header, Screen, T, WaitNote } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { BillFinish } from '../../../src/components/BillFinish';
 import { Dashed, ReceiptLine, Stamp, TornEdge } from '../../../src/components/Receipt';
@@ -40,8 +40,8 @@ export default function DoneScreen() {
   const [busy, setBusy] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- native view handle for view-shot
   const shot = useRef<any>(null);
-  const split = useMemo(() => (bill ? computeSplit(bill) : null), [bill]);
-  if (!store.ready) return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} />;
+  const split = (bill ? splitOf(bill) : null);
+  if (!store.ready) return <Screen />;
   if (!bill || !split) return <MissingBill id={id} />;
 
   const progress = progressOf(bill, perms, store.myName);
@@ -53,17 +53,15 @@ export default function DoneScreen() {
   /** lines of the bill in the receipt's own currency; people pay in baht */
   const billMoney = (n: number) => (cur ? `${cur.symbol}${fmt(n)}` : fmt(n));
   const thb = (n: number) => toThb(n, bill.currency);
-  const tip = roundUpForTip({ ...split, people: split.people.map((p) => ({ ...p, total: thb(p.total) })) }, bill.tipBy ?? {});
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
   const lastPaid = Object.values(bill.paidAt ?? {}).sort().at(-1);
   const no = receiptNo(bill, '').replace(/-\d+$/, '');
 
   const share = async () => {
-    if (!(await Sharing.isAvailableAsync())) return Alert.alert('แชร์รูปไม่ได้', 'เครื่องนี้ส่งรูปจากแอปไม่ได้');
+    if (!(await canShareImage())) return Alert.alert('แชร์รูปไม่ได้', 'เครื่องนี้ส่งรูปจากแอปไม่ได้');
     setBusy(true);
     try {
-      const uri = await captureRef(shot, { format: 'png', quality: 1 });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'ส่งใบสรุปบิลเข้าไลน์' });
+      await shareImage(shot, 'ส่งใบสรุปบิลเข้าไลน์');
     } catch {
       // closed the share sheet
     } finally {
@@ -72,7 +70,7 @@ export default function DoneScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <Header title={done ? 'เก็บครบแล้ว' : 'ใบสรุปบิล'} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 54, paddingBottom: 140, gap: 12 }}>
         <View>
@@ -145,9 +143,13 @@ export default function DoneScreen() {
         <T style={{ textAlign: 'center', fontSize: 13, color: C.muted, fontWeight: '300' }}>แตะชื่อเพื่อดูใบรับเงินของแต่ละคน</T>
       </ScrollView>
       <BillFinish billId={bill.id} />
-      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24 }}>
-        <Button label={busy ? 'กำลังทำรูป…' : 'ส่งใบสรุปเข้าไลน์'} icon={<Share2 size={20} color={C.onStrong} />} disabled={busy} onPress={share} />
-      </View>
-    </SafeAreaView>
+      <BottomBar>
+        {perms && !perms.bill.send ? (
+          <WaitNote text={perms.denied.sendAmounts} />
+        ) : (
+          <Button style={{ flex: 1 }} label={busy ? 'กำลังทำรูป…' : 'ส่งใบสรุปเข้าไลน์'} icon={<Share2 size={20} color={C.onStrong} />} disabled={busy} onPress={share} />
+        )}
+      </BottomBar>
+    </Screen>
   );
 }

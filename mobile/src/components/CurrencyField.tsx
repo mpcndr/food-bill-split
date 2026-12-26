@@ -3,13 +3,13 @@
  * ราคาในบิลเก็บเป็นเงินตามใบเสร็จ แปลงเป็นบาทตอนสรุปยอด ส่งไลน์ และทำ QR พร้อมเพย์
  */
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Check, ChevronDown } from 'lucide-react-native';
 import { CURRENCIES, currencyInfo, parseNumber, type BillCurrency } from '@bill/shared';
 import { fetchRate } from '../api';
-import { C, R } from '../theme';
-import { T } from './ui';
-import { FONT, INPUT_FONT } from '../fonts';
+import { C } from '../theme';
+import { BottomSheet, T } from './ui';
+import { INPUT_FONT } from '../fonts';
 
 export function CurrencyField({ value, onChange, disabled }: { value: BillCurrency | null | undefined; onChange: (c: BillCurrency | null) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -77,30 +77,26 @@ export function CurrencyField({ value, onChange, disabled }: { value: BillCurren
       ) : null}
       {error ? <T style={{ fontSize: 12, color: C.danger }}>{error}</T> : null}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
-          <Pressable style={{ backgroundColor: C.surface, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, padding: 16, maxHeight: '75%' }}>
-            <T style={{ fontSize: 18, fontWeight: '600', marginBottom: 4 }}>ใบเสร็จนี้เป็นเงินอะไร</T>
-            <T style={{ fontSize: 13, color: C.muted, marginBottom: 8 }}>ราคาในบิลใช้ตามใบเสร็จ ตอนสรุปยอดหนูแปลงเป็นบาทให้</T>
-            <ScrollView>
-              {CURRENCIES.map((c) => (
-                <Pressable
-                  key={c.code}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: c.code === code }}
-                  onPress={() => pick(c.code)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, borderColor: C.line }}
-                >
-                  <T style={{ width: 44, fontSize: 15, color: C.muted }}>{c.symbol}</T>
-                  <T style={{ flex: 1, fontSize: 15 }}>{c.name}</T>
-                  <T style={{ fontSize: 12, color: C.muted }}>{c.code}</T>
-                  {c.code === code ? <Check size={18} color={C.strong} /> : null}
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} tapOutside animation="fade" style={{ paddingHorizontal: 16, paddingTop: 16, maxHeight: '75%' }}>
+        <T style={{ fontSize: 18, fontWeight: '600', marginBottom: 4 }}>ใบเสร็จนี้เป็นเงินอะไร</T>
+        <T style={{ fontSize: 13, color: C.muted, marginBottom: 8 }}>ราคาในบิลใช้ตามใบเสร็จ ตอนสรุปยอดหนูแปลงเป็นบาทให้</T>
+        <ScrollView>
+          {CURRENCIES.map((c) => (
+            <Pressable
+              key={c.code}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: c.code === code }}
+              onPress={() => pick(c.code)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderBottomWidth: 1, borderColor: C.line }}
+            >
+              <T style={{ width: 44, fontSize: 15, color: C.muted }}>{c.symbol}</T>
+              <T style={{ flex: 1, fontSize: 15 }}>{c.name}</T>
+              <T style={{ fontSize: 12, color: C.muted }}>{c.code}</T>
+              {c.code === code ? <Check size={18} color={C.strong} /> : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </BottomSheet>
     </View>
   );
 }

@@ -7,10 +7,9 @@
  * อยู่นอก StoreProvider ถ้าเรียกแล้วหน้าบอกปัญหาจะพังซ้ำ
  */
 import { Image, ScrollView, View, type ImageSourcePropType } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { C } from '../theme';
 import { Dashed, TornEdge } from './Receipt';
-import { Button, T } from './ui';
+import { Button, Screen, T } from './ui';
 
 export type ErrorKind = 'notFound' | 'billNotFound' | 'noAccess' | 'offline' | 'server' | 'crash' | 'badRequest';
 
@@ -67,7 +66,7 @@ export interface ErrorAction {
 export function ErrorScreen({ kind, message, primary, secondary, mascot = true }: { kind: ErrorKind; message?: string; primary: ErrorAction; secondary?: ErrorAction; mascot?: boolean }) {
   const e = COPY[kind];
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>
         {mascot ? (
           <View style={{ alignItems: 'center', marginBottom: -14, zIndex: 1 }}>
@@ -91,6 +90,6 @@ export function ErrorScreen({ kind, message, primary, secondary, mascot = true }
         <Button label={primary.label} onPress={primary.onPress} />
         {secondary ? <Button kind="secondary" label={secondary.label} onPress={secondary.onPress} /> : null}
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }

@@ -36,6 +36,8 @@ function loadSecret(): Buffer {
 }
 
 const SECRET = loadSecret();
+/** Our signature under a text. Start the text with what it is for, so one can never stand in for another. */
+export const signText = (text: string) => createHmac('sha256', SECRET).update(text).digest('base64url');
 const sign = (userId: string) => createHmac('sha256', SECRET).update(userId).digest('base64url');
 
 export function issueSession(): { userId: string; token: string } {
@@ -55,6 +57,19 @@ export function verifyToken(token: string | undefined): string | null {
   const given = Buffer.from(token.slice(dot + 1));
   const expected = Buffer.from(sign(userId));
   return given.length === expected.length && timingSafeEqual(given, expected) ? userId : null;
+}
+
+/**
+ * The web version keeps its token in localStorage, which Safari empties after 7 days without a visit. This cookie, readable
+ * only by the server, gives the same person back. The phone app doesn't use it (it has its own storage and sign-out).
+ */
+const COOKIE = 'khotan_session';
+export function webSession(req: Request, res: Response): { userId: string; token: string } {
+  const old = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.get('cookie') ?? '')?.[1];
+  const userId = verifyToken(old && decodeURIComponent(old));
+  const session = userId ? sessionFor(userId) : issueSession();
+  res.cookie(COOKIE, session.token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api/session', maxAge: 365 * 86_400_000 });
+  return session;
 }
 
 declare module 'express-serve-static-core' {
