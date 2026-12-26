@@ -2,7 +2,7 @@
  * Postgres: every piece of app data lives here (bills, names, invite codes, accounts, OCR memory, Vision usage, feedback).
  * Set DATABASE_URL in server/.env, e.g. the Docker database from make db-up, or a Neon connection string.
  *
- * Only receipt photos (data/scans) and the session secret stay as files.
+ * Only photos kept to train OCR (data/scans, off in the cloud) and the session secret stay as files.
  * Tables: server/db/migrations (dbmate, make migrate). Every table starts with kt_.
  * The first start also brings in the old JSON files once (importJson.ts).
  */

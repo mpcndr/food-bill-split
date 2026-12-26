@@ -121,7 +121,7 @@ test('unassigned items are reported, not hidden', () => {
   const bill = emptyBill();
   bill.items.push(newItem(bill.receipts[0].id, { name: 'X', lineTotal: 50 }));
   const s = computeSplit(bill);
-  assert.ok(s.issues.some((i) => i.message.includes('ยังไม่ได้ระบุว่าใครกิน')));
+  assert.ok(s.issues.some((i) => i.message.includes('ยังไม่ได้เลือกว่าใครหาร')));
   assert.equal(s.grandTotal, 0);
 });
 

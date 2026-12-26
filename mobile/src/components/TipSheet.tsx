@@ -5,7 +5,7 @@
  *   ดาว 1-3 = มีช่องให้บอกว่าหนูพลาดตรงไหน (ไม่บังคับ)
  *   ทิป 10 / 20 / 50 / อื่น ๆ: นังหนูเปลี่ยนท่าและพูดกวน ๆ สุ่มตามยอด
  *   "ไว้คราวหน้า" 3 ครั้ง: ตาวิบวับอ้อน > ร้องไห้โฮขอ 5 บาท > ยอมแพ้ แล้วแผ่นปิดเอง ไม่มีปุ่มให้กดอีก
- *   ทิปจากคนเปิดแผ่น ไม่รวมกับค่าอาหาร โอนพร้อมเพย์ของนังหนู แล้วกด "โอนแล้ว"
+ *   ทิปจากคนเปิดแผ่น ไม่รวมกับยอดบิล โอนพร้อมเพย์ของนังหนู แล้วกด "โอนแล้ว"
  * ดาวกับความเห็นส่งไปเก็บที่เซิร์ฟเวอร์ (feedbackApi) ไม่ผูกกับรีวิวในสโตร์
  */
 import { useEffect, useRef, useState } from 'react';
@@ -171,7 +171,7 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
               <View style={{ alignSelf: 'stretch', borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, marginTop: 16, marginBottom: 14 }} />
 
               <T style={{ alignSelf: 'stretch', fontSize: 16, fontWeight: '500' }}>ให้ทิปนังหนูไหมคะ</T>
-              <T style={{ alignSelf: 'stretch', fontSize: 12, fontWeight: '300', color: C.muted }}>ไม่รวมกับค่าอาหาร ให้หรือไม่ให้ก็ได้</T>
+              <T style={{ alignSelf: 'stretch', fontSize: 12, fontWeight: '300', color: C.muted }}>ไม่รวมกับยอดบิล ให้หรือไม่ให้ก็ได้</T>
               <View accessibilityRole="radiogroup" accessibilityLabel="ยอดทิป" style={{ alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 {CHIPS.map((v) => {
                   const on = v === tip;

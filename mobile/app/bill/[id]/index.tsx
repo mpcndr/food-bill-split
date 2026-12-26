@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState, Fragment } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Archive, Camera, ChevronRight, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users, UtensilsCrossed } from 'lucide-react-native';
-import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
+import { Archive, Camera, ChevronRight, List, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { chargeNote, computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { BillFinish } from '../../../src/components/BillFinish';
 import { MissingBill } from '../../../src/components/MissingBill';
@@ -13,8 +13,8 @@ import { Companion, type Mood } from '../../../src/components/Companion';
 import { tierFor, useCheeky, useWealth } from '../../../src/companion';
 import { progressOf } from '../../../src/collect';
 import { BillSteps } from '../../../src/components/BillSteps';
-import { Dashed, ReceiptCard } from '../../../src/components/Receipt';
-import { C, fmt, ON_DARK, R, shadow, TINTS, TAG } from '../../../src/theme';
+import { Dashed, ReceiptCard, Stamp } from '../../../src/components/Receipt';
+import { C, fmt, ON_DARK, R, shadow, TINTS } from '../../../src/theme';
 
 /** รายการที่โชว์ก่อนกด "ดูทั้งหมด" */
 const PREVIEW = 3;
@@ -52,7 +52,7 @@ export default function BillScreen() {
   if (!bill || !split) return <MissingBill id={id} />;
 
   const invite = () => (store.myName ? go('invite') : router.push({ pathname: '/profile', params: { then: `/bill/${bill.id}/invite` } }));
-  const go = (screen: 'people' | 'item' | 'share' | 'summary' | 'done' | 'scan' | 'invite' | 'details', extra: Record<string, string> = {}) =>
+  const go = (screen: 'people' | 'item' | 'share' | 'summary' | 'done' | 'scan' | 'invite' | 'details' | 'charges', extra: Record<string, string> = {}) =>
     router.push({ pathname: `/bill/[id]/${screen}`, params: { id: bill.id, ...extra } });
 
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
@@ -76,11 +76,11 @@ export default function BillScreen() {
   else if (unassigned.length && bill.splitMode === 'by-item') {
     mood = inspect ? 'inspect' : 'worry';
     say = inspect
-      ? `${unassigned[0].name || 'จานนี้'} ใครแอบกินแล้วไม่บอก ฮึ\nแตะเพื่อเลือกคนกินได้เลย`
-      : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีใครกินนะ แตะเพื่อเลือกได้เลย`;
+      ? `${unassigned[0].name || 'รายการนี้'} ใครแอบหนีไม่ยอมหาร ฮึ\nแตะเพื่อเลือกคนหารได้เลย`
+      : `${unassigned[0].name || 'รายการหนึ่ง'} ยังไม่มีคนหารนะ แตะเพื่อเลือกได้เลย`;
   } else if (progress.stage === 'done') {
     mood = 'cheer';
-    say = closed ? 'บิลนี้จบสวย~' : canClose ? 'เก็บครบทุกคนแล้ว เย้~\nเงินเข้าครบก็กดปิดบิลได้เลย' : 'ทุกคนโอนครบแล้ว รอคนออกเงินปิดบิลน้า';
+    say = closed ? 'บิลนี้จบสวย~' : canClose ? 'เก็บครบทุกคนแล้ว เย้~\nเงินเข้าครบก็กดปิดจ็อบได้เลย' : 'ทุกคนโอนครบแล้ว รอคนออกเงินปิดจ็อบน้า';
   } else if (progress.stage === 'collect') {
     mood = 'collect';
     say = progress.owed.length ? `${progress.owed.map((d) => d.name).join(', ')} ยังไม่โอนน้า
@@ -88,7 +88,7 @@ export default function BillScreen() {
   } else if (matched) {
     mood = 'cheer';
     say = 'ตรงเป๊ะ! เหลือส่งยอดเข้าไลน์อีกขั้นเดียว';
-  } else say = bill.splitMode === 'equal' ? 'หารเท่ากันง่ายสุด! แต่คนกินน้อยอาจไม่แฮปปี้นะ~' : 'หารครบแล้ว ดูยอดได้เลย~';
+  } else say = bill.splitMode === 'equal' ? 'หารเท่ากันง่ายสุด! แต่คนใช้น้อยอาจไม่แฮปปี้นะ~' : 'หารครบแล้ว ดูยอดได้เลย~';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
@@ -96,19 +96,13 @@ export default function BillScreen() {
         title={bill.title || 'บิลใหม่'}
         subtitle={bill.date ? bill.date.split(' ')[0] : bill.restaurant || undefined}
         right={closed ? undefined : (
-          <IconButton label="รายละเอียดบิล แก้ชื่อ ร้าน วันที่ วิธีหาร ค่าบริการ" onPress={() => go('details')} bg={C.surface}>
+          <IconButton label="รายละเอียดบิล แก้ชื่อ สถานที่ วันที่ วิธีหาร ค่าบริการ" onPress={() => go('details')} bg={C.surface}>
             <Pencil size={20} color={C.ink} />
           </IconButton>
         )}
       />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 200, gap: 14 }} keyboardShouldPersistTaps="handled">
         <BillSteps progress={progress} />
-        {closed ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: TAG.doneBg, borderRadius: R.md, padding: 12 }}>
-            <Lock size={16} color={TAG.doneInk} />
-            <T style={{ flex: 1, fontSize: 13, color: TAG.doneInk }}>{`ปิดบิลแล้ว ${formatDateTime(new Date(bill.closedAt!))} ดูได้อย่างเดียว`}</T>
-          </View>
-        ) : null}
         {(syncError || (!closed && perms?.role !== 'owner')) && (
           <View style={{ backgroundColor: syncError ? C.accentSoft : C.soft, borderRadius: R.md, padding: 10 }}>
             <T style={{ fontSize: 13, color: syncError ? C.accentInk : C.muted }}>
@@ -128,6 +122,7 @@ export default function BillScreen() {
           style={{ marginTop: store.companion === 'hidden' ? 0 : 30 }}
           perch={<Companion perch mood={mood} say={say} level={tierFor(wealth).name} />}
         >
+          {closed ? <Stamp label="ปิดจ็อบ" date={formatDateTime(new Date(bill.closedAt!)).split(' ')[0]} color={C.okOnInk} bg={C.ink} size={86} style={{ position: 'absolute', right: 14, top: 24, zIndex: 1 }} /> : null}
           <T style={{ color: ON_DARK.muted, fontSize: 14 }}>รวมทั้งบิล</T>
           {/* the whole bill, even while some dishes have nobody on them yet */}
           <T style={{ color: C.onStrong, fontSize: 34, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{money(split.billTotal)}</T>
@@ -136,9 +131,29 @@ export default function BillScreen() {
           {/* ตรงกับใบเสร็จ: นังหนูบอกเอง ไม่มีป้าย; ไม่ตรงต้องเห็นเสมอ แม้ซ่อนนังหนู */}
           {split.statedTotal !== null && !matched ? <T style={{ color: C.coin, fontSize: 13 }}>ใบเสร็จเขียน {money(split.statedTotal)} ยังไม่ตรง</T> : null}
           <Dashed color={ON_DARK.line} />
+          {/* V8 แบบ C: ค่าบริการ / VAT บรรทัดเดียว แตะเพื่อดูหรือแก้ในแผ่น */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${chargeNote(bill)} แตะเพื่อดูหรือแก้`}
+            disabled={closed}
+            onPress={() => go('charges')}
+            hitSlop={6}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 36 }}
+          >
+            <T style={{ color: ON_DARK.muted, fontSize: 13, flex: 1 }} numberOfLines={2}>
+              {chargeNote(bill)}
+            </T>
+            {closed ? null : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <T style={{ color: C.onStrong, fontSize: 13, fontWeight: '500' }}>{bill.charges.length ? 'ดู / แก้' : 'เพิ่ม'}</T>
+                <ChevronRight size={14} color={C.onStrong} />
+              </View>
+            )}
+          </Pressable>
+          <Dashed color={ON_DARK.line} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
             {/* who is in this bill: faces, +n past five, tap to see or change */}
-            <Pressable accessibilityRole="button" accessibilityLabel={`คนในบิล ${bill.people.map((p) => p.name).join(', ')} แตะเพื่อแก้`} onPress={() => go('people')} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`คนในบิล ${bill.people.map((p) => p.name).join(', ')} ${closed ? '' : 'แตะเพื่อแก้'}`} disabled={closed} onPress={() => go('people')} hitSlop={8}>
               {bill.people.length ? (
                 <AvatarStack names={bill.people.map((p) => p.name)} size={26} max={5} ring={C.ink} />
               ) : (
@@ -194,12 +209,12 @@ export default function BillScreen() {
 
         <View style={{ gap: 8 }}>
           <SectionTitle
-            icon={<UtensilsCrossed size={16} color={C.accentInk} />}
+            icon={<List size={16} color={C.accentInk} />}
             title={`รายการ ${bill.items.length}`}
             right={
               // V5Bill: แค่ "ดูทั้งหมด" ถ้ายังมีจานที่ไม่มีใครกิน บอกจำนวนแทน (และโชว์ทุกรายการ)
               bill.splitMode === 'by-item' && unassigned.length ? (
-                <T style={{ color: C.accentInk, fontSize: 12 }}>ยังไม่มีคนกิน {unassigned.length}</T>
+                <T style={{ color: C.accentInk, fontSize: 12 }}>ยังไม่มีคนหาร {unassigned.length}</T>
               ) : bill.items.length > PREVIEW ? (
                 <Pressable accessibilityRole="button" onPress={() => setShowAll((v) => !v)} hitSlop={10} style={{ minHeight: 32, justifyContent: 'center' }}>
                   <T style={{ color: C.accentInk, fontSize: 13 }}>{showAll ? 'ย่อ' : 'ดูทั้งหมด'}</T>
@@ -233,7 +248,7 @@ export default function BillScreen() {
                     ? 'ทุกคนหารเท่ากัน'
                     : who.length
                       ? who.join(', ')
-                      : 'ยังไม่มีใครกิน แตะเพื่อเลือก';
+                      : 'ยังไม่มีคนหาร แตะเพื่อเลือก';
               const removeItem = () =>
                 Alert.alert('ลบรายการนี้?', it.name || it.nameTh || 'ไม่มีชื่อ', [
                   { text: 'ยกเลิก', style: 'cancel' },
@@ -282,7 +297,7 @@ export default function BillScreen() {
         {progress.stage === 'done' ? (
           <>
             <Button kind={canClose ? 'secondary' : 'primary'} style={{ flex: 1 }} label="ดูใบสรุปบิล" icon={<ReceiptText size={20} color={C.onStrong} />} onPress={() => go('done')} />
-            {canClose ? <Button style={{ flex: 1 }} label="ปิดบิล" icon={<Lock size={18} color={C.onStrong} />} onPress={() => setAskClose(true)} /> : null}
+            {canClose ? <Button style={{ flex: 1 }} label="ปิดจ็อบ" icon={<Lock size={18} color={C.onStrong} />} onPress={() => setAskClose(true)} /> : null}
           </>
         ) : (
           <Button style={{ flex: 1 }} label={ready ? 'ดูว่าใครจ่ายเท่าไหร่' : 'ใส่คนกับรายการก่อน'} disabled={!ready} onPress={() => go('summary')} />

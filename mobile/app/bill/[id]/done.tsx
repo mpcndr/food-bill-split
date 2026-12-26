@@ -18,7 +18,7 @@ import { tierFor, useWealth } from '../../../src/companion';
 import { Avatar, Button, Header, T } from '../../../src/components/ui';
 import { Companion } from '../../../src/components/Companion';
 import { BillFinish } from '../../../src/components/BillFinish';
-import { Dashed, ReceiptLine, TornEdge } from '../../../src/components/Receipt';
+import { Dashed, ReceiptLine, Stamp, TornEdge } from '../../../src/components/Receipt';
 import { MONO } from '../../../src/fonts';
 import { C, fmt } from '../../../src/theme';
 
@@ -84,7 +84,7 @@ export default function DoneScreen() {
               <T style={{ textAlign: 'center', fontSize: 12, color: C.muted, fontWeight: '300' }}>ไม่ใช่ใบกำกับภาษี</T>
               <Dashed />
               <ReceiptLine left={`บิล: ${bill.title || 'ไม่มีชื่อ'}`} />
-              {bill.restaurant || bill.date ? <ReceiptLine left={`ร้าน: ${[bill.restaurant, bill.date.split(' ')[0]].filter(Boolean).join(', ')}`} /> : null}
+              {bill.restaurant || bill.date ? <ReceiptLine left={`${bill.restaurant ? 'ที่' : 'วันที่'}: ${[bill.restaurant, bill.date.split(' ')[0]].filter(Boolean).join(', ')}`} /> : null}
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <T style={{ flex: 1, fontSize: 14, fontWeight: '300' }}>เลขที่ {no}</T>
                 {payer ? <T style={{ fontSize: 14, fontWeight: '300' }}>คนออก: {payer.name}</T> : null}
@@ -114,14 +114,14 @@ export default function DoneScreen() {
                 );
               })}
               <Dashed />
-              <ReceiptLine left={`ค่าอาหาร ${bill.items.length} รายการ`} right={billMoney(split.itemsSubtotal)} />
+              <ReceiptLine left={`รวม ${bill.items.length} รายการ`} right={billMoney(split.itemsSubtotal)} />
               {bill.charges.map((c) => {
                 const s = split.charges.find((x) => x.chargeId === c.id);
                 if (!s || Math.abs(s.signedAmount) < 0.005) return null;
                 const label = c.label || (c.kind === 'service' ? 'ค่าบริการ' : c.kind === 'vat' ? 'VAT' : c.kind === 'discount' ? 'ส่วนลด' : 'อื่น ๆ');
                 return <ReceiptLine key={c.id} left={`${label}${c.rate ? ` ${c.rate}%` : ''}`} right={billMoney(s.signedAmount)} />;
               })}
-              {Math.abs(split.adjustment) >= 0.005 ? <ReceiptLine left="ปัดเศษตามใบเสร็จร้าน" right={billMoney(split.adjustment)} /> : null}
+              {Math.abs(split.adjustment) >= 0.005 ? <ReceiptLine left="ปัดเศษตามใบเสร็จ" right={billMoney(split.adjustment)} /> : null}
               <Dashed />
               <ReceiptLine left="รวมทั้งสิ้น" right={billMoney(split.grandTotal)} size={20} strong />
               {cur ? <ReceiptLine left={`คิดเป็นบาท (1 ${cur.code} = ${bill.currency!.rate} ฿)`} right={fmt(split.people.reduce((a, p) => a + thb(p.total), 0))} muted /> : null}
@@ -130,14 +130,7 @@ export default function DoneScreen() {
               <T style={{ textAlign: 'center', fontSize: 12, color: C.muted, fontWeight: '300' }}>นังหนู, ชุด{tierFor(wealth).name}</T>
 
               {done ? (
-                <View
-                  accessibilityLabel={`ประทับตรา จ่ายครบ${lastPaid ? ` ${day(lastPaid)}` : ''}`}
-                  style={{ position: 'absolute', right: 14, top: 26, width: 100, height: 100, borderRadius: 50, borderWidth: 4, borderColor: C.strong, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }], opacity: 0.85, backgroundColor: 'rgba(255,255,255,0.4)' }}
-                >
-                  <View style={{ position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderRadius: 44, borderWidth: 2, borderColor: C.strong }} />
-                  <T style={{ color: C.strong, fontSize: 21, fontWeight: '500', lineHeight: 26 }}>จ่ายครบ</T>
-                  {lastPaid ? <T style={[MONO, { color: C.strong, fontSize: 11 }]}>{day(lastPaid)}</T> : null}
-                </View>
+                <Stamp label="จ่ายครบ" date={lastPaid ? day(lastPaid) : undefined} color={C.ok} bg="rgba(255,255,255,0.4)" style={{ position: 'absolute', right: 14, top: 26, opacity: 0.85 }} />
               ) : null}
             </View>
             <TornEdge color={C.surface} />

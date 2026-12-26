@@ -1,6 +1,16 @@
-node_modules
+# ทุกอย่างที่เป็นความลับหรือข้อมูลจริงต้องไม่เข้า image
+**/.env
+**/.env.*
+!**/.env.example
+**/data
+server/google-*.json
+server/*.json.key
+server/deploy
+**/.ocr-cache
 **/node_modules
 **/dist
-data
-.ocr-cache
+**/*.log
 .git
+.github
+mobile
+docs

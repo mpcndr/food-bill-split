@@ -23,6 +23,7 @@ const accounts = await import('../src/accounts.ts');
 const ocrStore = await import('../src/ocrStore.ts');
 const fb = await import('../src/feedback.ts');
 const { importJson } = await import('../src/importJson.ts');
+const pay = await import('../src/payChannels.ts');
 
 const bill = (id: string, extra: Record<string, unknown> = {}) =>
   ({
@@ -44,7 +45,7 @@ describe('database', { skip: URL ? false : 'ไม่ได้ตั้ง TEST_
   });
   beforeEach(async () => {
     await db().query(
-      'TRUNCATE kt_bills, kt_deleted_bills, kt_user_names, kt_invites, kt_account_links, kt_profiles, kt_app_state, kt_vision_usage, kt_feedback RESTART IDENTITY',
+      'TRUNCATE kt_bills, kt_deleted_bills, kt_user_names, kt_invites, kt_account_links, kt_profiles, kt_app_state, kt_vision_usage, kt_feedback, kt_pay_channels RESTART IDENTITY',
     );
   });
   after(async () => {
@@ -156,5 +157,22 @@ describe('database', { skip: URL ? false : 'ไม่ได้ตั้ง TEST_
     assert.deepEqual(r2.bills.different, ['b1']);
     assert.equal((await store.getBill('b1'))?.title, 'แก้ในแอปแล้ว', 'importing again never overwrites');
     assert.ok(readdirSync(dataDir).includes('imported-to-db.json'));
+  });
+
+  test('pay channels: check, save, read for the bill, move on sign-in', async () => {
+    assert.equal(typeof pay.parsePayChannel({ via: 'promptpay', promptpay: '123' }), 'string');
+    assert.equal(typeof pay.parsePayChannel({ via: 'qr' }), 'string');
+    const pp = pay.parsePayChannel({ via: 'promptpay', promptpay: '098-247-5090' });
+    assert.deepEqual(pp, { via: 'promptpay', promptpay: '0982475090', qrData: null });
+    await pay.setPayChannel('u_a', pp as never);
+    await pay.setPayChannel('u_b', pay.parsePayChannel({ via: 'qr', qrData: '00020101021129370016A000000677010111' }) as never);
+    const got = await pay.payChannelsOf(['u_a', 'u_b', 'u_c']);
+    assert.equal(got.u_a?.promptpay, '0982475090');
+    assert.equal(got.u_b?.via, 'qr');
+    assert.equal(got.u_c, undefined);
+    await pay.mergePayChannel('u_a', 'u_acc');
+    assert.equal((await pay.payChannelsOf(['u_acc'])).u_acc?.promptpay, '0982475090');
+    await pay.setPayChannel('u_acc', null);
+    assert.deepEqual(await pay.payChannelsOf(['u_acc', 'u_a']), {});
   });
 });

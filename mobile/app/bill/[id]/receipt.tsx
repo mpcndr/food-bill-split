@@ -83,18 +83,18 @@ export default function ReceiptScreen() {
           <T style={{ textAlign: 'center', fontSize: 12, color: C.muted }}>ไม่ใช่ใบกำกับภาษี</T>
           <Dash />
           <Line left={`บิล: ${bill.title || 'ไม่มีชื่อ'}`} />
-          {bill.restaurant || bill.date ? <Line left={`ร้าน: ${[bill.restaurant, bill.date].filter(Boolean).join(', ')}`} /> : null}
+          {bill.restaurant || bill.date ? <Line left={`${bill.restaurant ? 'ที่' : 'วันที่'}: ${[bill.restaurant, bill.date].filter(Boolean).join(', ')}`} /> : null}
           <Line left={`เลขที่ ${r.no}`} right={payer ? `คนออก: ${payer.name}` : undefined} />
           <Dash />
           {r.items.map((l, i) => (
             <Line key={`${i}-${l.label}`} left={`${l.qty ? `${l.qty}x`.padEnd(5) : ''}${l.label}`} right={fmt(l.amount)} />
           ))}
           <Dash />
-          <Line left={`รวมค่าอาหาร ${r.items.length} รายการ`} right={fmt(r.food)} />
+          <Line left={`รวม ${r.items.length} รายการ`} right={fmt(r.food)} />
           {r.charges.map((l, i) => (
             <Line key={`c${i}-${l.label}`} left={l.label} right={fmt(l.amount)} />
           ))}
-          {Math.abs(r.adjustment) >= 0.005 ? <Line left="ปัดเศษตามใบเสร็จร้าน" right={fmt(r.adjustment)} /> : null}
+          {Math.abs(r.adjustment) >= 0.005 ? <Line left="ปัดเศษตามใบเสร็จ" right={fmt(r.adjustment)} /> : null}
           <Line left="ส่วนของคุณ" right={fmt(r.share)} bold />
           {r.tip > 0 ? <Line left="ปัดเศษเพิ่ม" right={fmt(r.tip)} /> : null}
           <Dash />

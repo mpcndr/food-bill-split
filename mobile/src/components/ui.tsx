@@ -1,12 +1,12 @@
 import { cloneElement, isValidElement, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { Check, ChevronLeft, Minus, Plus } from 'lucide-react-native';
+import { Check, ChevronLeft, Minus, Plus, Trash2 } from 'lucide-react-native';
 import { parseNumber } from '@bill/shared';
 import { C, R, shadow, tintFor } from '../theme';
 import { FONT, withFont, INPUT_FONT } from '../fonts';
 
-export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number }) {
+export function T({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<any>; numberOfLines?: number; ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip'; accessibilityLabel?: string }) {
   return (
     <Text style={withFont([styles.text, style])} {...rest}>
       {children}
@@ -87,6 +87,15 @@ export function IconButton({ label, onPress, children, size = 44, bg = C.surface
       style={({ pressed }) => [styles.iconBtn, { width: size, height: size, backgroundColor: bg, opacity: pressed ? 0.7 : 1 }]}
     >
       {children}
+    </Pressable>
+  );
+}
+
+/** ถังขยะไอคอนอย่างเดียว อยู่ขวาสุดของแถวปุ่มล่าง ข้างปุ่มหลัก */
+export function DeleteButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.btn, { width: 56, paddingHorizontal: 0, backgroundColor: C.dangerSoft, opacity: pressed ? 0.7 : 1 }]}>
+      <Trash2 size={22} color={C.danger} />
     </Pressable>
   );
 }
@@ -189,14 +198,14 @@ export function MoneyField({ label, value, onChange, error }: { label: string; v
   );
 }
 
-export function Stepper({ value, onChange, step = 1, min = 0, label, tone = C.line }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string; tone?: string }) {
+export function Stepper({ value, onChange, step = 1, min = 0, label, tone = C.line, canAdd = true, canRemove = true }: { value: number; onChange: (v: number) => void; canAdd?: boolean; canRemove?: boolean; step?: number; min?: number; label: string; tone?: string }) {
   return (
     <View style={[styles.stepper, { backgroundColor: tone }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`ลด ${label}`} onPress={() => onChange(Math.max(min, +(value - step).toFixed(2)))} style={styles.stepBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`ลด ${label}`} disabled={!canRemove} accessibilityState={{ disabled: !canRemove }} onPress={() => onChange(Math.max(min, +(value - step).toFixed(2)))} style={[styles.stepBtn, { opacity: canRemove ? 1 : 0.25 }]}>
         <Minus size={20} color={C.ink} />
       </Pressable>
       <T style={{ minWidth: 34, textAlign: 'center', fontSize: 18, fontWeight: '600' }}>{value}</T>
-      <Pressable accessibilityRole="button" accessibilityLabel={`เพิ่ม ${label}`} onPress={() => onChange(+(value + step).toFixed(2))} style={styles.stepBtn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`เพิ่ม ${label}`} disabled={!canAdd} accessibilityState={{ disabled: !canAdd }} onPress={() => onChange(+(value + step).toFixed(2))} style={[styles.stepBtn, { opacity: canAdd ? 1 : 0.25 }]}>
         <Plus size={20} color={C.ink} />
       </Pressable>
     </View>

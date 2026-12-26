@@ -108,7 +108,7 @@ function Caption({ children }: { children: string }) {
  * otherwise the whole group: everybody's amount and one QR without an amount, all in one picture, so it is sent once.
  * One QR only: a bank app reading a saved picture takes only one. No payment channel yet = amounts without a QR.
  */
-export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, payee, rows, single, total, note }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; qrData?: string | null; payee: string | null; rows: PayRow[]; single: boolean; total: number; note?: string }) {
+export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, payee, rows, single, total, note, charges }: { shotRef: Ref<ViewHandle>; title: string; when: string; promptpay: string | null; qrImage?: string | null; qrData?: string | null; payee: string | null; rows: PayRow[]; single: boolean; total: number; note?: string; /** "รวมค่าบริการ 10% + VAT 7% แล้ว" */ charges?: string }) {
   // bank QR read from the picture: drawn again so it is sharp; a Thai QR can carry each person's amount
   const thai = !!qrData && isThaiQr(qrData);
   const bankFor = (amount: number | null) => (qrData ? (thai ? setQrAmount(qrData, amount) : qrData) : null);
@@ -163,6 +163,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
                 ))}
               </View>
               {!qrData && !qrImage && !promptpay && payee ? <Caption>{`โอนให้ ${payee}`}</Caption> : null}
+              {charges ? <Caption>{charges}</Caption> : null}
               {note ? <Caption>{note}</Caption> : null}
             </View>
           )}

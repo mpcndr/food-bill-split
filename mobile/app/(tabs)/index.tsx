@@ -8,19 +8,19 @@
  * เริ่มบิลใหม่จากปุ่มกลางของแถบเมนู ตั้งค่าและเวอร์ชันอยู่แท็บฉัน
  */
 import { useEffect, useRef, useState, Fragment } from 'react';
-import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Share, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, UtensilsCrossed, Wallet } from 'lucide-react-native';
+import { Bell, Camera, Check, ChevronRight, Receipt, UserPlus, Wallet } from 'lucide-react-native';
 import { computeSplit, currencyInfo, isForeign, type BillStage } from '@bill/shared';
 import { sortedBills, usePayChannel, useStore } from '../../src/store';
 import { Button, IconTile, SectionTitle, T, Avatar } from '../../src/components/ui';
 import { NagCard } from '../../src/components/NagCard';
 import { BillFinish } from '../../src/components/BillFinish';
 import { MONO } from '../../src/fonts';
-import { Companion, type Mood } from '../../src/components/Companion';
+import { Companion, mascotSource, type Mood } from '../../src/components/Companion';
 import { Dashed, ProgressRing, ReceiptCard } from '../../src/components/Receipt';
 import { splitInThb, tierFor, useWealth } from '../../src/companion';
 import { nagText, progressOf, useOwed, type OwedRow } from '../../src/collect';
@@ -29,7 +29,7 @@ import { C, fmt, ON_DARK, R, shadow, TAG, TINTS } from '../../src/theme';
 /** สามขั้นบนกระดาษ "บิลแรกของคุณ" ของผู้ใช้ใหม่ */
 const FIRST_STEPS = [
   { title: 'ถ่ายใบเสร็จ', sub: 'หนูอ่านรายการกับราคาให้ บิลยาวถ่ายต่อเป็นช่วงได้' },
-  { title: 'แตะว่าใครกินอะไร', sub: 'ค่าบริการ VAT ส่วนลด หารตามสัดส่วนให้เอง' },
+  { title: 'แตะว่าใครหารอะไร', sub: 'ค่าบริการ VAT ส่วนลด หารตามสัดส่วนให้เอง' },
   { title: 'ส่งยอดเข้าไลน์', sub: 'ใครยังไม่โอน หนูช่วยทวงแบบไม่ประจาน' },
 ];
 
@@ -143,8 +143,8 @@ export default function Home() {
       : !bills.length
         ? 'ยังไม่มีบิลเลย~ ถ่ายใบเสร็จแรกให้หนูดูหน่อย'
         : allCollected
-          ? 'ไม่มีใครค้างเลย เก่งมาก~ วันนี้ไปกินอะไรดี'
-          : 'วันนี้กินอะไรมา~ กดปุ่มกล้องตรงกลางได้เลย');
+          ? 'ไม่มีใครค้างเลย เก่งมาก~ วันนี้ไปไหนกันดี'
+          : 'วันนี้มีอะไรให้หารไหม~ กดปุ่มกล้องตรงกลางได้เลย');
 
   // ค้างเกิน 3 วัน: นังหนูอาสาทวงคนที่ค้างนานสุดให้ วันละครั้ง
   const oldest = owed.rows[0];
@@ -166,7 +166,7 @@ export default function Home() {
   const mascot = <Companion perch actions={nagActions} level={level} mood={react ? react.mood : store.flash ? store.flashMood : owed.rows.length ? 'collect' : allCollected ? 'cheer' : 'idle'} say={react ? react.say : askNag ? `${askNag.name} ค้างมา ${askNag.days} วันแล้ว\nให้หนูทวงให้ไหม พี่ไม่ต้องพูดเอง` : say} />;
 
   const tagFor = (stage: BillStage, paid: number, debtors: number, closed: boolean) =>
-    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : closed ? 'ปิดบิลแล้ว' : 'รอปิดบิล';
+    stage === 'items' ? 'ยังไม่มีรายการ' : stage === 'split' ? 'หารอยู่' : stage === 'send' ? 'ยังไม่ส่งยอด' : stage === 'collect' ? (debtors ? `รอเก็บ ${paid}/${debtors}` : 'ส่งแล้ว') : closed ? 'ปิดจ็อบ' : 'รอปิดจ็อบ';
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
@@ -175,6 +175,25 @@ export default function Home() {
           <T style={{ color: C.muted, fontSize: 13 }}>{store.myName ? `สวัสดี ${store.myName}` : 'ขอทาน'}</T>
           <T style={{ fontSize: 26, fontWeight: '700' }}>วันนี้หารกับใครดี</T>
         </View>
+
+        {/* V8 แบบ 2: ยังไม่มีช่องทางรับเงิน เตือนจนกว่าจะใส่ "ไว้ก่อน" แล้ววันนี้ไม่เตือนอีก */}
+        {store.tutorialSeen && !pay.kind && store.payCardSnooze !== new Date().toDateString() ? (
+          <View style={[{ backgroundColor: C.surface, borderRadius: R.lg, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1.5, borderColor: C.accentSoft }, shadow]}>
+            {store.companion !== 'hidden' ? <Image source={mascotSource('beg')} resizeMode="contain" accessible={false} style={{ width: 64, height: 60 }} /> : null}
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontSize: 15, fontWeight: '500' }}>ใส่ช่องทางรับเงินก่อนน้า</T>
+              <T style={{ fontSize: 12, color: C.muted }}>ไม่งั้นพี่เป็นคนออกเงินในบิลไม่ได้ เพื่อนไม่รู้จะโอนไปไหน</T>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <Pressable accessibilityRole="button" onPress={() => router.push('/payout')} style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 12, backgroundColor: C.strong, justifyContent: 'center' }}>
+                  <T style={{ color: C.onStrong, fontSize: 14, fontWeight: '500' }}>ใส่เลย</T>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={store.snoozePayCard} style={{ minHeight: 40, paddingHorizontal: 10, justifyContent: 'center' }}>
+                  <T style={{ color: C.muted, fontSize: 13 }}>ไว้ก่อน</T>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         {/* v6: หน้าแรกมี 3 สภาพ ผู้ใช้ใหม่ = กระดาษ "บิลแรกของคุณ", มีคนค้าง = ยอดรอเก็บ, ไม่มีใครค้าง = ยอดเดือนนี้ */}
         {!bills.length ? (
@@ -334,7 +353,7 @@ export default function Home() {
                 style={[{ backgroundColor: C.surface, borderRadius: 20, paddingLeft: 12, paddingRight: 16, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12 }, shadow]}
               >
                 <IconTile size={48} tint={TINTS[i % TINTS.length]}>
-                  <UtensilsCrossed size={22} color={C.ink} />
+                  <Receipt size={22} color={C.ink} />
                 </IconTile>
                 <View style={{ flex: 1, gap: 4, paddingVertical: 10 }}>
                   <T style={{ fontWeight: '600' }} numberOfLines={1}>

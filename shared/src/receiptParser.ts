@@ -802,7 +802,7 @@ export function receiptCheck(r: ParsedReceipt): ReceiptCheck {
 export function totalsWarnings(r: ParsedReceipt): string[] {
   const out: string[] = [];
   const c = receiptCheck(r);
-  if (!r.items.length) out.push('อ่านรายการอาหารไม่พบ กรุณาเพิ่มรายการเอง');
+  if (!r.items.length) out.push('อ่านรายการไม่พบ กรุณาเพิ่มรายการเอง');
   if (r.subtotal.value !== null && Math.abs(c.itemsGross - r.subtotal.value) > 0.01 && Math.abs(c.itemsNet - r.subtotal.value) > 0.01) {
     out.push(
       `ผลรวมรายการที่อ่านได้ (${c.itemsGross.toFixed(2)}) ไม่ตรงกับยอดรวมในใบเสร็จ (${r.subtotal.value.toFixed(2)}) อาจมีรายการที่อ่านผิดหรือตกหล่น`,
@@ -825,7 +825,7 @@ export function totalsWarnings(r: ParsedReceipt): string[] {
  * Warnings to show while the person edits the read receipt: what the reader noticed in the photo
  * (unclear discounts, corrected prices) plus the arithmetic checks redone on the items as they are now.
  */
-const TOTALS_WARNING = /^(อ่านรายการอาหารไม่พบ|ผลรวมรายการที่อ่านได้ \(|ใบเสร็จบอก \d+ ชิ้น|ไม่พบยอดสุทธิ|ยอดสุทธิ [\d.,]+ ไม่ตรงกับ)/;
+const TOTALS_WARNING = /^(อ่านรายการไม่พบ|ผลรวมรายการที่อ่านได้ \(|ใบเสร็จบอก \d+ ชิ้น|ไม่พบยอดสุทธิ|ยอดสุทธิ [\d.,]+ ไม่ตรงกับ)/;
 export function reviewWarnings(r: ParsedReceipt): string[] {
   return [...r.warnings.filter((w) => !TOTALS_WARNING.test(w)), ...totalsWarnings(r)].filter((w, i, a) => a.indexOf(w) === i);
 }

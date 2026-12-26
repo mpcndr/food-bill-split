@@ -68,7 +68,7 @@ export default function ScanScreen() {
         setSeams((x) => [...x, { ...m.seams[0], after: n - 2 }]);
         setTrimmed((t) => t + m.trimmed);
         setSections(n);
-        setParsed({ ...m.receipt, warnings: r.warnings.filter((w) => !w.includes('อ่านรายการอาหารไม่พบ')), items: rows });
+        setParsed({ ...m.receipt, warnings: r.warnings.filter((w) => !w.includes('อ่านรายการไม่พบ')), items: rows });
       } else {
         setSections(1);
         setSeams([]);
@@ -348,7 +348,7 @@ export default function ScanScreen() {
                     ? `รวม ${fmt(itemsSum)} ตรงกับใบเสร็จ`
                     : gap > 0
                       ? `ขาดอีก ${fmt(gap)} น่าจะมีรายการที่หนูอ่านไม่เจอ`
-                      : `เกินใบเสร็จ ${fmt(-gap)} เช็กรายการที่ไม่ใช่อาหาร`}
+                      : `เกินใบเสร็จ ${fmt(-gap)} เช็กบรรทัดที่ไม่ใช่รายการ`}
                 </T>
               </View>
             )}
@@ -376,7 +376,7 @@ export default function ScanScreen() {
             )}
             {!parsed.notReceipt && parsed.unparsed.length > 0 && (
               <Card tone="soft" style={{ gap: 6 }}>
-                <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก แตะ + ถ้าเป็นรายการอาหาร</T>
+                <T style={{ color: C.muted, fontSize: 13 }}>บรรทัดที่หนูอ่านไม่ออก แตะ + ถ้าเป็นรายการในบิล</T>
                 {parsed.unparsed.map((line, i) => (
                   <View key={`${i}-${line}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <T style={{ flex: 1, color: C.ink, fontSize: 13 }} numberOfLines={2}>{line}</T>

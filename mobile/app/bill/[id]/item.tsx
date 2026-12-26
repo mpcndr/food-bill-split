@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Trash2 } from 'lucide-react-native';
-import { newItem, type BillItem } from '@bill/shared';
+import { fitPieces, newItem, type BillItem } from '@bill/shared';
 import { notAllowed, useBill } from '../../../src/store';
-import { Avatar, Button, Field, IconButton, MoneyField, Stepper, T } from '../../../src/components/ui';
-import { CompanionNote, type Mood } from '../../../src/components/Companion';
+import { Avatar, Button, Field, DeleteButton, MoneyField, Stepper, T } from '../../../src/components/ui';
 import { C, R } from '../../../src/theme';
 
 export default function ItemSheet() {
@@ -37,9 +35,10 @@ export default function ItemSheet() {
   const save = (more: boolean) => {
     if (!valid) return setTried(true);
     if (existing ? !perms?.items[existing.id]?.edit : !perms?.create.item) return notAllowed(perms, existing ? 'editItem' : 'addItem');
-    const shares = Object.fromEntries(
+    const picked = Object.fromEntries(
       who.map((pid) => [pid, existing && (existing.shares[pid] ?? 0) > 0 ? existing.shares[pid] : 1]),
     );
+    const shares = !existing || qty !== existing.qty || who.some((pid) => !existing.shares[pid]) ? fitPieces(picked, qty) : picked;
     const patch: Partial<BillItem> = { name: name.trim(), nameTh: nameTh.trim(), qty, lineTotal: price, shares };
     update((b) => {
       if (existing) {
@@ -79,16 +78,6 @@ export default function ItemSheet() {
       },
     ]);
 
-  let mood: Mood = 'idle';
-  let say = 'ใส่ชื่อกับราคาก็พอ ที่เหลือหนูจัดการ';
-  if (showError) {
-    mood = 'worry';
-    say = price === null || price <= 0 ? 'ราคาเท่าไหร่อะ หนูหารไม่ถูก~' : 'ตั้งชื่อรายการก่อนน้า';
-  } else if (saved) {
-    mood = 'cheer';
-    say = `บันทึกแล้ว ${saved} รายการ เก่งมาก!`;
-  } else if (valid) say = who.length ? `${who.length} คนกินนะ เดี๋ยวหนูหารให้` : 'ดูน่าอร่อยจัง~';
-
   return (
     <ScrollView
       style={{ backgroundColor: C.bg }}
@@ -98,16 +87,9 @@ export default function ItemSheet() {
       onContentSizeChange={(_w, h) => fit(h)}
     >
       {detent ? <Stack.Screen options={{ sheetAllowedDetents: [detent, 1] }} /> : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
-        {existing && perms?.items[existing.id]?.delete ? (
-          <IconButton label="ลบรายการ" onPress={remove} bg={C.line}>
-            <Trash2 size={20} color={C.accentInk} />
-          </IconButton>
-        ) : null}
-      </View>
-      <Field label="ชื่อรายการ" value={name} onChangeText={setName} placeholder="เช่น ข้าวผัดกุ้ง" error={showError && !name.trim() && !nameTh.trim() ? 'ใส่ชื่อรายการ' : null} />
-      <Field label="คำแปล (ไม่ใส่ก็ได้)" value={nameTh} onChangeText={setNameTh} placeholder="เช่น แซลมอนย่าง" />
+      <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
+      <Field label="ชื่อรายการ" value={name} onChangeText={setName} placeholder="เช่น ข้าวผัด, ค่าห้อง, ค่าแท็กซี่" error={showError && !name.trim() && !nameTh.trim() ? 'ใส่ชื่อรายการ' : null} />
+      <Field label="คำแปล (ไม่ใส่ก็ได้)" value={nameTh} onChangeText={setNameTh} placeholder="เช่น ค่าจอดรถ" />
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ gap: 4 }}>
           <T style={{ color: C.muted, fontSize: 12 }}>จำนวน</T>
@@ -119,7 +101,7 @@ export default function ItemSheet() {
       </View>
       {bill.people.length > 0 && (
         <View style={{ gap: 6 }}>
-          <T style={{ color: C.muted, fontSize: 12 }}>ใครกิน (ใส่ทีหลังก็ได้)</T>
+          <T style={{ color: C.muted, fontSize: 12 }}>ใครหาร (ใส่ทีหลังก็ได้)</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {bill.people.map((p) => {
               const on = who.includes(p.id);
@@ -140,10 +122,12 @@ export default function ItemSheet() {
           </View>
         </View>
       )}
-      <CompanionNote mood={mood} say={say} />
+      {/* นังหนูอยู่บนหน้าบิลข้างหลังแล้ว ในแผ่นไม่ต้องมีอีกตัว */}
+      {saved ? <T style={{ color: C.ok, fontSize: 13 }}>{`บันทึกแล้ว ${saved} รายการ`}</T> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!existing && <Button kind="secondary" label="+ เพิ่มอีก" style={{ width: 120 }} onPress={() => save(true)} />}
         <Button label="บันทึก" style={{ flex: 1 }} onPress={() => save(false)} />
+        {existing && perms?.items[existing.id]?.delete ? <DeleteButton label="ลบรายการ" onPress={remove} /> : null}
       </View>
     </ScrollView>
   );

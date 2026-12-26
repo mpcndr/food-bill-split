@@ -30,12 +30,15 @@ export interface BillProgress {
   debtors: number;
 }
 
+/** What the bill's creator is called until they set a nickname (then the app renames them). */
+export const ME_NAME = 'ฉัน';
+
 /** The person this user is in the bill: claimed by them, else the one with their nickname. */
 export function personOf(bill: Bill, userId: string | null | undefined, myName?: string | null): string | null {
   const claimed = userId ? bill.people.find((p) => p.userId === userId) : undefined;
   if (claimed) return claimed.id;
-  const name = myName?.trim();
-  const named = name ? bill.people.filter((p) => p.name.trim() === name && !p.userId) : [];
+  const name = myName?.trim() || ME_NAME;
+  const named = bill.people.filter((p) => p.name.trim() === name && !p.userId);
   return named.length === 1 ? named[0].id : null;
 }
 

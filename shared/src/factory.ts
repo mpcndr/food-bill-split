@@ -53,7 +53,7 @@ export function emptyBill(): Bill {
   const r = newReceipt(1);
   return {
     id: newId('b'),
-    title: 'หารค่าอาหาร',
+    title: 'หารบิล',
     restaurant: '',
     date: '',
     people: [newPerson('คนที่ 1'), newPerson('คนที่ 2')],
