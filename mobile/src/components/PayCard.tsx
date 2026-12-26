@@ -20,8 +20,10 @@ export interface PayRow {
 
 const NUM = { fontVariant: ['tabular-nums' as const] };
 const WIDTH = 380;
-/** เกินกี่คนถึงแบ่งรายชื่อในรูปกลุ่มเป็น 2 คอลัมน์ รูปจะได้ไม่ยาว */
-const TWO_COLUMNS_OVER = 6;
+/** คนเยอะ รูปต้องไม่ยาว: เกิน 6 คนใช้แบบกระชับ (หัวบาง 2 คอลัมน์ QR อยู่ข้างข้อความ) เกิน 12 คนรูปกว้างขึ้นและแบ่ง 3 คอลัมน์ */
+const COMPACT_OVER = 6;
+const THREE_COLUMNS_OVER = 12;
+const WIDE = 480;
 const MASCOT = require('../../assets/mascot/main.png');
 const APP_ICON = require('../../assets/icon.png');
 
@@ -65,10 +67,10 @@ function AmountRow({ row }: { row: PayRow }) {
 }
 
 /** แถวชื่อในรูปกลุ่ม: บางกว่าแบบคนเดียว คนเยอะรูปจะได้ไม่ยาวเกิน */
-function GroupRow({ row, half }: { row: PayRow; half: boolean }) {
-  if (half) {
+function GroupRow({ row, columns }: { row: PayRow; columns: 1 | 2 | 3 }) {
+  if (columns > 1) {
     return (
-      <View style={{ width: '49%', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: tintFor(row.name), borderRadius: 10, paddingHorizontal: 10, minHeight: 32 }}>
+      <View style={{ width: columns === 3 ? '32.4%' : '49%', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: tintFor(row.name), borderRadius: 10, paddingHorizontal: columns === 3 ? 8 : 10, minHeight: 32 }}>
         <T style={{ fontSize: 14, fontWeight: '500', flex: 1 }} numberOfLines={1}>
           {row.payer ? `★ ${row.name}` : row.name}
         </T>
@@ -113,6 +115,64 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
   const thai = !!qrData && isThaiQr(qrData);
   const bankFor = (amount: number | null) => (qrData ? (thai ? setQrAmount(qrData, amount) : qrData) : null);
   const personal = single ? rows[0] : null;
+  if (!personal && rows.length > COMPACT_OVER) {
+    const columns = rows.length > THREE_COLUMNS_OVER ? 3 : 2;
+    // แถวสุดท้ายไม่เต็ม 3 ช่อง: เติมช่องว่าง ชื่อจะได้ไม่กระจายไปสุดขอบ
+    const blanks = columns === 3 ? (3 - (rows.length % 3)) % 3 : 0;
+    const hasQr = !!(qrData || qrImage || promptpay);
+    return (
+      <View ref={shotRef} collapsable={false} style={{ width: columns === 3 ? WIDE : WIDTH, backgroundColor: C.accentSoft, padding: 10 }}>
+        <View style={{ backgroundColor: C.surface, borderRadius: R.lg, overflow: 'hidden' }}>
+          <View style={{ backgroundColor: C.strong, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <T style={{ color: C.onStrong, fontSize: 18, fontWeight: '700' }} numberOfLines={1}>
+                {title}
+              </T>
+              <T style={{ color: ON_DARK.muted, fontSize: 12 }}>{[when, `${rows.length} คน`].filter(Boolean).join(' · ')}</T>
+            </View>
+            <T style={[{ color: C.onStrong, fontSize: 20, fontWeight: '600' }, NUM]}>{fmt(total)} ฿</T>
+          </View>
+
+          <View style={{ padding: 12, gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 5 }}>
+              {rows.map((r, i) => (
+                <GroupRow key={`${i}-${r.name}`} row={r} columns={columns} />
+              ))}
+              {Array.from({ length: blanks }, (_, i) => (
+                <View key={`blank${i}`} style={{ width: '32.4%' }} />
+              ))}
+            </View>
+            {charges ? <Caption>{charges}</Caption> : null}
+            {note ? <Caption>{note}</Caption> : null}
+
+            {hasQr ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12 }}>
+                {qrData || promptpay ? (
+                  <QRCode value={(qrData ? (bankFor(null) ?? qrData) : promptPayPayload(promptpay!)) ?? ''} size={150} color={C.ink} backgroundColor={C.surface} />
+                ) : (
+                  // รูปจากแอปธนาคารทั้งใบ มีขอบกับตัวหนังสือของธนาคารติดมาด้วย ย่อมากกว่านี้จะสแกนยาก
+                  <Image source={{ uri: qrImage! }} resizeMode="contain" style={{ width: 200, height: 200 }} />
+                )}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T style={{ fontSize: 12, color: C.muted }}>โอนให้</T>
+                  <T style={{ fontSize: 18, fontWeight: '500' }} numberOfLines={1}>{`★ ${payee ?? 'คนออกเงิน'}`}</T>
+                  {!qrData && !qrImage && promptpay ? <T style={[{ fontSize: 14 }, NUM]}>{`พร้อมเพย์\n${formatPromptPayId(promptpay)}`}</T> : null}
+                  <T style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>สแกนแล้วใส่ยอดของตัวเอง</T>
+                </View>
+              </View>
+            ) : payee ? (
+              <Caption>{`โอนให้ ★ ${payee}`}</Caption>
+            ) : null}
+          </View>
+
+          <View style={{ backgroundColor: C.bg, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <Image source={APP_ICON} style={{ width: 20, height: 20, borderRadius: 6 }} />
+            <T style={{ color: C.muted, fontSize: 12 }}>หารบิลด้วยแอปขอทาน</T>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View ref={shotRef} collapsable={false} style={{ width: WIDTH, backgroundColor: C.accentSoft, padding: 12 }}>
       <View style={{ backgroundColor: C.surface, borderRadius: R.xl, overflow: 'hidden' }}>
@@ -159,7 +219,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
             <View style={{ alignSelf: 'stretch', gap: 6 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6 }}>
                 {rows.map((r, i) => (
-                  <GroupRow key={`${i}-${r.name}`} row={r} half={rows.length > TWO_COLUMNS_OVER} />
+                  <GroupRow key={`${i}-${r.name}`} row={r} columns={1} />
                 ))}
               </View>
               {!qrData && !qrImage && !promptpay && payee ? <Caption>{`โอนให้ ${payee}`}</Caption> : null}
@@ -179,7 +239,7 @@ export function PayCard({ shotRef, title, when, promptpay, qrImage, qrData, paye
                   <QRCode value={promptPayPayload(promptpay!) ?? ''} size={220} color={C.ink} backgroundColor={C.surface} />
                 )}
               </QrPlate>
-              <Caption>{`สแกนแล้วใส่ยอดของตัวเองตามรายชื่อด้านบน${rows.length > TWO_COLUMNS_OVER ? ' (★ คนออกเงิน)' : ''}`}</Caption>
+              <Caption>สแกนแล้วใส่ยอดของตัวเองตามรายชื่อด้านบน</Caption>
             </>
           ) : null}
         </View>
