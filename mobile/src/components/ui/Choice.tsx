@@ -1,6 +1,8 @@
-/** ตัวเลือกทุกแบบ: สองทาง (Segmented), จำนวน (Stepper), เปิดปิด (Switch), ชิปเลือกหนึ่ง (ChoiceChip), เครื่องหมายว่าเลือกแล้ว (CheckDot) */
-import { Pressable, StyleSheet, View } from 'react-native';
+/** ตัวเลือกทุกแบบ: สองทาง (Segmented), จำนวน (Stepper, พิมพ์ได้ NumberStepper), เปิดปิด (Switch), ชิปเลือกหนึ่ง (ChoiceChip), เครื่องหมายว่าเลือกแล้ว (CheckDot) */
+import { useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Check, Minus, Plus } from 'lucide-react-native';
+import { FONT, INPUT_FONT } from '../../fonts';
 import { C, R, shadow } from '../../theme';
 import { T } from './Text';
 
@@ -27,6 +29,44 @@ export function Stepper({ value, onChange, step = 1, min = 0, label, tone = C.li
       </Pressable>
       <T style={{ minWidth: 34, textAlign: 'center', fontSize: 18, fontWeight: '600' }}>{value}</T>
       <Pressable accessibilityRole="button" accessibilityLabel={`เพิ่ม ${label}`} disabled={!canAdd} accessibilityState={{ disabled: !canAdd }} onPress={() => onChange(+(value + step).toFixed(2))} style={[styles.stepBtn, { opacity: canAdd ? 1 : 0.25 }]}>
+        <Plus size={20} color={C.ink} />
+      </Pressable>
+    </View>
+  );
+}
+
+const digits = (t: string) => t.replace(/\D/g, '').slice(0, 3);
+
+/** จำนวนเต็ม: กด − + ทีละ 1 หรือแตะที่ตัวเลขแล้วพิมพ์เลย (แป้นตัวเลข) ลบจนว่างแล้วออกไป = ค่าน้อยสุด */
+export function NumberStepper({ value, onChange, min = 1, max = 999, label, tone = C.line }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label: string; tone?: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const set = (v: number) => {
+    setDraft(null);
+    onChange(Math.min(max, Math.max(min, Math.round(v))));
+  };
+  const type = (t: string) => {
+    const clean = digits(t);
+    setDraft(clean);
+    // ส่งค่าทุกครั้งที่พิมพ์ กดบันทึกทั้งที่แป้นยังเปิดอยู่ก็ได้เลขล่าสุด
+    onChange(Math.min(max, Math.max(min, Number(clean))));
+  };
+  return (
+    <View style={[styles.stepper, { backgroundColor: tone }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`ลด ${label}`} disabled={value <= min} accessibilityState={{ disabled: value <= min }} onPress={() => set(value - 1)} style={[styles.stepBtn, { opacity: value <= min ? 0.25 : 1 }]}>
+        <Minus size={20} color={C.ink} />
+      </Pressable>
+      <TextInput
+        value={draft ?? String(value)}
+        onChangeText={type}
+        onBlur={() => setDraft(null)}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        selectTextOnFocus
+        maxLength={3}
+        accessibilityLabel={label}
+        style={{ ...INPUT_FONT, fontFamily: FONT.medium, width: 44, minHeight: 44, padding: 0, textAlign: 'center', fontSize: 18, color: C.ink }}
+      />
+      <Pressable accessibilityRole="button" accessibilityLabel={`เพิ่ม ${label}`} disabled={value >= max} accessibilityState={{ disabled: value >= max }} onPress={() => set(value + 1)} style={[styles.stepBtn, { opacity: value >= max ? 0.25 : 1 }]}>
         <Plus size={20} color={C.ink} />
       </Pressable>
     </View>

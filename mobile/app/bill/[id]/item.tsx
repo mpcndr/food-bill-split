@@ -6,7 +6,7 @@ import { fitPieces, newItem, type BillItem } from '@bill/shared';
 import { useOpenBill } from '../../../src/bill/useOpenBill';
 import { useRemoveItem } from '../../../src/bill/useRemoveItem';
 import { notAllowed, useBill } from '../../../src/store';
-import { Avatar, Button, Field, DeleteButton, MoneyField, Stepper, T } from '../../../src/components/ui';
+import { Avatar, Button, Field, DeleteButton, MoneyField, NumberStepper, T } from '../../../src/components/ui';
 import { C } from '../../../src/theme';
 
 export default function ItemSheet() {
@@ -87,7 +87,7 @@ function ItemForm({ existing }: { existing?: BillItem }) {
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <View style={{ gap: 4 }}>
           <T style={{ color: C.muted, fontSize: 12 }}>จำนวน</T>
-          <Stepper label="จำนวน" value={qty} onChange={(v) => setQty(Math.max(1, v))} min={1} tone={C.surface} />
+          <NumberStepper label="จำนวน" value={qty} onChange={setQty} tone={C.surface} />
         </View>
         <View style={{ flex: 1 }}>
           <MoneyField label="ราคารวม (บาท)" value={price} onChange={setPrice} error={showError && (price === null || price <= 0) ? 'ใส่ราคาก่อนน้า ไม่งั้นหารไม่ได้' : null} />

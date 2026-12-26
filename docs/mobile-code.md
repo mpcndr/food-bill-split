@@ -3,7 +3,7 @@
 - `mobile/app/`: หน้า (expo-router) แค่ประกอบส่วนต่าง ๆ เข้าด้วยกัน
 - `mobile/src/components/ui/`: ของกลางที่ทุกหน้าใช้ แก้ที่นี่แล้วเปลี่ยนทั้งแอป import จาก `components/ui` ที่เดียว
   - `Screen` `Header` `BottomBar` `OffScreen` / `Button` `IconButton` `TextButton` `DeleteButton` / `Field` `MoneyField`
-  - `Segmented` `Stepper` `Switch` `ChoiceChip` `CheckDot` / `Avatar` `AvatarStack`
+  - `Segmented` `Stepper` `NumberStepper` `Switch` `ChoiceChip` `CheckDot` / `Avatar` `AvatarStack`
   - `Card` `Notice` `WaitNote` `SectionTitle` `IconTile` `Pill` / `CardRow` `GroupRow` / `BottomSheet`
 - `mobile/src/components/{home,bill,summary,scan}/`: ส่วนย่อยของหน้านั้น ใช้หน้าเดียว
 - `mobile/src/bill/`: hook ของบิลที่เปิดอยู่ `useOpenBill` `useBillNav` `useBillProgress` `useRemoveItem` `useBillPolling`

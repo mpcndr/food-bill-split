@@ -246,6 +246,7 @@ function useScanValue() {
     cancelCrop,
     cancelCamera,
     patchItem,
+    typeQty: (key: string, text: string) => patchItem(key, { qty: Number(text.replace(/\D/g, '')) || null }, 'qty'),
     typePrice: (key: string, text: string) => patchItem(key, { priceText: text, lineTotal: parseNumber(text) }, 'lineTotal'),
     removeItem,
     addFromLine,
