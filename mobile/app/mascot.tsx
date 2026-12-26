@@ -2,11 +2,10 @@
  * ตั้งค่านังหนู (V7MeMascot ใน canvas): สวิตช์ 5 ตัว ปิดอะไรไป ยอดเงิน ใบรับเงิน และการทวงยังทำงานเหมือนเดิม
  * ปิด "โชว์นังหนูในแอป" แล้วสวิตช์อื่นเทาไปหมด (ค่าที่ตั้งไว้ยังจำอยู่ เปิดกลับมาได้เหมือนเดิม)
  */
-import { Image, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, ScrollView, View } from 'react-native';
 import { useStore, type MascotKey } from '../src/store';
 import { nextTier, tierFor, useWealth } from '../src/companion';
-import { Header, T } from '../src/components/ui';
+import { Header, Screen, Switch, T } from '../src/components/ui';
 import { C, R, shadow } from '../src/theme';
 
 const ROWS: { key: MascotKey; title: string }[] = [
@@ -17,22 +16,6 @@ const ROWS: { key: MascotKey; title: string }[] = [
   { key: 'nag', title: 'นังหนูช่วยทวง' },
 ];
 
-function Switch({ on, disabled, label, onPress }: { on: boolean; disabled: boolean; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: on, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={8}
-      style={{ width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: on ? C.strong : C.dim, alignItems: on ? 'flex-end' : 'flex-start' }}
-    >
-      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.surface, shadowColor: C.ink, shadowOpacity: 0.25, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 }} />
-    </Pressable>
-  );
-}
-
 export default function MascotSettings() {
   const store = useStore();
   const wealth = useWealth();
@@ -41,7 +24,7 @@ export default function MascotSettings() {
   const m = store.mascot;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <Header title="นังหนู" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 12, gap: 14 }}>
         <View style={{ backgroundColor: C.accentSoft, borderRadius: R.lg, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: m.show ? 1 : 0.45 }}>
@@ -67,6 +50,6 @@ export default function MascotSettings() {
           })}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

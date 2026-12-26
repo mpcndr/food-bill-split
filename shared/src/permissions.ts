@@ -120,6 +120,7 @@ export const DENIED = {
   addCharge: 'เพิ่มค่าใช้จ่ายได้เฉพาะเจ้าของบิล',
   markPaid: 'คนออกเงินเท่านั้นที่ยืนยันว่าเงินเข้าแล้วได้',
   claim: 'เลือกคนนี้ไม่ได้ อาจมีคนเลือกไปแล้ว หรือคุณเลือกคนอื่นไว้',
+  sendAmounts: 'รอคนสร้างบิลส่งยอดก่อนนะ แล้วถึงจะส่งต่อได้',
   tip: 'ทิปแทนคนอื่นไม่ได้ เจ้าตัวต้องกดเอง',
 } as const;
 export type DeniedAction = keyof typeof DENIED;
@@ -156,8 +157,11 @@ export function lockPermissions(p: BillPermissions): BillPermissions {
 export interface BillPermissions {
   userId: string;
   role: Role | null;
-  /** collector: this user confirms the money (see collectorOf) */
-  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean; collector: boolean };
+  /**
+   * collector: this user confirms the money (see collectorOf)
+   * send: may send the amounts and QR. The creator any time, friends only after the creator has sent them once
+   */
+  bill: { view: boolean; edit: boolean; delete: boolean; manageMembers: boolean; collector: boolean; send: boolean };
   create: { person: boolean; receipt: boolean; item: boolean; charge: boolean };
   people: Record<string, ObjPerms & { claim: boolean; tip: boolean }>;
   receipts: Record<string, ObjPerms>;
@@ -181,6 +185,7 @@ export function permissionsFor(bill: Bill, userId: string): BillPermissions {
       delete: c('bill', 'delete', { createdBy: bill.ownerId }),
       manageMembers: c('member', 'edit'),
       collector: collectorOf(bill) === userId,
+      send: role === 'owner' || (role === 'editor' && !!(bill.sentAt || bill.closedAt)),
     },
     create: { person: c('person', 'create'), receipt: c('receipt', 'create'), item: c('item', 'create'), charge: c('charge', 'create') },
     people: map(bill.people, (p) => ({
@@ -333,7 +338,8 @@ export function authorizeChange(prev: Bill | null, next: Bill, userId: string): 
   const collects = collectorOf(prev) === userId;
   const money = {
     paidAt: collects ? next.paidAt : prev.paidAt,
-    sentAt: collects || role === 'owner' ? next.sentAt : prev.sentAt,
+    // the creator decides when the split is final and the amounts go out
+    sentAt: role === 'owner' ? next.sentAt : prev.sentAt,
     closedAt: undefined as string | undefined,
   };
   if (next.closedAt) {

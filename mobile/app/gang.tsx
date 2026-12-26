@@ -3,7 +3,7 @@
  */
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { Alert } from '../src/alert';
+import { confirmAction } from '../src/confirm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useStore } from '../src/store';
@@ -34,17 +34,10 @@ export default function GangEdit() {
     router.back();
   };
   const remove = () =>
-    Alert.alert(`ลบแก๊ง ${existing?.name}?`, 'แค่ลบชื่อแก๊ง บิลเก่าไม่เปลี่ยน', [
-      { text: 'ยกเลิก', style: 'cancel' },
-      {
-        text: 'ลบแก๊ง',
-        style: 'destructive',
-        onPress: () => {
-          if (existing) store.removeGang(existing.id);
-          router.back();
-        },
-      },
-    ]);
+    confirmAction(`ลบแก๊ง ${existing?.name}?`, 'แค่ลบชื่อแก๊ง บิลเก่าไม่เปลี่ยน', 'ลบแก๊ง', () => {
+      if (existing) store.removeGang(existing.id);
+      router.back();
+    });
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 28, gap: 14 }} keyboardShouldPersistTaps="handled" style={{ backgroundColor: C.bg }}>

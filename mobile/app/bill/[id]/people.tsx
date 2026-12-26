@@ -7,16 +7,17 @@
  */
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { Alert } from '../../../src/alert';
+import { confirmAction } from '../../../src/confirm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus, Users, X } from 'lucide-react-native';
 import { ME_NAME, newPerson, personOf, type Bill } from '@bill/shared';
+import { useOpenBill } from '../../../src/bill/useOpenBill';
 import { notAllowed, sortedBills, useBill, useStore, type Gang } from '../../../src/store';
 import { Avatar, Button, T } from '../../../src/components/ui';
 import { GangSheet } from '../../../src/components/GangSheet';
 import { gangAsk, type GangAsk } from '../../../src/gangAsk';
 import { C, R, shadow } from '../../../src/theme';
-import { FONT, INPUT_FONT } from '../../../src/fonts';
+import { INPUT_FONT } from '../../../src/fonts';
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -27,7 +28,10 @@ const OFTEN = 3;
 function oftenFriends(bills: Bill[], currentId: string): string[] {
   const count = new Map<string, number>();
   for (const b of bills) if (b.id !== currentId) for (const n of new Set(b.people.map((p) => norm(p.name)))) if (n) count.set(n, (count.get(n) ?? 0) + 1);
-  return [...count.entries()].filter(([, c]) => c >= OFTEN).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th')).map(([n]) => n);
+  return [...count.entries()]
+    .filter(([, c]) => c >= OFTEN)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th'))
+    .map(([n]) => n);
 }
 
 export default function PeopleSheet() {
@@ -68,27 +72,19 @@ export default function PeopleSheet() {
         tipBy: Object.fromEntries(Object.entries(b.tipBy ?? {}).filter(([k]) => k !== pid)),
       }));
     if (!used) return doRemove();
-    Alert.alert(`เอา ${name} ออก?`, 'รายการที่เขาหารอยู่จะถูกหารใหม่ให้คนที่เหลือ', [
-      { text: 'ยกเลิก', style: 'cancel' },
-      { text: 'เอาออก', style: 'destructive', onPress: doRemove },
-    ]);
+    confirmAction(`เอา ${name} ออก?`, 'รายการที่เขาหารอยู่จะถูกหารใหม่ให้คนที่เหลือ', 'เอาออก', doRemove);
   };
 
   const applyGang = (g: Gang) => {
     addNames(g.members);
     setUsedGang(g.id);
   };
-  const askRemoveGang = (g: Gang) =>
-    Alert.alert(`ลบแก๊ง ${g.name}?`, 'แค่ลบชื่อแก๊ง บิลเก่าไม่เปลี่ยน', [
-      { text: 'ยกเลิก', style: 'cancel' },
-      { text: 'ลบแก๊ง', style: 'destructive', onPress: () => store.removeGang(g.id) },
-    ]);
+  const askRemoveGang = (g: Gang) => confirmAction(`ลบแก๊ง ${g.name}?`, 'แค่ลบชื่อแก๊ง บิลเก่าไม่เปลี่ยน', 'ลบแก๊ง', () => store.removeGang(g.id));
 
   const names = bill.people.map((p) => norm(p.name));
   const me = norm(store.myName) || ME_NAME;
   const myId = personOf(bill, perms?.userId, store.myName);
   const friends = oftenFriends(bills, bill.id).filter((n) => !here.has(n) && n !== me);
-  const canAdd = !!perms?.create.person;
 
   const done = () => {
     const q = gangAsk(names, me, gangs, store.gangAsked, usedGang);
@@ -97,27 +93,6 @@ export default function PeopleSheet() {
   };
 
   const n = bill.people.length;
-  const Chip = ({ label, onPress, onLongPress, strong }: { label: string; onPress: () => void; onLongPress?: () => void; strong?: boolean }) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={onLongPress ? 'กดค้างเพื่อลบ' : undefined}
-      disabled={!canAdd}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: strong ? C.accentSoft : C.surface, borderRadius: R.pill, paddingLeft: 4, paddingRight: 12, minHeight: 40, opacity: canAdd ? 1 : 0.5, ...shadow }}
-    >
-      {strong ? (
-        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Users size={16} color={C.accentInk} />
-        </View>
-      ) : (
-        <Avatar name={label} size={30} />
-      )}
-      <T style={{ fontSize: 14, color: strong ? C.accentInk : C.ink }}>{label}</T>
-      {!strong ? <Plus size={14} color={C.muted} /> : null}
-    </Pressable>
-  );
-
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -163,7 +138,7 @@ export default function PeopleSheet() {
           <T style={{ color: C.muted, fontSize: 12 }}>แก๊ง แตะเพื่อใส่ทั้งแก๊ง (คนที่มีแล้วไม่ซ้ำ)</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {gangs.map((g) => (
-              <Chip key={g.id} strong label={`${g.name} ${g.members.length}`} onPress={() => applyGang(g)} onLongPress={() => askRemoveGang(g)} />
+              <NameChip key={g.id} gang label={`${g.name} ${g.members.length}`} onPress={() => applyGang(g)} onLongPress={() => askRemoveGang(g)} />
             ))}
           </View>
         </View>
@@ -173,9 +148,9 @@ export default function PeopleSheet() {
         <View style={{ gap: 8 }}>
           <T style={{ color: C.muted, fontSize: 12 }}>เพื่อนที่หารด้วยบ่อย แตะทีละคน</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {!myId ? <Chip label={`${me} (ฉัน)`} onPress={() => addNames([me])} /> : null}
+            {!myId ? <NameChip label={`${me} (ฉัน)`} onPress={() => addNames([me])} /> : null}
             {friends.slice(0, 16).map((f) => (
-              <Chip key={f} label={f} onPress={() => addNames([f])} />
+              <NameChip key={f} label={f} onPress={() => addNames([f])} />
             ))}
           </View>
         </View>
@@ -192,5 +167,30 @@ export default function PeopleSheet() {
         }}
       />
     </ScrollView>
+  );
+}
+
+/** ชื่อเพื่อนหรือแก๊งที่แตะแล้วใส่เข้าบิล */
+function NameChip({ label, onPress, onLongPress, gang }: { label: string; onPress: () => void; onLongPress?: () => void; gang?: boolean }) {
+  const canAdd = !!useOpenBill().perms?.create.person;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={onLongPress ? 'กดค้างเพื่อลบ' : undefined}
+      disabled={!canAdd}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: gang ? C.accentSoft : C.surface, borderRadius: R.pill, paddingLeft: 4, paddingRight: 12, minHeight: 40, opacity: canAdd ? 1 : 0.5, ...shadow }}
+    >
+      {gang ? (
+        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
+          <Users size={16} color={C.accentInk} />
+        </View>
+      ) : (
+        <Avatar name={label} size={30} />
+      )}
+      <T style={{ fontSize: 14, color: gang ? C.accentInk : C.ink }}>{label}</T>
+      {!gang ? <Plus size={14} color={C.muted} /> : null}
+    </Pressable>
   );
 }

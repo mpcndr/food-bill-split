@@ -5,12 +5,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_CODE } from '@bill/shared';
 import { ApiError, billsApi, roomsApi } from '../src/api';
 import { JoinByLink } from '../src/components/JoinByLink';
 import { useStore } from '../src/store';
-import { Button, Header, T } from '../src/components/ui';
+import { Button, Header, Screen, T } from '../src/components/ui';
 import { Companion } from '../src/components/Companion';
 import { C, R } from '../src/theme';
 import { FONT, INPUT_FONT } from '../src/fonts';
@@ -84,7 +83,7 @@ function JoinByCode() {
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <Header title="เข้าบิลของเพื่อน" />
       <View style={{ padding: 20, gap: 14 }}>
         {waiting ? (
@@ -116,6 +115,6 @@ function JoinByCode() {
         mood={waiting ? 'shy' : error ? 'worry' : 'idle'}
         say={waiting ? 'รอแป๊บน้า หนูไปเคาะประตูให้แล้ว~' : error ? null : 'ขอรหัสจากเจ้าของบิลมาใส่ได้เลย'}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

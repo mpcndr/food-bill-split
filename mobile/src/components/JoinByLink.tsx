@@ -3,14 +3,13 @@
  * เจ้าของบิลใส่ชื่อเราไว้แล้ว แตะชื่อนั้นได้เลย (server/src/links.ts)
  */
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { billsApi, roomsApi, type BillWithPerms, type LinkInfo } from '../api';
 import { useStore } from '../store';
 import { INPUT_FONT } from '../fonts';
 import { C, R, shadow } from '../theme';
-import { Button, T } from './ui';
+import { Button, ChoiceChip, Screen, T } from './ui';
 
 export function JoinByLink({ linkKey }: { linkKey: string }) {
   const store = useStore();
@@ -61,7 +60,7 @@ export function JoinByLink({ linkKey }: { linkKey: string }) {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Image source={require('../../assets/mascot/main.png')} style={{ width: 132, height: 132, alignSelf: 'center' }} resizeMode="contain" accessibilityElementsHidden />
         {stuck ? (
@@ -83,14 +82,9 @@ export function JoinByLink({ linkKey }: { linkKey: string }) {
               <View style={{ gap: 8 }}>
                 <T style={{ color: C.muted, fontSize: 14 }}>เพื่อนใส่ชื่อไว้แล้ว คุณคือคนไหน</T>
                 <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {info.names.map((n, i) => {
-                    const on = n === clean;
-                    return (
-                      <Pressable key={`${n}${i}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setName(n)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: on ? C.strong : C.surface }}>
-                        <T style={{ color: on ? C.onStrong : C.ink }}>{n}</T>
-                      </Pressable>
-                    );
-                  })}
+                  {info.names.map((n, i) => (
+                    <ChoiceChip key={`${n}${i}`} label={n} on={n === clean} onPress={() => setName(n)} off={C.surface} />
+                  ))}
                 </View>
               </View>
             ) : null}
@@ -113,6 +107,6 @@ export function JoinByLink({ linkKey }: { linkKey: string }) {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

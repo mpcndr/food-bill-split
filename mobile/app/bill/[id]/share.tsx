@@ -1,32 +1,24 @@
 import { Pressable, ScrollView, View } from 'react-native';
-import { Alert } from '../../../src/alert';
 import { maxPieces, sharedEqually, stepPieces, type BillItem } from '@bill/shared';
-import { Check, Pencil } from 'lucide-react-native';
+import { Pencil } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useOpenBill } from '../../../src/bill/useOpenBill';
+import { useRemoveItem } from '../../../src/bill/useRemoveItem';
 import { notAllowed, useBill } from '../../../src/store';
-import { Avatar, Button, DeleteButton, IconButton, Stepper, T } from '../../../src/components/ui';
+import { Avatar, Button, CheckDot, DeleteButton, IconButton, Stepper, T } from '../../../src/components/ui';
 import { C, fmt, R, shadow } from '../../../src/theme';
 
 export default function ShareSheet() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId: string }>();
-  const { bill, update, perms } = useBill(id);
-  const item = bill?.items.find((i) => i.id === itemId);
-  if (!bill || !item) return null;
+  const item = useBill(id).bill?.items.find((i) => i.id === itemId);
+  return item ? <WhoShares item={item} /> : null;
+}
 
+/** ใครหารรายการนี้ */
+function WhoShares({ item }: { item: BillItem }) {
+  const { bill, update, perms, closed } = useOpenBill();
+  const removeItem = useRemoveItem();
   const p = perms?.items[item.id];
-  const closed = !!bill.closedAt;
-  const remove = () =>
-    Alert.alert('ลบรายการนี้?', item.name || item.nameTh, [
-      { text: 'ยกเลิก', style: 'cancel' },
-      {
-        text: 'ลบ',
-        style: 'destructive',
-        onPress: () => {
-          update((b) => ({ ...b, items: b.items.filter((i) => i.id !== item.id) }));
-          router.back();
-        },
-      },
-    ]);
   /** คิดจากค่าล่าสุดเสมอ แตะหลายคนเร็ว ๆ ก่อนจอวาดใหม่ คนก่อนหน้าจะได้ไม่หาย (null = ไม่เปลี่ยน) */
   const setShares = (next: (now: BillItem) => Record<string, number> | null) =>
     !p?.share ? notAllowed(perms, 'editShare') : update((b) => ({ ...b, items: b.items.map((i) => (i.id === item.id ? { ...i, shares: next(i) ?? i.shares } : i)) }));
@@ -86,8 +78,8 @@ export default function ShareSheet() {
           return (
             <Pressable key={p.id} accessibilityRole="checkbox" accessibilityLabel={p.name} accessibilityState={{ checked: n > 0 }} onPress={() => step(p.id, n ? -1 : 1)} style={row}>
               {who}
-              <View style={{ width: 28, height: 28, borderRadius: 14, marginRight: 8, alignItems: 'center', justifyContent: 'center', borderWidth: n ? 0 : 2, borderColor: C.border, backgroundColor: n ? C.strong : 'transparent' }}>
-                {n ? <Check size={18} color="#fff" strokeWidth={3} /> : null}
+              <View style={{ marginRight: 8 }}>
+                <CheckDot on={n > 0} size={28} />
               </View>
             </Pressable>
           );
@@ -107,7 +99,7 @@ export default function ShareSheet() {
       {!total && !closed ? <T style={{ color: C.danger, fontSize: 13 }}>ยังไม่ได้เลือกว่าใครหาร</T> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label={closed ? 'ปิด' : 'เรียบร้อย'} style={{ flex: 1 }} onPress={() => router.back()} />
-        {p?.delete && !closed ? <DeleteButton label="ลบรายการ" onPress={remove} /> : null}
+        {p?.delete && !closed ? <DeleteButton label="ลบรายการ" onPress={() => removeItem(item, () => router.back())} /> : null}
       </View>
     </ScrollView>
   );

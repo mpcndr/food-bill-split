@@ -3,33 +3,17 @@
  * ให้หน้าบิลเหลือแบบ V5Bill คือ ขั้นตอน ยอดรวม รายการ แล้วปุ่มขั้นต่อไป
  * ในนี้มี ชื่อบิล ร้าน วันที่ สกุลเงิน วิธีหาร ค่าบริการ คนในบิล ชวนเพื่อน และลบบิล
  */
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, Percent, Store, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { Percent, Store, Trash2, UserPlus, Users } from 'lucide-react-native';
 import { isForeign, type SplitMode } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
-import { Card, IconTile, Segmented, T } from '../../../src/components/ui';
+import { Card, CardRow, IconTile, Segmented, T } from '../../../src/components/ui';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { CurrencyField } from '../../../src/components/CurrencyField';
 import { FEATURES } from '../../../src/features';
-import { C, shadow, TINTS } from '../../../src/theme';
+import { C, TINTS } from '../../../src/theme';
 import { FONT, INPUT_FONT } from '../../../src/fonts';
-
-function Row({ icon, tint, title, sub, onPress, danger }: { icon: ReactNode; tint: string; title: string; sub?: string; onPress: () => void; danger?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ backgroundColor: C.surface, borderRadius: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.8 : 1 }, shadow]}>
-      <IconTile size={40} tint={tint}>
-        {icon}
-      </IconTile>
-      <View style={{ flex: 1 }}>
-        <T style={{ fontWeight: '500', color: danger ? C.accentInk : C.ink }}>{title}</T>
-        {sub ? <T style={{ color: C.muted, fontSize: 12, fontWeight: '300' }}>{sub}</T> : null}
-      </View>
-      <ChevronRight size={20} color={C.muted} />
-    </Pressable>
-  );
-}
 
 export default function BillDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -80,12 +64,12 @@ export default function BillDetails() {
         ]}
       />
 
-      <Row icon={<Users size={18} color={C.ink} />} tint={TINTS[0]} title="ใครมาบ้าง" sub={bill.people.length ? bill.people.map((p) => p.name).join(', ') : 'ยังไม่มีคน'} onPress={() => go('people')} />
-      <Row icon={<Percent size={18} color={C.ink} />} tint={TINTS[3]} title="ค่าบริการ / ภาษี / ส่วนลด" sub={chargeText} onPress={() => go('charges')} />
-      {perms?.bill.manageMembers ? <Row icon={<UserPlus size={18} color={C.ink} />} tint={TINTS[2]} title="ชวนเพื่อนเข้าบิล" sub="ส่งลิงก์ เพื่อนใส่ชื่อแล้วเข้ามาเลือกเองได้" onPress={invite} /> : null}
+      <CardRow icon={<Users size={18} color={C.ink} />} tint={TINTS[0]} title="ใครมาบ้าง" sub={bill.people.length ? bill.people.map((p) => p.name).join(', ') : 'ยังไม่มีคน'} onPress={() => go('people')} />
+      <CardRow icon={<Percent size={18} color={C.ink} />} tint={TINTS[3]} title="ค่าบริการ / ภาษี / ส่วนลด" sub={chargeText} onPress={() => go('charges')} />
+      {perms?.bill.manageMembers ? <CardRow icon={<UserPlus size={18} color={C.ink} />} tint={TINTS[2]} title="ชวนเพื่อนเข้าบิล" sub="ส่งลิงก์ เพื่อนใส่ชื่อแล้วเข้ามาเลือกเองได้" onPress={invite} /> : null}
       {perms?.bill.delete ? (
         <View style={{ marginTop: 8 }}>
-          <Row icon={<Trash2 size={18} color={C.accentInk} />} tint={C.accentSoft} title="ลบบิลนี้" onPress={() => go('delete')} danger />
+          <CardRow icon={<Trash2 size={18} color={C.accentInk} />} tint={C.accentSoft} title="ลบบิลนี้" onPress={() => go('delete')} danger />
         </View>
       ) : null}
     </ScrollView>

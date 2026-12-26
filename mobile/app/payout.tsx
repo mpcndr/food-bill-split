@@ -6,17 +6,16 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { Alert } from '../src/alert';
+import { confirmAction } from '../src/confirm';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
-import { Check, ImagePlus, QrCode, Smartphone } from 'lucide-react-native';
+import { ImagePlus, QrCode, Smartphone } from 'lucide-react-native';
 import { formatPromptPayId, isThaiQr, normalizePromptPayId, promptPayPayload } from '@bill/shared';
 import { usePayChannel, useStore, type PayVia } from '../src/store';
 import { pickBankQr } from '../src/payQr';
-import { Button, Header, IconTile, T } from '../src/components/ui';
+import { BottomBar, Button, CheckDot, Header, IconTile, Screen, T, TextButton } from '../src/components/ui';
 import { mascotSource } from '../src/components/Companion';
-import { FONT, INPUT_FONT } from '../src/fonts';
+import { INPUT_FONT } from '../src/fonts';
 import { C, R, shadow, TINTS } from '../src/theme';
 
 function Choice({ on, label, sub, icon, tint, onPress }: { on: boolean; label: string; sub: string; icon: ReactNode; tint: string; onPress: () => void }) {
@@ -32,9 +31,7 @@ function Choice({ on, label, sub, icon, tint, onPress }: { on: boolean; label: s
         <IconTile size={36} tint={tint}>
           {icon}
         </IconTile>
-        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 0 : 2, borderColor: C.dim, backgroundColor: on ? C.strong : C.surface, alignItems: 'center', justifyContent: 'center' }}>
-          {on ? <Check size={14} color={C.onStrong} strokeWidth={3} /> : null}
-        </View>
+        <CheckDot on={on} size={22} />
       </View>
       <View>
         <T style={{ fontWeight: '500' }}>{label}</T>
@@ -71,14 +68,10 @@ export default function Payout() {
     setDraft(clean);
     store.setPayout(clean);
   };
-  const removeQr = () =>
-    Alert.alert('ลบรูป QR นี้?', 'ลบแค่ในแอป รูปในเครื่องยังอยู่', [
-      { text: 'ยกเลิก', style: 'cancel' },
-      { text: 'ลบรูป', style: 'destructive', onPress: () => store.setPayQr(null) },
-    ]);
+  const removeQr = () => confirmAction('ลบรูป QR นี้?', 'ลบแค่ในแอป รูปในเครื่องยังอยู่', 'ลบรูป', () => store.setPayQr(null));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       {first ? null : <Header title="ช่องทางรับเงิน" />}
       <ScrollView contentContainerStyle={{ padding: 16, paddingTop: first ? 28 : 12, paddingBottom: first ? 180 : 40, gap: 14 }} keyboardShouldPersistTaps="handled">
         {first ? (
@@ -133,9 +126,7 @@ export default function Payout() {
                   ) : (
                     <Image source={{ uri: qr }} resizeMode="contain" style={{ width: 200, height: 200, borderRadius: 12, backgroundColor: C.soft }} />
                   )}
-                  <T style={{ color: C.muted, fontSize: 13, textAlign: 'center' }}>
-                    {!qrData ? 'อ่าน QR ในรูปไม่ได้ จะส่งไปทั้งรูป' : isThaiQr(qrData) ? 'QR ธนาคาร ใส่ยอดของแต่ละคนให้เอง' : 'QR ธนาคาร เพื่อนสแกนแล้วใส่ยอดเอง'}
-                  </T>
+                  <T style={{ color: C.muted, fontSize: 13, textAlign: 'center' }}>{!qrData ? 'อ่าน QR ในรูปไม่ได้ จะส่งไปทั้งรูป' : isThaiQr(qrData) ? 'QR ธนาคาร ใส่ยอดของแต่ละคนให้เอง' : 'QR ธนาคาร เพื่อนสแกนแล้วใส่ยอดเอง'}</T>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Pressable accessibilityRole="button" onPress={() => void pickBankQr(store.setPayQr)} style={{ flex: 1, minHeight: 48, borderRadius: R.md, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -160,21 +151,15 @@ export default function Payout() {
           </View>
         ) : null}
 
-        {waiting ? (
-          <T style={{ color: C.muted, fontSize: 12, textAlign: 'center' }}>
-            {via === 'qr' ? 'ยังไม่ได้แนบรูป ระหว่างนี้ใช้พร้อมเพย์ไปก่อน' : 'ยังไม่ได้ใส่เบอร์ ระหว่างนี้ใช้ QR ธนาคารไปก่อน'}
-          </T>
-        ) : null}
+        {waiting ? <T style={{ color: C.muted, fontSize: 12, textAlign: 'center' }}>{via === 'qr' ? 'ยังไม่ได้แนบรูป ระหว่างนี้ใช้พร้อมเพย์ไปก่อน' : 'ยังไม่ได้ใส่เบอร์ ระหว่างนี้ใช้ QR ธนาคารไปก่อน'}</T> : null}
       </ScrollView>
       {first ? (
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, gap: 6 }}>
+        <BottomBar style={{ flexDirection: 'column', gap: 6 }}>
           <Button label="เริ่มใช้งาน" disabled={!pay.kind} onPress={() => router.back()} />
-          <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <T style={{ color: C.muted }}>ข้ามไปก่อน</T>
-          </Pressable>
+          <TextButton label="ข้ามไปก่อน" size={15} onPress={() => router.back()} />
           <T style={{ color: C.muted, fontSize: 11, textAlign: 'center' }}>ข้ามได้ แต่จะยังเป็นคนออกเงินในบิลไม่ได้ ใส่ทีหลังได้ที่ ฉัน {'>'} ช่องทางรับเงิน</T>
-        </View>
+        </BottomBar>
       ) : null}
-    </SafeAreaView>
+    </Screen>
   );
 }

@@ -1,17 +1,24 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { Alert } from '../../../src/alert';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fitPieces, newItem, type BillItem } from '@bill/shared';
+import { useOpenBill } from '../../../src/bill/useOpenBill';
+import { useRemoveItem } from '../../../src/bill/useRemoveItem';
 import { notAllowed, useBill } from '../../../src/store';
 import { Avatar, Button, Field, DeleteButton, MoneyField, Stepper, T } from '../../../src/components/ui';
-import { C, R } from '../../../src/theme';
+import { C } from '../../../src/theme';
 
 export default function ItemSheet() {
   const { id, itemId } = useLocalSearchParams<{ id: string; itemId?: string }>();
-  const { bill, update, perms } = useBill(id);
-  const existing = bill?.items.find((i) => i.id === itemId);
+  const { bill } = useBill(id);
+  return bill ? <ItemForm existing={bill.items.find((i) => i.id === itemId)} /> : null;
+}
+
+/** ฟอร์มรายการ: ไม่มี existing = เพิ่มใหม่ */
+function ItemForm({ existing }: { existing?: BillItem }) {
+  const { bill, update, perms } = useOpenBill();
+  const removeItem = useRemoveItem();
   const [name, setName] = useState(existing?.name ?? '');
   const [nameTh, setNameTh] = useState(existing?.nameTh ?? '');
   const [qty, setQty] = useState(existing?.qty ?? 1);
@@ -29,7 +36,6 @@ export default function ItemSheet() {
     const need = Math.ceil(((content + insets.bottom) / (screen - insets.top - 10)) * 20) / 20;
     setDetent((d) => Math.max(d ?? 0.5, Math.min(0.95, need)));
   };
-  if (!bill) return null;
 
   const receiptId = existing?.receiptId ?? bill.receipts[bill.receipts.length - 1].id;
   const valid = (name.trim() !== '' || nameTh.trim() !== '') && price !== null && price > 0;
@@ -72,27 +78,8 @@ export default function ItemSheet() {
     } else router.back();
   };
 
-  const remove = () =>
-    Alert.alert('ลบรายการนี้?', existing?.name ?? '', [
-      { text: 'ยกเลิก', style: 'cancel' },
-      {
-        text: 'ลบ',
-        style: 'destructive',
-        onPress: () => {
-          update((b) => ({ ...b, items: b.items.filter((i) => i.id !== existing?.id) }));
-          router.back();
-        },
-      },
-    ]);
-
   return (
-    <ScrollView
-      style={{ backgroundColor: C.bg }}
-      contentContainerStyle={{ padding: 18, gap: 12 }}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-      onContentSizeChange={(_w, h) => fit(h)}
-    >
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 18, gap: 12 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets onContentSizeChange={(_w, h) => fit(h)}>
       {detent ? <Stack.Screen options={{ sheetAllowedDetents: [detent, 1] }} /> : null}
       <T style={{ fontSize: 22, fontWeight: '600' }}>{existing ? 'แก้รายการ' : 'เพิ่มรายการ'}</T>
       <Field label="ชื่อรายการ" value={name} onChangeText={setName} placeholder="เช่น ข้าวผัด, ค่าห้อง, ค่าแท็กซี่" error={showError && !name.trim() && !nameTh.trim() ? 'ใส่ชื่อรายการ' : null} />
@@ -134,7 +121,7 @@ export default function ItemSheet() {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {!existing && <Button kind="secondary" label="+ เพิ่มอีก" style={{ width: 120 }} onPress={() => save(true)} />}
         <Button label="บันทึก" style={{ flex: 1 }} onPress={() => save(false)} />
-        {existing && perms?.items[existing.id]?.delete ? <DeleteButton label="ลบรายการ" onPress={remove} /> : null}
+        {existing && perms?.items[existing.id]?.delete ? <DeleteButton label="ลบรายการ" onPress={() => removeItem(existing, () => router.back())} /> : null}
       </View>
     </ScrollView>
   );

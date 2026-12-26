@@ -9,8 +9,7 @@
  * ดาวกับความเห็นส่งไปเก็บที่เซิร์ฟเวอร์ (feedbackApi) ไม่ผูกกับรีวิวในสโตร์
  */
 import { useEffect, useRef, useState } from 'react';
-import { Image, Modal, Pressable, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image, Pressable, TextInput, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Path } from 'react-native-svg';
 import { Check } from 'lucide-react-native';
@@ -19,10 +18,9 @@ import { feedbackApi } from '../api';
 import { useStore } from '../store';
 import { DONATE_PROMPTPAY, giftMessage, useWealth } from '../companion';
 import { mascotSource, type Mood } from './Companion';
-import { Button, T } from './ui';
+import { BottomSheet, Button, T, TextButton } from './ui';
 import { INPUT_FONT } from '../fonts';
-import { useKeyboardLift } from '../keyboard';
-import { C, fmtShort, R } from '../theme';
+import { C, fmtShort } from '../theme';
 
 const LINES: Record<number, string[]> = {
   10: ['ขอบคุณค้า ได้ลูกอมมา 1 เม็ด หนูจะอมให้นานที่สุดเลย', 'หู้ย พอซื้อน้ำเปล่าได้ 1 ขวด ชีวิตหนูสดชื่นขึ้นมาทันที', '10 บาทก็คือ 10 บาท หนูไม่เลือกงาน ไม่เลือกเงินค่า~'],
@@ -39,8 +37,6 @@ const CHIPS = [10, 20, 50, 0] as const;
 export function TipSheet({ billId, headline, visible, onClose }: { billId: string; headline: string; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const wealth = useWealth();
-  const insets = useSafeAreaInsets();
-  const lift = useKeyboardLift();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [tip, setTip] = useState<number | null>(null);
@@ -56,9 +52,7 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
   const amount = tip === null ? 0 : tip === 0 ? otherAmount : tip;
 
   const send = (tipBaht: number) =>
-    void feedbackApi
-      .send({ source: 'tip-sheet', billId, stars: stars || null, tipSatang: tipBaht > 0 ? Math.round(tipBaht * 100) : null, comment: stars && stars <= 3 && comment.trim() ? comment.trim() : null })
-      .catch(() => undefined);
+    void feedbackApi.send({ source: 'tip-sheet', billId, stars: stars || null, tipSatang: tipBaht > 0 ? Math.round(tipBaht * 100) : null, comment: stars && stars <= 3 && comment.trim() ? comment.trim() : null }).catch(() => undefined);
 
   const finish = (tipBaht: number) => {
     send(tipBaht);
@@ -98,23 +92,7 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
   const set = tip === null ? null : LINES[tip];
   let say = thanks ?? (tip === null && skip > 0 ? BEG[skip] : set ? set[pick % set.length] : START);
   if (paying && !thanks) say = `${fmtShort(paying)} บาทน้า สแกนแล้วกด "โอนแล้ว" เลยค่า`;
-  const mood: Exclude<Mood, 'levelup'> = thanks
-    ? 'cheer'
-    : paying
-      ? 'money'
-      : tip === null
-        ? skip === 0
-          ? 'beg'
-          : skip === 1
-            ? 'sparkle'
-            : 'wail'
-        : tip === 10
-          ? 'smug'
-          : tip === 20
-            ? 'cheer'
-            : tip === 50
-              ? 'money'
-              : 'shy';
+  const mood: Exclude<Mood, 'levelup'> = thanks ? 'cheer' : paying ? 'money' : tip === null ? (skip === 0 ? 'beg' : skip === 1 ? 'sparkle' : 'wail') : tip === 10 ? 'smug' : tip === 20 ? 'cheer' : tip === 50 ? 'money' : 'shy';
   const big = mood === 'sparkle';
   const asking = skip < 3 && !paying && !thanks;
 
@@ -122,119 +100,126 @@ export function TipSheet({ billId, headline, visible, onClose }: { billId: strin
   const payload = paying && pp ? promptPayPayload(pp, paying) : null;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => (skip >= 3 || thanks ? undefined : finish(0))}>
-      <View style={{ flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' }}>
+    <BottomSheet visible={visible} label="ให้ดาวและทิปนังหนู" handle bottom={14} onClose={() => (skip >= 3 || thanks ? undefined : finish(0))} style={{ paddingTop: 58, alignItems: 'center' }}>
+      {/* นังหนู + คำพูด ลอยเหนือแผ่น */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: big ? -114 : -84, alignItems: 'center' }}>
         <View
-          accessibilityViewIsModal
-          accessibilityLabel="ให้ดาวและทิปนังหนู"
-          style={{ backgroundColor: C.surface, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingTop: 58, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) + 14 + lift, alignItems: 'center' }}
+          accessibilityLiveRegion="polite"
+          style={{
+            position: 'absolute',
+            bottom: big ? 160 + 6 : 124 + 6,
+            width: 300,
+            backgroundColor: C.surface,
+            borderRadius: 18,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            shadowColor: C.ink,
+            shadowOpacity: 0.18,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 6,
+          }}
         >
-          <View style={{ position: 'absolute', top: 8, alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.dim }} />
-
-          {/* นังหนู + คำพูด ลอยเหนือแผ่น */}
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: big ? -114 : -84, alignItems: 'center' }}>
-            <View accessibilityLiveRegion="polite" style={{ position: 'absolute', bottom: big ? 160 + 6 : 124 + 6, width: 300, backgroundColor: C.surface, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, shadowColor: C.ink, shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
-              <T style={{ fontSize: 14, textAlign: 'center' }}>{say}</T>
-              <View style={{ position: 'absolute', left: 143, bottom: -6, width: 14, height: 14, backgroundColor: C.surface, transform: [{ rotate: '45deg' }], borderRadius: 2 }} />
-            </View>
-            <Image source={mascotSource(mood)} resizeMode="contain" style={big ? { width: 176, height: 160 } : { width: 124, height: 124 }} />
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Check size={16} color={C.ok} strokeWidth={2.5} />
-            <T style={{ fontSize: 13, fontWeight: '300', color: C.ok }}>{headline}</T>
-          </View>
-          <T style={{ marginTop: 6, fontSize: 22, fontWeight: '500', textAlign: 'center' }}>หนูช่วยหารบิลนี้เป็นไงบ้าง</T>
-
-          {asking ? (
-            <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-              <View accessibilityRole="radiogroup" accessibilityLabel="ให้ดาว" style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Pressable key={n} accessibilityRole="radio" accessibilityLabel={`${n} ดาว`} accessibilityState={{ selected: stars === n }} onPress={() => setStars(n)} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-                    <StarIcon on={n <= stars} />
-                  </Pressable>
-                ))}
-              </View>
-              <T style={{ fontSize: 13, fontWeight: '300', color: C.muted }}>{STAR_WORDS[stars]}</T>
-              {stars > 0 && stars <= 3 ? (
-                <TextInput
-                  value={comment}
-                  onChangeText={setComment}
-                  placeholder="หนูพลาดตรงไหน บอกหนูหน่อย (ไม่ต้องก็ได้)"
-                  placeholderTextColor={C.muted}
-                  accessibilityLabel="บอกนังหนูว่าพลาดตรงไหน"
-                  maxLength={300}
-                  style={{ ...INPUT_FONT, alignSelf: 'stretch', marginTop: 8, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 15, color: C.ink }}
-                />
-              ) : null}
-
-              <View style={{ alignSelf: 'stretch', borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, marginTop: 16, marginBottom: 14 }} />
-
-              <T style={{ alignSelf: 'stretch', fontSize: 16, fontWeight: '500' }}>ให้ทิปนังหนูไหมคะ</T>
-              <T style={{ alignSelf: 'stretch', fontSize: 12, fontWeight: '300', color: C.muted }}>ไม่รวมกับยอดบิล ให้หรือไม่ให้ก็ได้</T>
-              <View accessibilityRole="radiogroup" accessibilityLabel="ยอดทิป" style={{ alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                {CHIPS.map((v) => {
-                  const on = v === tip;
-                  return (
-                    <Pressable
-                      key={v}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: on }}
-                      onPress={() => {
-                        setTip(v);
-                        setPick(Math.floor(Math.random() * LINES[v].length));
-                      }}
-                      style={{ flex: 1, minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.strong : C.line, backgroundColor: on ? C.strong : C.surface, alignItems: 'center', justifyContent: 'center' }}
-                    >
-                      <T style={{ fontSize: 15, fontWeight: '500', color: on ? C.onStrong : C.ink }}>{v ? `${v} ฿` : 'อื่น ๆ'}</T>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {tip === 0 ? (
-                <TextInput
-                  value={other}
-                  onChangeText={setOther}
-                  autoFocus
-                  keyboardType="decimal-pad"
-                  placeholder="ใส่ยอดทิป (บาท)"
-                  placeholderTextColor={C.muted}
-                  accessibilityLabel="ยอดทิป"
-                  style={{ ...INPUT_FONT, alignSelf: 'stretch', marginTop: 8, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, fontSize: 17, color: C.ink }}
-                />
-              ) : null}
-
-              <Button
-                label={tip === null ? (skip === 2 ? 'ให้ 5 ฿' : 'เสร็จแล้ว') : amount > 0 ? `ให้ทิป ${fmtShort(amount)} ฿` : tip === 0 ? 'ใส่ยอดก่อนน้า' : 'เสร็จแล้ว'}
-                disabled={tip === 0 && amount <= 0}
-                onPress={cta}
-                style={{ alignSelf: 'stretch', marginTop: 16 }}
-              />
-              <Pressable accessibilityRole="button" onPress={skipNext} style={{ marginTop: 6, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}>
-                <T style={{ fontSize: 14, color: C.muted }}>ไว้คราวหน้า</T>
-              </Pressable>
-            </View>
-          ) : paying && !thanks ? (
-            <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 10, marginTop: 14 }}>
-              {payload ? (
-                <View style={{ backgroundColor: C.surface, borderRadius: 14, padding: 8, borderWidth: 1, borderColor: C.line }}>
-                  <QRCode value={payload} size={176} color={C.ink} backgroundColor={C.surface} />
-                </View>
-              ) : null}
-              <T style={{ fontSize: 14, color: C.muted, textAlign: 'center' }}>
-                {pp ? `พร้อมเพย์นังหนู ${formatPromptPayId(pp)} ยอด ${fmtShort(paying)} ฿` : `${fmtShort(paying)} ฿ (ยังไม่ได้ตั้งพร้อมเพย์ของนังหนูในแอป)`}
-              </T>
-              <Button label="โอนแล้ว" onPress={confirmPaid} style={{ alignSelf: 'stretch' }} />
-              <Pressable accessibilityRole="button" onPress={() => setPaying(null)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}>
-                <T style={{ fontSize: 14, color: C.muted }}>กลับไปเลือกใหม่</T>
-              </Pressable>
-            </View>
-          ) : (
-            <T style={{ marginTop: 14, fontSize: 14, fontWeight: '300', color: C.muted, textAlign: 'center' }}>{thanks ? 'ขอบคุณที่ใช้บริการหนูนะค้า' : 'แล้วเจอกันบิลหน้านะ'}</T>
-          )}
+          <T style={{ fontSize: 14, textAlign: 'center' }}>{say}</T>
+          <View style={{ position: 'absolute', left: 143, bottom: -6, width: 14, height: 14, backgroundColor: C.surface, transform: [{ rotate: '45deg' }], borderRadius: 2 }} />
         </View>
+        <Image source={mascotSource(mood)} resizeMode="contain" style={big ? { width: 176, height: 160 } : { width: 124, height: 124 }} />
       </View>
-    </Modal>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Check size={16} color={C.ok} strokeWidth={2.5} />
+        <T style={{ fontSize: 13, fontWeight: '300', color: C.ok }}>{headline}</T>
+      </View>
+      <T style={{ marginTop: 6, fontSize: 22, fontWeight: '500', textAlign: 'center' }}>หนูช่วยหารบิลนี้เป็นไงบ้าง</T>
+
+      {asking ? (
+        <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="ให้ดาว" style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Pressable
+                key={n}
+                accessibilityRole="radio"
+                accessibilityLabel={`${n} ดาว`}
+                accessibilityState={{ selected: stars === n }}
+                onPress={() => setStars(n)}
+                style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <StarIcon on={n <= stars} />
+              </Pressable>
+            ))}
+          </View>
+          <T style={{ fontSize: 13, fontWeight: '300', color: C.muted }}>{STAR_WORDS[stars]}</T>
+          {stars > 0 && stars <= 3 ? (
+            <TextInput
+              value={comment}
+              onChangeText={setComment}
+              placeholder="หนูพลาดตรงไหน บอกหนูหน่อย (ไม่ต้องก็ได้)"
+              placeholderTextColor={C.muted}
+              accessibilityLabel="บอกนังหนูว่าพลาดตรงไหน"
+              maxLength={300}
+              style={{ ...INPUT_FONT, alignSelf: 'stretch', marginTop: 8, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 15, color: C.ink }}
+            />
+          ) : null}
+
+          <View style={{ alignSelf: 'stretch', borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: C.line, marginTop: 16, marginBottom: 14 }} />
+
+          <T style={{ alignSelf: 'stretch', fontSize: 16, fontWeight: '500' }}>ให้ทิปนังหนูไหมคะ</T>
+          <T style={{ alignSelf: 'stretch', fontSize: 12, fontWeight: '300', color: C.muted }}>ไม่รวมกับยอดบิล ให้หรือไม่ให้ก็ได้</T>
+          <View accessibilityRole="radiogroup" accessibilityLabel="ยอดทิป" style={{ alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            {CHIPS.map((v) => {
+              const on = v === tip;
+              return (
+                <Pressable
+                  key={v}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    setTip(v);
+                    setPick(Math.floor(Math.random() * LINES[v].length));
+                  }}
+                  style={{ flex: 1, minHeight: 48, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.strong : C.line, backgroundColor: on ? C.strong : C.surface, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <T style={{ fontSize: 15, fontWeight: '500', color: on ? C.onStrong : C.ink }}>{v ? `${v} ฿` : 'อื่น ๆ'}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+          {tip === 0 ? (
+            <TextInput
+              value={other}
+              onChangeText={setOther}
+              autoFocus
+              keyboardType="decimal-pad"
+              placeholder="ใส่ยอดทิป (บาท)"
+              placeholderTextColor={C.muted}
+              accessibilityLabel="ยอดทิป"
+              style={{ ...INPUT_FONT, alignSelf: 'stretch', marginTop: 8, backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, fontSize: 17, color: C.ink }}
+            />
+          ) : null}
+
+          <Button
+            label={tip === null ? (skip === 2 ? 'ให้ 5 ฿' : 'เสร็จแล้ว') : amount > 0 ? `ให้ทิป ${fmtShort(amount)} ฿` : tip === 0 ? 'ใส่ยอดก่อนน้า' : 'เสร็จแล้ว'}
+            disabled={tip === 0 && amount <= 0}
+            onPress={cta}
+            style={{ alignSelf: 'stretch', marginTop: 16 }}
+          />
+          <TextButton label="ไว้คราวหน้า" onPress={skipNext} style={{ marginTop: 6 }} />
+        </View>
+      ) : paying && !thanks ? (
+        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 10, marginTop: 14 }}>
+          {payload ? (
+            <View style={{ backgroundColor: C.surface, borderRadius: 14, padding: 8, borderWidth: 1, borderColor: C.line }}>
+              <QRCode value={payload} size={176} color={C.ink} backgroundColor={C.surface} />
+            </View>
+          ) : null}
+          <T style={{ fontSize: 14, color: C.muted, textAlign: 'center' }}>{pp ? `พร้อมเพย์นังหนู ${formatPromptPayId(pp)} ยอด ${fmtShort(paying)} ฿` : `${fmtShort(paying)} ฿ (ยังไม่ได้ตั้งพร้อมเพย์ของนังหนูในแอป)`}</T>
+          <Button label="โอนแล้ว" onPress={confirmPaid} style={{ alignSelf: 'stretch' }} />
+          <TextButton label="กลับไปเลือกใหม่" onPress={() => setPaying(null)} />
+        </View>
+      ) : (
+        <T style={{ marginTop: 14, fontSize: 14, fontWeight: '300', color: C.muted, textAlign: 'center' }}>{thanks ? 'ขอบคุณที่ใช้บริการหนูนะค้า' : 'แล้วเจอกันบิลหน้านะ'}</T>
+      )}
+    </BottomSheet>
   );
 }
 

@@ -6,9 +6,8 @@ import { useRef, useState } from 'react';
 import { FEATURES } from '../src/features';
 import { Image, Pressable, ScrollView, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { mascotSource } from '../src/components/Companion';
-import { Button, T } from '../src/components/ui';
+import { Button, Screen, T } from '../src/components/ui';
 import { useStore } from '../src/store';
 import { C } from '../src/theme';
 
@@ -41,7 +40,7 @@ export default function Tutorial() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <Screen>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, minHeight: 48 }}>
         {!last ? (
           <Pressable accessibilityRole="button" onPress={done} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
@@ -74,6 +73,6 @@ export default function Tutorial() {
       <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
         <Button label={last ? 'เริ่มเลย' : 'ต่อไป'} onPress={() => (last ? done() : go(page + 1))} />
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
