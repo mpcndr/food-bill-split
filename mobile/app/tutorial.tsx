@@ -32,6 +32,8 @@ export default function Tutorial() {
     store.setTutorialSeen();
     if (router.canGoBack()) router.back();
     else router.replace('/');
+    // ครั้งแรก: ถามช่องทางรับเงินต่อ (V8 แบบ 1) ข้ามได้
+    if (!store.payAsked) setTimeout(() => router.push({ pathname: '/payout', params: { first: '1' } }), 350);
   };
   const go = (i: number) => {
     scroller.current?.scrollTo({ x: i * width, animated: true });

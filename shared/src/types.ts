@@ -65,6 +65,8 @@ export interface Charge extends Owned {
   split: ChargeSplit;
   /** Receipt the charge belongs to (null = whole bill). */
   receiptId: string | null;
+  /** Entered as a % in the app: the amount follows the food total when items change (charges.ts). Not set = the amount is final (from the receipt, or typed in baht). */
+  auto?: boolean;
 }
 
 export type SplitMode = 'by-item' | 'equal';

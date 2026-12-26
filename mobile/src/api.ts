@@ -140,11 +140,20 @@ export interface SignedIn {
   name: string | null;
   account: Account | null;
 }
+/** ช่องทางรับเงินที่เก็บที่เซิร์ฟเวอร์ (server/src/payChannels.ts) คนในบิลเดียวกันเห็นของกันและกัน */
+export interface PayChannelData {
+  via: 'promptpay' | 'qr';
+  promptpay: string | null;
+  qrData: string | null;
+}
+
 export interface Member {
   userId: string;
   role: 'owner' | 'editor' | 'pending';
   name: string | null;
   me: boolean;
+  /** null = ยังไม่ตั้ง จึงเป็นคนออกเงินไม่ได้ */
+  payChannel?: PayChannelData | null;
 }
 export type JoinResult = { status: 'pending'; billId: string } | ({ status: 'member'; billId: string } & BillWithPerms);
 
@@ -155,6 +164,7 @@ export const roomsApi = {
   invite: (billId: string) => call<{ code: string }>(`/api/bills/${encodeURIComponent(billId)}/invite`, { method: 'POST' }),
   join: (code: string) => call<JoinResult>(`/api/join/${encodeURIComponent(code.trim().toUpperCase())}`, { method: 'POST' }),
   members: (billId: string) => call<Member[]>(`/api/bills/${encodeURIComponent(billId)}/members`),
+  setPayChannel: (channel: PayChannelData | null) => call<{ channel: PayChannelData | null }>('/api/me/pay-channel', { method: 'PUT', body: JSON.stringify({ channel }) }),
   setRole: (billId: string, userId: string, role: 'editor' | null) =>
     call<BillWithPerms>(`/api/bills/${encodeURIComponent(billId)}/members/${encodeURIComponent(userId)}`, { method: 'PUT', body: JSON.stringify({ role }) }),
 };

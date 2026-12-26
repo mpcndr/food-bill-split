@@ -14,7 +14,7 @@ import { importJson } from './importJson.ts';
 import { feedbackSummary } from './feedback.ts';
 import { clearBills } from './store.ts';
 
-const TABLES = ['kt_bills', 'kt_deleted_bills', 'kt_user_names', 'kt_invites', 'kt_account_links', 'kt_profiles', 'kt_app_state', 'kt_vision_usage', 'kt_feedback'];
+const TABLES = ['kt_bills', 'kt_deleted_bills', 'kt_user_names', 'kt_invites', 'kt_account_links', 'kt_profiles', 'kt_app_state', 'kt_vision_usage', 'kt_feedback', 'kt_pay_channels'];
 
 async function backup() {
   await requireSchema();

@@ -50,6 +50,7 @@ import { closeDb, describeDbError, requireSchema } from './db.ts';
 import { importJsonIfFirstRun } from './importJson.ts';
 import { rateLimit } from './limit.ts';
 import { parseFeedback, saveFeedback } from './feedback.ts';
+import { mergePayChannel, parsePayChannel, payChannelsOf, setPayChannel } from './payChannels.ts';
 
 const PORT = Number(process.env.PORT || 3001);
 const app = express();
@@ -264,6 +265,7 @@ async function finishSignIn(identity: Identity, req: Request, res: Response) {
   if (mergeFrom) {
     await mergeUser(mergeFrom, userId);
     await mergeName(mergeFrom, userId);
+    await mergePayChannel(mergeFrom, userId);
   }
   let name = await getName(userId);
   const fromProvider = cleanName(identity.name);
@@ -303,6 +305,20 @@ app.put('/api/me', requireUser, async (req, res, next) => {
     if (!name) return fail(res, 400, API_CODE.BAD_REQUEST, `ชื่อต้องมี 1 ถึง ${NAME_MAX} ตัวอักษร`);
     await setName(req.userId!, name);
     ok(res, { userId: req.userId!, name });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** My channel for receiving money (PromptPay or bank QR text). null removes it. See payChannels.ts. */
+app.put('/api/me/pay-channel', requireUser, async (req, res, next) => {
+  try {
+    const body = (req.body ?? {}) as { channel?: unknown };
+    if (!('channel' in body)) return fail(res, 400, API_CODE.BAD_REQUEST, 'ต้องส่ง channel (หรือ null เพื่อลบ)');
+    const ch = parsePayChannel(body.channel);
+    if (typeof ch === 'string') return fail(res, 400, API_CODE.BAD_REQUEST, ch);
+    await setPayChannel(req.userId!, ch);
+    ok(res, { channel: ch });
   } catch (err) {
     next(err);
   }
@@ -449,9 +465,11 @@ app.get('/api/bills/:id/members', async (req, res, next) => {
     const entries: [string, string][] = [[bill.ownerId ?? req.userId!, 'owner'], ...Object.entries(bill.members ?? {})];
     const shown = entries.filter(([, role]) => owner || role !== 'pending');
     const names = await namesOf(shown.map(([id]) => id));
+    // people in the bill see each other's channel, so the app knows who can be the payer and whose QR to send
+    const channels = await payChannelsOf(shown.filter(([, role]) => role !== 'pending').map(([id]) => id));
     ok(
       res,
-      shown.map(([userId, role]) => ({ userId, role, name: names[userId], me: userId === req.userId })),
+      shown.map(([userId, role]) => ({ userId, role, name: names[userId], me: userId === req.userId, payChannel: channels[userId] ?? null })),
     );
   } catch (err) {
     next(err);

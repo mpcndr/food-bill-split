@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { API_CODE, CLOSED, emptyBill, formatDateTime, lockPermissions, ME_NAME, newPerson, normalizePromptPayId, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
-import { ApiError, authApi, billsApi, type Account, type SignedIn } from './api';
+import { API_CODE, CLOSED, emptyBill, refreshAutoCharges, formatDateTime, lockPermissions, ME_NAME, newPerson, normalizePromptPayId, type Bill, type BillPermissions, type DeniedAction } from '@bill/shared';
+import { ApiError, authApi, billsApi, roomsApi, type Account, type PayChannelData, type SignedIn } from './api';
 import { removePhoto, type ScanDraft } from './drafts';
 
 const KEY = 'khotan:v1';
@@ -33,6 +33,10 @@ interface Persisted {
   payQr: string | null;
   /** ข้อความใน QR ธนาคารที่อ่านได้จากรูป (null = อ่านไม่ได้ ส่งรูปเดิม) */
   payQrData: string | null;
+  /** ถามช่องทางรับเงินตอนเริ่มใช้แล้ว (ใส่หรือกดข้าม) */
+  payAsked: boolean;
+  /** วันที่กด "ไว้ก่อน" บนการ์ดเตือนหน้าแรก (toDateString) วันนั้นไม่เตือนอีก */
+  payCardSnooze: string;
   /** ช่องทางที่เลือกใช้รับเงิน (null = ยังไม่เคยเลือก: มีรูป QR ใช้รูป ไม่มีใช้พร้อมเพย์) ใช้ผ่าน usePayChannel */
   payVia: PayVia | null;
   /** เคยเห็นหน้าแนะนำครั้งแรกแล้ว */
@@ -81,7 +85,7 @@ export interface Gang {
   members: string[];
 }
 
-const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', gangAsked: [], payVia: null, dirty: {} };
+const initial: Persisted = { bills: {}, wealth: 0, lastBeg: 0, lastDonate: 0, companion: 'normal', drafts: {}, payout: '', payQr: null, payQrData: null, onboarded: false, tutorialSeen: false, cheeky: {}, myName: '', account: null, gangs: [], mascot: MASCOT_ON, rated: {}, nagAsked: '', gangAsked: [], payVia: null, dirty: {}, payAsked: false, payCardSnooze: '' };
 
 interface Store extends Persisted {
   ready: boolean;
@@ -105,6 +109,8 @@ interface Store extends Persisted {
   setPayout: (id: string) => void;
   setPayQr: (uri: string | null, data?: string | null) => void;
   setPayVia: (via: PayVia) => void;
+  setPayAsked: () => void;
+  snoozePayCard: () => void;
   saveDraft: (d: ScanDraft) => void;
   removeDraft: (id: string) => void;
   /** น้องพูดครั้งเดียวที่หน้าแรก (เช่น ขอบคุณหลังโดเนท) ไม่เก็บลงเครื่อง */
@@ -261,6 +267,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [syncNow],
   );
 
+  // ช่องทางรับเงินของเราขึ้นเซิร์ฟเวอร์ ให้คนในบิลเดียวกันเลือกเราเป็นคนออกเงินได้ และส่ง QR ของเราได้จากเครื่องเขา
+  // รูป QR ที่อ่านไม่ออกส่งขึ้นไปไม่ได้ (อยู่ในเครื่องนี้เท่านั้น)
+  const sentChannel = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const channel = serverChannel(state);
+    const key = JSON.stringify([state.account?.provider ?? null, channel]);
+    if (key === sentChannel.current) return;
+    const t = setTimeout(() => {
+      roomsApi
+        .setPayChannel(channel)
+        .then(() => (sentChannel.current = key))
+        .catch(() => undefined);
+    }, 800);
+    return () => clearTimeout(t);
+  }, [ready, state]);
+
   // After loading, ask the server for every bill's permissions.
   useEffect(() => {
     if (!ready) return;
@@ -307,7 +330,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => {
       const cur = s.bills[id];
       if (!cur || cur.closedAt) return s;
-      const next = { ...fn(cur), updatedAt: new Date().toISOString() };
+      // ค่าบริการ / VAT ที่ใส่เป็น % คิดใหม่ตามค่าอาหาร (charges.ts)
+      const next = { ...refreshAutoCharges(fn(cur)), updatedAt: new Date().toISOString() };
       billsRef.current = { ...billsRef.current, [id]: next };
       return { ...s, bills: { ...s.bills, [id]: next } };
     });
@@ -424,6 +448,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...s, payQr, payQrData: payQr ? data : null };
         }),
       setPayVia: (payVia) => setState((s) => ({ ...s, payVia })),
+      setPayAsked: () => setState((s) => ({ ...s, payAsked: true })),
+      snoozePayCard: () => setState((s) => ({ ...s, payCardSnooze: new Date().toDateString() })),
       saveDraft: (d) => setState((s) => ({ ...s, drafts: { ...s.drafts, [d.id]: d } })),
       removeDraft: (id) =>
         setState((s) => {
@@ -468,6 +494,14 @@ export function useStore(): Store {
 }
 
 /** ช่องทางรับเงินที่ใช้จริงตอนนี้: ตามที่เลือกไว้ ถ้าช่องที่เลือกยังไม่ได้ใส่ข้อมูล ใช้อีกช่องที่มี */
+/** what goes to the server: PromptPay, or the bank QR's text; null when neither can be used by friends */
+function serverChannel(s: Pick<Persisted, 'payout' | 'payQr' | 'payQrData' | 'payVia'>): PayChannelData | null {
+  const promptpay = normalizePromptPayId(s.payout);
+  const qrData = s.payQr && s.payQrData ? s.payQrData : null;
+  if (qrData && (s.payVia !== 'promptpay' || !promptpay)) return { via: 'qr', promptpay, qrData };
+  return promptpay ? { via: 'promptpay', promptpay, qrData } : null;
+}
+
 export function usePayChannel(): { kind: PayVia | null; promptpay: string | null; qrImage: string | null; qrData: string | null } {
   const { payout, payQr, payQrData, payVia } = useStore();
   const promptpay = normalizePromptPayId(payout);

@@ -3,6 +3,6 @@
  * แอปโชว์ในหน้าโปรไฟล์ เซิร์ฟเวอร์พิมพ์ตอนเปิด ถ้าเลขไม่ตรงกัน แปลว่าฝั่งใดฝั่งหนึ่งยังไม่ได้รีโหลด
  * อัปเดตด้วย `npm run bump` ก่อน commit ทุกครั้ง (scripts/bump-version.mjs) ไม่ต้องแก้ด้วยมือ
  */
-export const APP_VERSION = '0.9.29';
+export const APP_VERSION = '0.9.30';
 /** เวลาที่ bump (เวลาไทย) */
-export const APP_BUILT = '2026-12-26 04:05';
+export const APP_BUILT = '2026-12-26 12:50';

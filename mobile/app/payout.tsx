@@ -1,16 +1,20 @@
 /**
  * ช่องทางรับเงิน (แท็บฉัน): เลือกได้ว่าจะให้เพื่อนจ่ายเข้าพร้อมเพย์ หรือ QR จากแอปธนาคาร ใส่ไว้ทั้งสองอย่างแล้วสลับได้
  * QR ไทยและพร้อมเพย์ใส่ยอดของแต่ละคนให้เอง
+ * ?first=1: ถามตอนเริ่มใช้แอป (หลังวิธีใช้ครั้งแรก, V8 แบบ 1) มีปุ่ม "เริ่มใช้งาน" กับ "ข้ามไปก่อน"
+ * คนที่ยังไม่มีช่องทางรับเงินเป็นคนออกเงินในบิลไม่ได้ ถ้าข้าม หน้าแรกมีการ์ดเตือน
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { Check, ImagePlus, QrCode, Smartphone } from 'lucide-react-native';
 import { formatPromptPayId, isThaiQr, normalizePromptPayId, promptPayPayload } from '@bill/shared';
 import { usePayChannel, useStore, type PayVia } from '../src/store';
 import { pickBankQr } from '../src/payQr';
-import { Header, IconTile, T } from '../src/components/ui';
+import { Button, Header, IconTile, T } from '../src/components/ui';
+import { mascotSource } from '../src/components/Companion';
 import { FONT, INPUT_FONT } from '../src/fonts';
 import { C, R, shadow, TINTS } from '../src/theme';
 
@@ -43,6 +47,11 @@ function Choice({ on, label, sub, icon, tint, onPress }: { on: boolean; label: s
 
 export default function Payout() {
   const store = useStore();
+  const first = useLocalSearchParams<{ first?: string }>().first === '1';
+  useEffect(() => {
+    if (first) store.setPayAsked();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, [first]);
   const [draft, setDraft] = useState(store.payout);
   const pp = normalizePromptPayId(draft);
   const qr = store.payQr;
@@ -69,8 +78,15 @@ export default function Payout() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header title="ช่องทางรับเงิน" />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 12, gap: 14 }} keyboardShouldPersistTaps="handled">
+      {first ? null : <Header title="ช่องทางรับเงิน" />}
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: first ? 28 : 12, paddingBottom: first ? 180 : 40, gap: 14 }} keyboardShouldPersistTaps="handled">
+        {first ? (
+          <View style={{ gap: 8 }}>
+            <T style={{ fontSize: 26, fontWeight: '500', lineHeight: 36 }}>เพื่อนจะโอนให้คุณทางไหนดี</T>
+            <T style={{ color: C.muted, fontSize: 14 }}>ใส่ไว้ครั้งเดียว เวลาคุณออกเงินไปก่อน แอปแนบ QR ให้เพื่อนสแกนจ่ายเลย</T>
+            {store.companion !== 'hidden' ? <Image source={mascotSource('beg')} resizeMode="contain" accessible={false} style={{ width: 140, height: 112, alignSelf: 'center' }} /> : null}
+          </View>
+        ) : null}
         <View accessibilityRole="radiogroup" accessibilityLabel="รับเงินทางไหน" style={{ gap: 10 }}>
           <T style={{ fontSize: 16, fontWeight: '500' }}>รับเงินทางไหน</T>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -149,6 +165,15 @@ export default function Payout() {
           </T>
         ) : null}
       </ScrollView>
+      {first ? (
+        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 24, gap: 6 }}>
+          <Button label="เริ่มใช้งาน" disabled={!pay.kind} onPress={() => router.back()} />
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <T style={{ color: C.muted }}>ข้ามไปก่อน</T>
+          </Pressable>
+          <T style={{ color: C.muted, fontSize: 11, textAlign: 'center' }}>ข้ามได้ แต่จะยังเป็นคนออกเงินในบิลไม่ได้ ใส่ทีหลังได้ที่ ฉัน {'>'} ช่องทางรับเงิน</T>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }

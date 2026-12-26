@@ -7,7 +7,7 @@ import './env.ts';
 import pg from 'pg';
 
 /** Same list as the backup in dbCli.ts. */
-export const TABLES = ['kt_bills', 'kt_deleted_bills', 'kt_user_names', 'kt_invites', 'kt_account_links', 'kt_profiles', 'kt_app_state', 'kt_vision_usage', 'kt_feedback'];
+export const TABLES = ['kt_bills', 'kt_deleted_bills', 'kt_user_names', 'kt_invites', 'kt_account_links', 'kt_profiles', 'kt_app_state', 'kt_vision_usage', 'kt_feedback', 'kt_pay_channels'];
 
 const versions = async (c: pg.Client) => (await c.query<{ version: string }>('SELECT version FROM schema_migrations ORDER BY version')).rows.map((r) => r.version).join(',');
 

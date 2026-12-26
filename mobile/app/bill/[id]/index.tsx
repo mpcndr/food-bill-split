@@ -3,7 +3,7 @@ import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Archive, Camera, ChevronRight, List, Lock, Pencil, Plus, ReceiptText, Trash2, UserPlus, Users } from 'lucide-react-native';
-import { computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
+import { chargeNote, computeSplit, currencyInfo, formatDateTime, isForeign, toThb } from '@bill/shared';
 import { useBill, useStore } from '../../../src/store';
 import { BillFinish } from '../../../src/components/BillFinish';
 import { MissingBill } from '../../../src/components/MissingBill';
@@ -52,7 +52,7 @@ export default function BillScreen() {
   if (!bill || !split) return <MissingBill id={id} />;
 
   const invite = () => (store.myName ? go('invite') : router.push({ pathname: '/profile', params: { then: `/bill/${bill.id}/invite` } }));
-  const go = (screen: 'people' | 'item' | 'share' | 'summary' | 'done' | 'scan' | 'invite' | 'details', extra: Record<string, string> = {}) =>
+  const go = (screen: 'people' | 'item' | 'share' | 'summary' | 'done' | 'scan' | 'invite' | 'details' | 'charges', extra: Record<string, string> = {}) =>
     router.push({ pathname: `/bill/[id]/${screen}`, params: { id: bill.id, ...extra } });
 
   const name = (pid: string) => bill.people.find((p) => p.id === pid)?.name ?? '';
@@ -130,6 +130,26 @@ export default function BillScreen() {
           {Math.abs(split.billTotal - split.grandTotal) >= 0.005 ? <T style={{ color: ON_DARK.muted, fontSize: 13 }}>หารแล้ว {money(split.grandTotal)}</T> : null}
           {/* ตรงกับใบเสร็จ: นังหนูบอกเอง ไม่มีป้าย; ไม่ตรงต้องเห็นเสมอ แม้ซ่อนนังหนู */}
           {split.statedTotal !== null && !matched ? <T style={{ color: C.coin, fontSize: 13 }}>ใบเสร็จเขียน {money(split.statedTotal)} ยังไม่ตรง</T> : null}
+          <Dashed color={ON_DARK.line} />
+          {/* V8 แบบ C: ค่าบริการ / VAT บรรทัดเดียว แตะเพื่อดูหรือแก้ในแผ่น */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${chargeNote(bill)} แตะเพื่อดูหรือแก้`}
+            disabled={closed}
+            onPress={() => go('charges')}
+            hitSlop={6}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 36 }}
+          >
+            <T style={{ color: ON_DARK.muted, fontSize: 13, flex: 1 }} numberOfLines={2}>
+              {chargeNote(bill)}
+            </T>
+            {closed ? null : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                <T style={{ color: C.onStrong, fontSize: 13, fontWeight: '500' }}>{bill.charges.length ? 'ดู / แก้' : 'เพิ่ม'}</T>
+                <ChevronRight size={14} color={C.onStrong} />
+              </View>
+            )}
+          </Pressable>
           <Dashed color={ON_DARK.line} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
             {/* who is in this bill: faces, +n past five, tap to see or change */}
